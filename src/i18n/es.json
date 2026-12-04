@@ -343,5 +343,7 @@
   "Daily mix": "Mix del día",
   "Play {name}": "Escuchar {name}",
   "Daily mixes on the home page": "Mix del día en el inicio",
-  "One mix per family of your artists, remade every day.": "Un mix por familia de tus artistas, rehecho cada día."
+  "One mix per family of your artists, remade every day.": "Un mix por familia de tus artistas, rehecho cada día.",
+  "From your Flow, picked for you": "De tu Flow, elegido para ti",
+  "From your playlist “{name}”": "De tu playlist «{name}»"
 }

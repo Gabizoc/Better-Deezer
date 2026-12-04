@@ -115,7 +115,7 @@ BD.recoEngine = {
     return Boolean(a && a.pos > 0);
   },
 
-  FEATURES: ["artist", "tags", "conv", "novelty", "context", "pop", "fatigue", "played"],
+  FEATURES: ["artist", "tags", "conv", "novelty", "context", "pop", "fatigue", "played", "cooc"],
 
   /** Feature vector of a candidate (all about -1..1). */
   features(c, profile, ctx) {
@@ -130,7 +130,9 @@ BD.recoEngine = {
       context: this.contextFit(profile, c.track.artistId, ctx.bucket),
       pop: rank > 0 ? Math.min(1, Math.log10(rank) / 6) : 0.3,
       fatigue: a ? 1 - Math.exp(-a.recent / 8) : 0,
-      played: t ? t.plays / (t.plays + 2) : 0
+      played: t ? t.plays / (t.plays + 2) : 0,
+      // Shares playlists with the artists you love (your own playlists, logged in).
+      cooc: ctx.cooc?.get(String(c.track.artistId)) || 0
     };
   },
 
@@ -139,7 +141,7 @@ BD.recoEngine = {
    * slider: it moves the novelty and popularity weights.
    */
   weights(discovery = 0.3, kind = "foryou") {
-    const w = { artist: 1.2, tags: 0.5, conv: 0.5, novelty: -0.6 + 1.6 * discovery, context: 0.4, pop: 0.4 - 0.5 * discovery, fatigue: -0.8, played: -0.6 };
+    const w = { artist: 1.2, tags: 0.5, conv: 0.5, novelty: -0.6 + 1.6 * discovery, context: 0.4, pop: 0.4 - 0.5 * discovery, fatigue: -0.8, played: -0.6, cooc: 0.4 };
     if (kind === "rediscover") Object.assign(w, { played: 0.6, novelty: -1, fatigue: -1.2 });
     return w;
   },

@@ -60,6 +60,19 @@ BD.recoSources = {
       const t = await BD.net.json(`${this.api}/track/${trackId}`, { ttl: BD.net.TTL.forever });
       return t ? { ...BD.recoSources.track(t), isrc: String(t.isrc || "") } : null;
     },
+    /** The user's Flow and public playlists (public API, no cookie; logged-in users only). */
+    async flow(userId, limit = 50) {
+      const r = await BD.net.json(`${this.api}/user/${userId}/flow?limit=${limit}`, { ttl: BD.net.TTL.radio });
+      return (r?.data || []).map((t) => BD.recoSources.track(t));
+    },
+    async playlists(userId, limit = 25) {
+      const r = await BD.net.json(`${this.api}/user/${userId}/playlists?limit=${limit}`, { ttl: BD.net.TTL.radio });
+      return (r?.data || []).filter((p) => p.creator?.id ? String(p.creator.id) === String(userId) : true).map((p) => ({ id: String(p.id), title: String(p.title || ""), loved: Boolean(p.is_loved_track), time: Number(p.time_mod || p.time_add) || 0 }));
+    },
+    async playlistTracks(playlistId, limit = 100) {
+      const r = await BD.net.json(`${this.api}/playlist/${playlistId}/tracks?limit=${limit}`, { ttl: BD.net.TTL.radio });
+      return (r?.data || []).map((t) => BD.recoSources.track(t));
+    },
     async searchArtist(q, limit = 6) {
       const r = await BD.net.json(`${this.api}/search/artist?q=${encodeURIComponent(q)}&limit=${limit}`, { ttl: BD.net.TTL.search });
       return (r?.data || []).map((a) => ({ id: String(a.id), name: String(a.name || ""), picture: String(a.picture_small || ""), fans: Number(a.nb_fan) || 0 }));
@@ -179,6 +192,33 @@ BD.recoSources = {
         .map((track) => ({ track, generator: "g4", reasons: [{ t: "trackmix", seed: picked[i].title, source: "deezer" }] }))
     );
   },
+
+  /**
+   * Deezer's own output, reranked (logged in only): the user's Flow as a candidate
+   * pool, the tracks of their own playlists, and playlist co-occurrence — artists
+   * that share playlists with the artists you love get a `cooc` feature.
+   * Returns { candidates, cooc: Map artistId -> 0..1 }.
+   */
+  async deezerOwn(userId, profile, { playlists = 5 } = {}) {
+    const d = this.deezer;
+    const [flow, lists] = await Promise.all([d.flow(userId).catch(() => []), d.playlists(userId).catch(() => [])]);
+    const recent = lists.filter((p) => !p.loved).sort((a, b) => b.time - a.time).slice(0, playlists);
+    const tracks = await this.pool(recent, 3, (p) => d.playlistTracks(p.id));
+    const loved = new Set(this.topArtistsIds(profile));
+    const cooc = new Map();
+    const out = flow.map((track) => ({ track, generator: "flow", reasons: [{ t: "flow", source: "deezer" }] }));
+    tracks.forEach((list, i) => {
+      const artists = new Set((list || []).map((t) => t.artistId));
+      const lovedHere = [...artists].filter((a) => loved.has(a)).length;
+      for (const a of artists) if (lovedHere - (loved.has(a) ? 1 : 0) > 0) cooc.set(a, (cooc.get(a) || 0) + 1);
+      for (const track of list || []) out.push({ track, generator: "pl", reasons: [{ t: "playlist", name: recent[i].title, source: "deezer" }] });
+    });
+    const max = Math.max(1, ...cooc.values());
+    for (const [a, n] of cooc) cooc.set(a, n / max);
+    return { candidates: out, cooc };
+  },
+
+  topArtistsIds: (profile) => BD.recoEngine.topArtists(profile, 20).map((a) => a.id),
 
   /** G3 — artist radios chosen by Deezer. */
   async g3(seeds, { radios = 4, limit = 25 } = {}) {

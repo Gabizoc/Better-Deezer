@@ -110,6 +110,27 @@ const isDiverse = (tracks) => {
   check("daily mix: built around its own artists", cm.tracks.length >= 30 && cm.tracks.every((t) => t.reasons.some((r) => (r.seeds || [r.seed]).some((n) => daily[0].names.includes(n) || daily[0].artists.some((x) => x.name === n))) || ids.has(t.artistId)), String(cm.tracks.length));
 }
 
+// ---------- Deezer's own output, logged in (Flow, playlists, co-occurrence) ----------
+{
+  const t = (id, artistId, name) => ({ id, title: `Song ${id}`, duration: 200, rank: 400000, readable: true, explicit_lyrics: false, artist: { id: artistId, name }, album: { id: 1, title: "A" } });
+  const extra = {
+    "https://api.deezer.com/user/123/flow?limit=50": { data: [t(990001, 91, "Flow One"), t(990002, 92, "Flow Two"), t(990003, 93, "Flow Three")] },
+    "https://api.deezer.com/user/123/playlists?limit=25": { data: [{ id: 555, title: "Soirée", creator: { id: 123 }, time_mod: 2 }, { id: 556, title: "Loved", is_loved_track: true, creator: { id: 123 } }] },
+    "https://api.deezer.com/playlist/555/tracks?limit=100": { data: [t(990010, 27, "Daft Punk"), t(990011, 94, "Playlist Mate"), t(990012, 95, "Other Mate")] }
+  };
+  const seen = [];
+  const BD = loadReco({ fetch: fixtureFetch({ ...fixtures, ...extra }, seen), settings: { "reco:discovery": 30 } });
+  BD.recoMix.userOf = async () => ({ id: "123" });
+  const res = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
+  const gens = new Set(res.candidates.map((c) => c.generator));
+  check("logged in: Flow and own playlists join the candidate pools", gens.has("flow") && gens.has("pl") && seen.some((u) => /user\/123\/flow/.test(u)), [...gens].join(","));
+  const mate = res.candidates.find((c) => c.track.artistId === "94");
+  check("logged in: an artist sharing a playlist with a loved one gets the co-occurrence feature", mate?.f.cooc === 1 && res.candidates.find((c) => c.track.artistId === "93")?.f.cooc === 0);
+  const { BD: out } = kit();
+  const r2 = await out.recoMix.compute({ kind: "foryou", records: log, now: NOW });
+  check("logged out: no Flow or playlist request", !r2.candidates.some((c) => c.generator === "flow" || c.generator === "pl"));
+}
+
 // ---------- filters from settings ----------
 {
   const { BD } = kit({ "reco:blocklist": ["daft punk"], "pages:hideExplicit": true });

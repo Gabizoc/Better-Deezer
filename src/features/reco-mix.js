@@ -132,6 +132,18 @@ BD.recoMix = {
       const deezerDone = Promise.allSettled(jobs.slice()).then(() => new Promise((r) => setTimeout(r, this.LB_GRACE)));
       jobs.push(Promise.race([budget(lbJob, []), deezerDone.then(() => [])]));
     }
+    // Logged in: the user's Flow and playlists as extra pools, playlist co-occurrence as a feature.
+    if (kind === "foryou" || kind === "discovery") {
+      jobs.push(
+        (async () => {
+          const user = await (this.userOf ? this.userOf() : BD.recoLog.user());
+          if (!user) return [];
+          const own = await S.deezerOwn(user.id, profile);
+          ctx.cooc = own.cooc;
+          return kind === "discovery" ? own.candidates.filter((c) => c.generator === "flow") : own.candidates;
+        })().catch(() => [])
+      );
+    }
     const lists = await Promise.all(jobs.map((j) => j.catch((err) => (BD.log("generator failed:", err.message), []))));
 
     // Merge duplicates: one candidate per song (same artist and title, whatever the
@@ -448,6 +460,11 @@ BD.recoMix = {
       } else if (r.t === "similar-track") {
         parts.push(BD.t("Écouté par les mêmes personnes que « {title} »", "Played by the same people as “{title}”", { title: r.seed }));
         found.add(by(r.source));
+      } else if (r.t === "flow") {
+        parts.push(BD.t("Dans votre Flow, choisi pour vous", "From your Flow, picked for you"));
+        found.add(by(r.source));
+      } else if (r.t === "playlist") {
+        parts.push(BD.t("Dans votre playlist « {name} »", "From your playlist “{name}”", { name: r.name }));
       } else if (r.t === "radio") {
         parts.push(BD.t("Dans la radio de {name}", "From {name}'s radio", { name: r.seed }));
         found.add(by(r.source));
