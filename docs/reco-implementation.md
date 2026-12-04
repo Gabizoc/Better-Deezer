@@ -1,0 +1,110 @@
+# Recommendation engine — implementation plan
+
+Companion to the study [`recommandation.md`](recommandation.md) (French; sources tested 2026-12-04). This file is the build plan: what to write, in which order, and when each step counts as done. It is written for a coding session working autonomously; the maintainer's decisions are already made below.
+
+## Decisions (final)
+
+| Question | Decision |
+| --- | --- |
+| ListenBrainz + MusicBrainz | **Off by default.** One-time opt-in card in the Mix UI and a toggle in *Settings › Recommendations*. When off, the engine runs on Deezer alone. |
+| Last.fm | **Not in this iteration.** Keep a source interface so it can be added later with a key the user pastes in settings. |
+| Writing to the Deezer account | **Never automatic.** A "Save as playlist" button may come later; not in this iteration. Playback uses the queue only. |
+| Storage | IndexedDB (`better-deezer-reco`), page origin. Nothing leaves the browser except the API calls listed in the study. |
+| Version | Ship as **1.3.0** (bump `package.json`, CHANGELOG). Do not create or push tags: the maintainer pushes tags. |
+
+## Non-negotiable project rules
+
+Read `CONTRIBUTING.md` first. In short:
+- CSS targets only `[data-bd]` / `[data-bd-role]` set by our JS, never Deezer's generated classes. All Deezer anchors live in `src/core/10-anchors.js`. Never move React-owned nodes.
+- Every feature is `BD.feature({ id, setup, update, teardown })`, isolated, toggleable, and must not throw into the page. The engine must degrade silently: if an API or a Deezer internal changes, the rest of Better Deezer keeps working and the Mix UI says why.
+- Design tokens only (`src/styles/00-tokens.css`): one violet accent, no gradients, no default icon sets. Look at existing modules (`nowplaying.js`, `settings.js`) and reuse their components and copy style.
+- Every visible string goes through `BD.t(fr, en)` and gets entries in `src/i18n/{es,de,it,nl,pt}.json`.
+- Zero-dependency build (`scripts/build.mjs` concatenates `src/core`, `src/features`, `src/main.js` in sorted order). No npm packages in the shipped code. No remote code.
+- `npm run check` must pass (build, syntax check, Playwright smoke test on `test/fixture.html`). Add checks for everything new.
+- Never commit cookies, tokens or `arl` values.
+
+## Architecture in the code base
+
+```
+src/core/40-idb.js          tiny promise wrapper over IndexedDB (get/put/getAll/delete/clear, versioned stores)
+src/core/41-net.js          per-host request queue: rate limit, timeout, retry with backoff, JSON cache with TTL in IDB
+src/core/42-player.js       adapter over Deezer's player (dzPlayer): current song, position, state, play a list, add to queue
+src/features/reco-log.js    listening journal (feature)
+src/features/reco-engine.js sources, profile, generators, ranking, learning (no DOM)
+src/features/reco.js        existing blocklist feature + Mix UI (home card, menu entries, "Why this track?", settings tab)
+extension/page-bridge.js    extended: player read + play/queue commands (page world)
+```
+
+If a file grows past ~600 lines, split it (e.g. `reco-sources.js`, `reco-rank.js`). Keep the sorted-concatenation order in mind: core files must not depend on features.
+
+### Player access (the main technical risk — do it first)
+
+The extension's script runs in an isolated world; `window.dzPlayer` exists only in the page world. `extension/page-bridge.js` already answers `{bd: "song?"}`. Extend it into a small command protocol, still minimal and auditable:
+
+- `state?` → `{ song: {id, title, artistId, artist, duration}, position, playing, context }`
+- `play` with `{ ids: [trackId...], index }` → loads and plays a list
+- `queue` with `{ ids }` → appends to the queue
+
+The userscript and desktop builds run in the page world: `42-player.js` calls dzPlayer directly there, and goes through the bridge in the extension (same pattern as `currentSong()` in `nowplaying.js`, which should move to the adapter).
+
+How to play a list is **unknown**. Find it in Deezer's web bundle (fetch `https://www.deezer.com/`, follow the JS chunks; search for `dzPlayer`, `playTracks`, `addNextSongs`, `setTrackList`, `trigger(`, `audioPlayer_`). Track objects in the player use Deezer's internal shape (`SNG_ID`, `SNG_TITLE`, `ART_NAME`, `DURATION`, `MD5_ORIGIN`, `TRACK_TOKEN`...): you may need the internal "song" data, which the page gets from `www.deezer.com/ajax/gw-light.php?method=song.getListData` (read-only, uses the session; `api_token` comes from `deezer.getUserData`). Document what you find in `docs/reco-implementation.md` (section "Findings").
+
+Fallback if no reliable programmatic playback exists: the Mix opens a Better Deezer page/overlay listing the tracks with per-track play links (`/track/{id}`) and a clear note. Do not block the rest of the work on this.
+
+Testing: the fixture gets a fake `window.dzPlayer` with the same methods, so smoke tests can assert calls.
+
+## Steps
+
+### V0 — foundations
+
+1. `40-idb.js`, `41-net.js` (hosts: `api.deezer.com` ~ 10 req/s max with burst 20 [conservative, the real limit is unverified], `musicbrainz.org` strictly 1 req/s with `fmt=json` (browsers cannot set `User-Agent`; MusicBrainz accepts browser clients that stay within the rate), `api.listenbrainz.org` / `labs.api.listenbrainz.org` driven by `X-RateLimit-Remaining` / `X-RateLimit-Reset-In`). Cache: similar artists 30 days, top tracks 7 days, ID mappings forever, 404 results 7 days.
+2. `42-player.js` + bridge protocol; investigate list playback (above).
+3. `reco-log.js`: sample the player every second; on track change write one record `{trackId, artistId, artist, title, duration, listened, endReason: "complete"|"skip"|"stop", startedAt, hour, weekday, source}`. `source` is `"bd-mix:<generator>"` when the track came from our mix. Likes: observe the dock heart (`[data-testid]` anchors via `10-anchors.js`). Cap: 50 000 records, oldest dropped.
+4. Seed on first run: the user's favorites. Try, in order: public API `/user/{id}/tracks` (user id from the page: find it in anchors/page data), then `pipe.deezer.com` GraphQL with the short JWT already used for lyrics (read-only), then nothing. Record seed items as `endReason: "seed-like"`.
+
+Done when: smoke test covers the log with the fake player; on real deezer.com, playing 3 tracks writes 3 correct records (`__betterDeezer.reco.log()` in the console prints them).
+
+### V1 — the Mix (Deezer only)
+
+5. Profile (pure functions, unit-testable): artist affinity with two half-lives (60 days, 2 years), signal weights from the study §4.1, per-context offsets (morning/day/evening/night × weekday/weekend), fatigue over 14 days.
+6. Generators G1 (related of top 20 artists → their top tracks), G3 (artist radios), G6 (rediscovery from the log), G7 (new releases of top artists, last 60 days). Each candidate carries `{trackId, artistId, generator, reasons[]}`.
+7. Ranking: the linear score of the study §4.5 with hand-set weights; Familiar ↔ Discovery slider (already in settings) drives the novelty weight; filters (blocklist, hide explicit, already queued, played in the last 3 days); diversity re-rank (max 2 per artist per 20, no consecutive same artist; early session: no 3 discoveries in a row).
+8. UI:
+   - Home: a "Better Deezer Mix" card at the top with *For you*, *Discovery*, *Rediscover* (respect the existing home section settings).
+   - "Start a mix from this track/artist" in the track and artist context menus.
+   - Now playing: "Why this track?" line when the track comes from our mix (reasons from generators, e.g. "Close to Niska and Dadju, which you play often in the evening · found by Deezer").
+   - Settings: a *Recommendations* tab (move the existing blocklist there): slider, sources toggles, data controls (export JSON, import, erase all).
+   - Mix is played in batches of 20; when 3 tracks remain, compute and append the next batch.
+   - Cold start (< 20 log records and no favorites): ask for 3 artists via the existing search component.
+
+Done when: a 50-track mix is produced in < 3 s with a warm cache and < 40 requests cold (log request counts in `__betterDeezer.reco.stats()`); smoke tests cover ranking, diversity and filters with recorded API fixtures (`test/fixtures/reco/*.json`).
+
+### V1.5 — ListenBrainz (opt-in)
+
+9. Opt-in card + toggle. Off: no request to MetaBrainz hosts at all (test it).
+10. Mapping Deezer artist → MBID: MusicBrainz `isrc/{isrc}` from one of the artist's tracks, fallback artist search by name with a strict name match; cache forever. Recording MBID → Deezer track: LB `metadata/recording` → ISRC via MusicBrainz → `api.deezer.com/track/isrc:{isrc}`, fallback Deezer search `artist:"…" track:"…"` with duration ± 3 s.
+11. Generators G2 (second circle), G4 (LB `lb-radio/artist/{mbid}` on recent likes' artists), G5 (LB `lb-radio/tags` on dominant tags). Source convergence feature: an artist suggested by both Deezer and LB gets a boost.
+12. Privacy: update `docs/privacy.md` and `docs/confidentialite.md` (what is sent to musicbrainz.org / listenbrainz.org, only when enabled), `docs/modules.md`, and `store/README.md` (data disclosure: Website content now also cites MetaBrainz). No new manifest permission is needed (CORS is open), verify it.
+
+### V2 — learning and dashboard
+
+13. Online logistic regression on the score features (positive: complete or like; negative: skip < 30 s), L2-regularized, weights clamped, starts after 20 mix-sourced events.
+14. Thompson sampling over generators (Beta per generator × context) to set each generator's share of the next batch.
+15. Dashboard in the Recommendations tab: skip rate of our mixes vs. other sources (Flow included, from `context`), liked discoveries, top artists now.
+16. `npm run reco:eval` (Node, no deps): replays an exported log (hold out the last 14 days), reports recall@50 and NDCG@50 against a popularity baseline. It may stub network with the recorded fixtures.
+
+### Wrap-up
+
+17. Docs: `docs/guide.md` section, README feature list (English README and README.fr.md), CHANGELOG `1.3.0`, bump `package.json`. Update "Findings" here.
+18. `npm run check` green. Run `node test/cdp-inject.mjs` (or the Playwright + proxy approach) against real deezer.com logged out, to make sure nothing throws and the Mix degrades gracefully without a session.
+
+## Working agreement for the coding session
+
+- Branch: `claude/reco-engine`, small commits, push often. Do not push to `main`; the coordinating session reviews and merges.
+- When blocked on a decision, message the coordinating session (its id is in your first prompt) with `send_message`; keep working on other steps meanwhile.
+- When a step's "Done when" passes, say so in the commit message.
+- At the end, send a summary: what works, what does not, findings about Deezer internals, how it was tested.
+
+## Findings
+
+_To be filled during implementation._
