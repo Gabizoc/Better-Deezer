@@ -127,6 +127,43 @@ const isDiverse = (tracks) => {
   check("bandit: an untried generator keeps a share to explore", q.g7 >= 3, JSON.stringify(q));
 }
 
+// ---------- ListenBrainz (opt-in) ----------
+{
+  const { BD, seen } = kit({ "reco:listenbrainz": true });
+  BD.recoMix.LB_BUDGET = 60000;
+  const res = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
+  const lbReasons = res.tracks.flatMap((t) => t.reasons).filter((r) => r.source === "listenbrainz" || r.source === "both");
+  check("ListenBrainz on: MusicBrainz and ListenBrainz are asked", seen.some((u) => /musicbrainz\.org/.test(u)) && seen.some((u) => /listenbrainz\.org/.test(u)));
+  check("ListenBrainz on: some tracks come from it (similar artists, radios or tags)", lbReasons.length > 0 && res.tracks.length === 50, `${lbReasons.length} reasons`);
+  check("convergence: an artist found by both says “Deezer and ListenBrainz”", res.tracks.some((t) => t.reasons.some((r) => r.source === "both")) && (() => {
+    const t = res.tracks.find((x) => x.reasons.some((r) => r.source === "both"));
+    BD.recoMix.remember([t]);
+    return /Deezer and ListenBrainz/.test(BD.recoMix.explain(t.id));
+  })());
+  check("ListenBrainz on: mix still diverse", !isDiverse(res.tracks), isDiverse(res.tracks));
+  const url = Object.keys(fixtures).find((u) => /metadata\/artist\/\?artist_mbids=/.test(u));
+  const mbids = new URL(url).searchParams.get("artist_mbids").split(",");
+  const map = await BD.recoLB.artists(mbids);
+  const mapped = Object.values(map).filter((a) => /^\d+$/.test(a.deezerId || ""));
+  check("MBID -> Deezer artist through ListenBrainz's streaming link", mapped.length >= mbids.length / 2, `${mapped.length}/${mbids.length}`);
+}
+{
+  // A busy MusicBrainz (503) costs two requests, then nothing for 10 minutes.
+  const mb = [];
+  const BD = loadReco({
+    settings: { "reco:listenbrainz": true },
+    fetch: async (url) => {
+      if (/musicbrainz/.test(url)) {
+        mb.push(url);
+        return { ok: false, status: 503, headers: { get: () => null }, json: async () => ({}) };
+      }
+      return fixtureFetch(fixtures)(url);
+    }
+  });
+  for (const [id, name] of [["1", "A"], ["2", "B"], ["3", "C"], ["4", "D"]]) await BD.recoLB.mbid({ id, name }).catch(() => null);
+  check("MusicBrainz busy: stops asking after two failures", mb.length <= 2 * 3, `${mb.length} requests (with retries)`);
+}
+
 // ---------- privacy ----------
 {
   const { BD, seen } = kit();

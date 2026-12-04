@@ -12,6 +12,7 @@
 BD.recoMix = {
   BATCH: 20,
   SIZE: 50,
+  LB_BUDGET: 6000, // ms ListenBrainz may add to a mix
   session: null,
   entries: new Map(), // trackId -> { generator, reasons, f, at }
   lastMix: null,
@@ -62,7 +63,7 @@ BD.recoMix = {
    * the track shape of reco-sources.js plus { generator, reasons, f, score }.
    * `cold` is true when there is nothing to start from (empty log, no seed).
    */
-  async compute({ kind = "foryou", seed = null, n = this.SIZE, exclude = new Set(), upcoming = [], records = null, now = Date.now(), artists: picked = null } = {}) {
+  async compute({ kind = "foryou", seed = null, n = this.SIZE, exclude = new Set(), upcoming = [], records = null, now = Date.now(), artists: picked = null, rnd = Math.random } = {}) {
     const E = BD.recoEngine;
     const S = BD.recoSources;
     const t0 = Date.now();
@@ -78,9 +79,16 @@ BD.recoMix = {
 
     let discovery = this.discovery();
     const jobs = [];
+    // ListenBrainz (opt-in): its similar artists, within a time budget (slow lookups
+    // finish in the background and are cached for the next mix). G1 waits for them
+    // to favor artists both sources suggest.
+    const budget = (p, fallback) => Promise.race([p.catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), this.LB_BUDGET))]);
+    const lbOn = Boolean(BD.recoLB?.enabled()) && kind !== "rediscover" && (top.length || seed);
+    const lbSeeds = kind === "artist" ? [{ id: String(seed.id), name: seed.name, weight: 1 }] : kind === "track" ? [{ id: String(seed.artistId), name: seed.artist, weight: 1 }] : top;
+    const lbSimilar = lbOn ? budget(BD.recoLB.similarArtists(lbSeeds, profile), new Map()) : null;
     if (kind === "artist" || kind === "track") {
       const artist = kind === "artist" ? { id: String(seed.id), name: seed.name, weight: 1 } : { id: String(seed.artistId), name: seed.artist, weight: 1 };
-      jobs.push(S.seedTop(artist, 10), S.g1([artist], { relatedOf: 1, artists: 12, perArtist: 4, convergence: ctx.convergence }), S.g3([artist], { radios: 1, limit: 40 }));
+      jobs.push(S.seedTop(artist, 10), S.g1([artist], { relatedOf: 1, artists: 12, perArtist: 4, convergence: ctx.convergence, boost: lbSimilar }), S.g3([artist], { radios: 1, limit: 40 }));
     } else if (kind === "rediscover") {
       discovery = 0;
       jobs.push(Promise.resolve(S.g6(profile, { now, min: n })));
@@ -89,10 +97,24 @@ BD.recoMix = {
       if (kind === "discovery") {
         discovery = Math.max(0.7, discovery);
         const known = new Set([...profile.artists.values()].filter((a) => a.pos > 0).map((a) => a.id));
-        jobs.push(S.g1(top, { relatedOf: 8, artists: 18, perArtist: 4, exclude: known, convergence: ctx.convergence }), S.g3(top.slice(0, 3), { radios: 3 }), S.g7(top, { now }));
+        jobs.push(S.g1(top, { relatedOf: 8, artists: 14, perArtist: 4, exclude: known, convergence: ctx.convergence, boost: lbSimilar }), S.g2(top, { exclude: known }), S.g3(top.slice(0, 3), { radios: 2 }), S.g7(top, { now, artists: 3 }));
       } else {
-        jobs.push(S.g1(top, { convergence: ctx.convergence }), S.g3(top), Promise.resolve(S.g6(profile, { now, min: 10 })), Promise.resolve(S.fav(profile, { now })), S.g7(top, { now }));
+        jobs.push(S.g1(top, { convergence: ctx.convergence, boost: lbSimilar }), S.g3(top), Promise.resolve(S.g6(profile, { now, min: 10 })), Promise.resolve(S.fav(profile, { now })), S.g7(top, { now }));
       }
+    }
+    // ListenBrainz's own candidates: similar artists Deezer did not suggest, G4, G5.
+    let lbArtists = new Map();
+    if (lbOn) {
+      const L = BD.recoLB;
+      const known = new Set([...profile.artists.values()].filter((a) => a.pos > 0).map((a) => a.id));
+      const lbJob = (async () => {
+        lbArtists = await lbSimilar;
+        const parts = [L.g1(lbArtists, { exclude: kind === "discovery" ? known : new Set() })];
+        if (kind === "foryou") parts.push(L.g4(profile, { now }), L.g5(profile, top));
+        if (kind === "discovery") parts.push(L.g5(profile, top));
+        return (await Promise.all(parts.map((p) => p.catch(() => [])))).flat();
+      })();
+      jobs.push(budget(lbJob, []));
     }
     const lists = await Promise.all(jobs.map((j) => j.catch((err) => (BD.log("generator failed:", err.message), []))));
 
@@ -115,7 +137,12 @@ BD.recoMix = {
       gensByArtist.set(c.track.artistId, g);
     }
     // Convergence: how many generators (and seeds' related lists) point to the artist.
-    for (const [id, g] of gensByArtist) ctx.convergence.set(id, Math.max(ctx.convergence.get(id) || 0, 0) + g.size);
+    // An artist suggested by both Deezer and ListenBrainz counts once more, and says so.
+    for (const [id, g] of gensByArtist) ctx.convergence.set(id, Math.max(ctx.convergence.get(id) || 0, 0) + g.size + (lbArtists.has(id) ? 1 : 0));
+    for (const c of byId.values()) {
+      if (!lbArtists.has(c.track.artistId)) continue;
+      for (const r of c.reasons) if (r.t === "related" && r.source === "deezer") r.source = "both";
+    }
 
     // Filters: blocklist, explicit, unreadable, already queued, played in the last 3 days.
     const block = BD.settings.get("reco:blocklist", []).map(this.norm).filter(Boolean);
@@ -144,7 +171,7 @@ BD.recoMix = {
       c.discovery = !E.isKnown(profile, c.track.artistId);
     }
     const gens = [...new Set(cands.map((c) => c.generator))];
-    const quotas = kind === "foryou" || kind === "discovery" ? E.quotas(await this.bandit(), gens, ctx.bucket, n) : null;
+    const quotas = kind === "foryou" || kind === "discovery" ? E.quotas(await this.bandit(), gens, ctx.bucket, n, { rnd }) : null;
     // An artist mix opens with the artist's own best track.
     let opener = null;
     if (kind === "artist") {
@@ -162,7 +189,7 @@ BD.recoMix = {
     const after = { req: Object.values(BD.net.stats.requests).reduce((a, b) => a + b, 0), hits: BD.net.stats.cacheHits + BD.net.stats.memoryHits };
     this.lastMix = { kind, ms: Date.now() - t0, requests: after.req - before.req, cacheHits: after.hits - before.hits, candidates: cands.length, tracks: tracks.length, quotas, at: now };
     BD.log("mix", this.lastMix);
-    return { tracks, cold: false, reason: tracks.length ? "" : "empty" };
+    return { tracks, cold: false, reason: tracks.length ? "" : "empty", candidates: cands };
   },
 
   // ---------- playback ----------
@@ -294,6 +321,9 @@ BD.recoMix = {
           line += often ? BD.t(", que vous écoutez souvent {when}", ", which you often play {when}", { when: this.slotName(bucket) }) : BD.t(", que vous écoutez souvent", ", which you play often");
         }
         parts.push(line);
+        found.add(by(r.source));
+      } else if (r.t === "second") {
+        parts.push(BD.t("Proche de {via}, lui-même proche de {seed}", "Close to {via}, itself close to {seed}", { via: r.via, seed: r.seed }));
         found.add(by(r.source));
       } else if (r.t === "radio") {
         parts.push(BD.t("Dans la radio de {name}", "From {name}'s radio", { name: r.seed }));

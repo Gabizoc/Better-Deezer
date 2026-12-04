@@ -6,21 +6,26 @@ Better Deezer n'a ni serveur, ni compte, ni statistiques, ni télémétrie.
 
 Tout : vos réglages, les thèmes installés, la liste *Ne plus me recommander* et les sections d'accueil masquées sont dans le `localStorage` de deezer.com (clés qui commencent par `bd:`). Ils ne quittent jamais votre navigateur ni l'application Windows.
 
+**Better Deezer Mix** (module activé par défaut) garde, dans l'IndexedDB de deezer.com (base `better-deezer-reco`) : un journal d'écoute (pour chaque titre joué : son identifiant Deezer, son titre, l'artiste, la durée, le temps écouté, s'il a été passé ou aimé, l'heure et le jour, d'où il a été lancé), un cache des réponses des API publiques ci-dessous, et ce que le moteur a appris (quelques nombres). Au premier lancement, si vous êtes connecté, il y importe vos titres favoris Deezer. Rien de tout cela n'est envoyé nulle part. *Réglages › Recommandations › Vos données* permet de l'exporter (JSON), de l'importer ou de tout effacer ; couper le *Journal d'écoute* arrête l'enregistrement.
+
 ## Les seules requêtes réseau de Better Deezer
 
 | Quand | Vers | Ce qui est envoyé |
 | --- | --- | --- |
 | Vous ouvrez la vue **En écoute** (module activé, source des paroles *Deezer*, par défaut) | `auth.deezer.com`, `pipe.deezer.com` (les serveurs de Deezer) | Les mêmes requêtes que le bouton paroles de Deezer : un jeton de courte durée tiré de votre session Deezer (gardé 4 minutes en mémoire, jamais enregistré), puis l'identifiant du titre en cours pour obtenir ses paroles. Rien ne sort de chez Deezer. |
 | Pareil, quand Deezer n'a pas les paroles du titre, ou avec la source *LRCLIB seul* | `lrclib.net` | Le titre, l'artiste et la durée du morceau en cours, pour trouver ses paroles. Pas de compte, pas de cookie (`credentials: "omit"`). Les résultats sont gardés pour la session. |
+| Vous lancez un **Mix Better Deezer** (carte d'accueil, menu d'un titre, page d'artiste), et en arrière-plan pendant un mix pour préparer la suite | `api.deezer.com` (l'API publique de Deezer) | Des identifiants d'artistes et d'albums Deezer, et des noms d'artistes et de titres pour des recherches : artistes similaires, radios, titres phares, nouveautés. Pas de cookie, pas de jeton (`credentials: "omit"`). Réponses gardées en cache de 1 à 30 jours. |
+| Pareil, au premier lancement, si vous êtes connecté | `www.deezer.com` (`gw-light.php`, l'API de la page de Deezer, avec votre session) et `api.deezer.com/user/{id}/tracks` | Votre identifiant d'utilisateur, pour lire une fois vos titres favoris (en lecture seule, la même requête que la page Coups de cœur de Deezer). |
+| Pareil, **seulement si vous activez ListenBrainz** (*Réglages › Recommandations › Sources*, coupé par défaut) | `musicbrainz.org`, `api.listenbrainz.org`, `labs.api.listenbrainz.org` (MetaBrainz, données libres) | Des noms d'artistes, des ISRC (de titres que vous avez écoutés), des identifiants MusicBrainz et des titres, pour trouver des artistes proches, des radios et des tags. Rien sur vous, pas de compte, pas d'historique. Réponses gardées en cache. Option coupée : aucune requête vers ces serveurs. |
 | Vous ouvrez l'onglet **Thèmes** | `raw.githubusercontent.com` | Un simple téléchargement de `themes/index.json` (la liste de la Marketplace), une fois par session. |
 | Vous installez un thème **depuis un lien** | le lien que vous avez saisi | Un simple téléchargement de ce fichier. |
 | Vous lancez `better-deezer update` ou `status` (application Windows) | `api.github.com`, `github.com` | La demande de la dernière version et, pour `update`, le téléchargement de ses fichiers. Rien sur vous. |
 
 Les couleurs des pochettes (teinte des en-têtes, accent selon la pochette) sont lues depuis le CDN d'images de Deezer, que la page charge déjà.
 
-Coupez le module *En écoute*, n'ouvrez jamais la Marketplace, et Better Deezer ne fait aucune requête.
+Coupez les modules *En écoute* et *Mix Better Deezer*, n'ouvrez jamais la Marketplace, et Better Deezer ne fait aucune requête.
 
-Dans l'extension, un tout petit script (`page-bridge.js`) tourne dans la page de Deezer pour lire le titre en cours (l'extension elle-même ne voit pas le lecteur de Deezer). Il lit cela et rien d'autre.
+Dans l'extension, un tout petit script (`page-bridge.js`) tourne dans la page de Deezer, parce que l'extension elle-même ne voit pas le lecteur de Deezer. Il sait faire trois choses : dire quel titre joue (identifiant, titre, artiste, album, durée, position), lancer une liste d'identifiants de titres, et en ajouter à la file. Il ne lit aucun jeton ni cookie. Deezer charge ces titres avec votre session, comme quand vous appuyez sur lecture. Better Deezer n'écrit jamais rien sur votre compte Deezer (ni playlist, ni coup de cœur, ni abonnement).
 
 ## Un thème ne peut pas vous pister
 

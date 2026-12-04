@@ -371,7 +371,7 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-card {
 /* Settings: dashboard (V2) */
 .bd-reco-dash {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
   gap: var(--bd-s-2);
   margin: var(--bd-s-3) 0;
 }
@@ -435,4 +435,32 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-card {
   color: var(--bd-text-2);
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+/* One-time ListenBrainz question, inside the home card */
+.bd-mix-optin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bd-s-3) var(--bd-s-4);
+  flex: 1 1 100%;
+  padding-top: var(--bd-s-3);
+  border-top: 1px solid var(--bd-line);
+}
+
+.bd-mix-optin p {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--bd-text-2);
+  font-size: 13px;
+}
+
+.bd-mix-optin strong {
+  color: var(--bd-text);
+  font-weight: 600;
+}
+
+.bd-mix-optin-actions {
+  display: flex;
+  gap: var(--bd-s-2);
 }

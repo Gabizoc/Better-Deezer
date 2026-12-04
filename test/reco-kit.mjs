@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const FILES = ["src/core/00-core.js", "src/core/41-net.js", "src/features/reco-engine.js", "src/features/reco-sources.js", "src/features/reco-mix.js", "src/features/reco-log.js"];
+const FILES = ["src/core/00-core.js", "src/core/41-net.js", "src/features/reco-engine.js", "src/features/reco-sources.js", "src/features/reco-listenbrainz.js", "src/features/reco-mix.js", "src/features/reco-log.js"];
 
 export function loadReco({ fetch = globalThis.fetch, settings = {}, now } = {}) {
   const store = new Map(Object.entries(settings).map(([k, v]) => [`bd:${k}`, JSON.stringify(v)]));
@@ -60,8 +60,10 @@ export function fixtureFetch(fixtures, seen) {
   };
 }
 
+/** Recorded answers: api.deezer.com, plus MusicBrainz / ListenBrainz (metabrainz.json). */
 export function readFixtures() {
-  return JSON.parse(readFileSync(join(root, "test/fixtures/reco/deezer.json"), "utf8"));
+  const read = (f) => JSON.parse(readFileSync(join(root, "test/fixtures/reco", f), "utf8"));
+  return { ...read("deezer.json"), ...read("metabrainz.json") };
 }
 
 export function readLog() {

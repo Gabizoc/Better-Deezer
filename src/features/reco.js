@@ -133,9 +133,50 @@ BD.recoUI = {
     const page = BD.anchors.page();
     const first = BD.anchors.homeSections()[0] || (page && BD.q('[data-testid="section_title"]', page)?.closest("section"));
     if (!first) return;
-    if (old && old.nextElementSibling === first) return;
-    this.card = old || this.buildCard();
-    first.before(this.card);
+    if (!(old && old.nextElementSibling === first)) {
+      this.card = old || this.buildCard();
+      first.before(this.card);
+    }
+    this.optIn();
+  },
+
+  /**
+   * One-time question, once a first mix has played: add ListenBrainz? Either
+   * answer is final (the toggle stays in Settings › Recommendations › Sources).
+   */
+  optIn() {
+    const box = this.card && BD.q(".bd-mix-optin", this.card);
+    const ask = !BD.settings.get("reco:listenbrainz", false) && !BD.settings.get("reco:lbAsked", false) && BD.recoMix.entries.size > 0;
+    if (!ask) return box?.remove();
+    if (box || !this.card) return;
+    const answer = (on) => {
+      BD.settings.set("reco:lbAsked", true);
+      if (on) BD.settings.set("reco:listenbrainz", true);
+      BD.q(".bd-mix-optin", this.card)?.remove();
+      if (on) this.toast(BD.t("ListenBrainz activé : vos prochains mix en profitent.", "ListenBrainz is on: your next mixes use it."));
+    };
+    this.card.append(
+      BD.h(
+        "div",
+        { class: "bd-mix-optin", role: "group", "aria-label": "ListenBrainz" },
+        BD.h(
+          "p",
+          {},
+          BD.h("strong", {}, BD.t("Des mix plus variés avec ListenBrainz ?", "More varied mixes with ListenBrainz?")),
+          " ",
+          BD.t(
+            "Les données libres de MetaBrainz ajoutent des artistes proches et des radios. Seuls des noms d'artistes et de titres, des ISRC et des identifiants MusicBrainz sont envoyés à musicbrainz.org et listenbrainz.org, rien sur vous.",
+            "MetaBrainz's open data adds close artists and radios. Only artist and track names, ISRCs and MusicBrainz ids are sent to musicbrainz.org and listenbrainz.org, nothing about you."
+          )
+        ),
+        BD.h(
+          "div",
+          { class: "bd-mix-optin-actions" },
+          BD.h("button", { type: "button", class: "bd-btn", onclick: () => answer(true) }, BD.t("Activer", "Turn on")),
+          BD.h("button", { type: "button", class: "bd-btn bd-btn-ghost", onclick: () => answer(false) }, BD.t("Non merci", "No thanks"))
+        )
+      )
+    );
   },
 
   // ---------- cold start: pick 3 artists ----------
@@ -408,6 +449,139 @@ BD.recoUI = {
   }
 };
 
+/**
+ * Dashboard numbers from the log (last 30 days): skip rate per source family
+ * (our mixes vs Flow, playlists, albums...), likes, discoveries that stuck,
+ * top artists now, and the learning state. Pure: testable from the console.
+ */
+BD.recoUI.stats = function (records, { now = Date.now(), days = 30, model = null, bandit = null } = {}) {
+  const E = BD.recoEngine;
+  const since = now - days * E.DAY;
+  const sorted = records.slice().sort((a, b) => a.startedAt - b.startedAt);
+  const seenArtist = new Set();
+  const fam = {};
+  let likedDiscoveries = 0;
+  let mixDiscoveries = 0;
+  for (const r of sorted) {
+    const isNew = r.endReason !== "seed-like" && !seenArtist.has(r.artistId);
+    if (r.startedAt >= since && r.endReason !== "seed-like") {
+      const f = BD.recoLog.family(r.source);
+      const e = (fam[f] ||= { plays: 0, judged: 0, skips: 0, likes: 0, completes: 0 });
+      e.plays++;
+      if (r.endReason === "complete" || r.endReason === "skip") e.judged++;
+      if (r.endReason === "skip" && r.listened < 30) e.skips++;
+      if (r.endReason === "complete") e.completes++;
+      if (r.liked) e.likes++;
+      if (f === "bd-mix" && isNew) {
+        mixDiscoveries++;
+        if (r.liked || r.endReason === "complete") likedDiscoveries++;
+      }
+    }
+    if (E.signal(r) > 0) seenArtist.add(r.artistId);
+  }
+  const families = Object.entries(fam)
+    .map(([family, e]) => ({ family, ...e, skipRate: e.judged ? e.skips / e.judged : null, likesPer100: e.plays ? (100 * e.likes) / e.plays : 0 }))
+    .sort((a, b) => b.plays - a.plays);
+  const profile = E.profile(records, now);
+  const top = [...profile.artists.values()].filter((a) => a.short > 0).sort((a, b) => b.short - a.short).slice(0, 5).map((a) => a.name);
+  const generators = Object.entries(bandit || {}).map(([g, ctx]) => {
+    const [s, f] = Object.values(ctx).reduce(([x, y], [a, b]) => [x + a, y + b], [0, 0]);
+    return { generator: g, tries: s + f, rate: s + f ? s / (s + f) : null };
+  });
+  return { families, likedDiscoveries, mixDiscoveries, top, learned: model?.n || 0, active: (model?.n || 0) >= (model?.minEvents ?? 20), generators };
+};
+
+BD.recoUI.familyName = (f) =>
+  ({
+    "bd-mix": "Better Deezer Mix",
+    flow: "Flow",
+    playlist: BD.t("Playlists", "Playlists"),
+    album: BD.t("Albums", "Albums"),
+    artist: BD.t("Artistes", "Artists"),
+    search: BD.t("Recherche", "Search"),
+    favorites: BD.t("Coups de cœur", "Favorites"),
+    other: BD.t("Autres", "Other"),
+    unknown: BD.t("Autres", "Other")
+  })[f] || f;
+
+BD.recoUI.generatorName = (g) =>
+  ({
+    g1: BD.t("Artistes proches", "Close artists"),
+    g2: BD.t("Deuxième cercle", "Second circle"),
+    g3: BD.t("Radios d'artistes", "Artist radios"),
+    g4: BD.t("Radios ListenBrainz", "ListenBrainz radios"),
+    g5: BD.t("Tags", "Tags"),
+    g6: BD.t("Redécouverte", "Rediscovery"),
+    g7: BD.t("Nouveautés", "New releases"),
+    fav: BD.t("Vos favoris", "Your favorites")
+  })[g] || g;
+
+/** Settings › Recommendations › Dashboard. Filled asynchronously from the log. */
+BD.recoUI.dashboard = function (ui) {
+  const body = BD.h("div", { class: "bd-reco-dash-body" }, BD.h("p", { class: "bd-set-hint" }, "…"));
+  (async () => {
+    const records = await BD.recoLog.all();
+    const get = (k) => BD.idb.get("kv", k).catch(() => null);
+    const st = BD.recoUI.stats(records, { model: await get("model"), bandit: await get("bandit") });
+    const pct = (x) => (x === null ? "—" : `${Math.round(x * 100)} %`.replace(" %", BD.lang() === "en" ? "%" : " %"));
+    const ours = st.families.find((f) => f.family === "bd-mix");
+    const flow = st.families.find((f) => f.family === "flow");
+    const tile = (value, label) => BD.h("div", { class: "bd-reco-tile" }, BD.h("span", { class: "bd-reco-tile-value" }, value), BD.h("span", { class: "bd-reco-tile-label" }, label));
+    if (!st.families.length) {
+      body.replaceChildren(BD.h("p", { class: "bd-set-empty" }, BD.t("Écoutez un peu de musique : les chiffres apparaîtront ici.", "Play some music: the numbers will show up here.")));
+      return;
+    }
+    const maxRate = Math.max(0.01, ...st.families.map((f) => f.skipRate || 0));
+    body.replaceChildren(
+      BD.h(
+        "div",
+        { class: "bd-reco-dash" },
+        tile(pct(ours?.skipRate ?? null), BD.t("passés en moins de 30 s dans vos mix", "skipped within 30 s in your mixes")),
+        tile(pct(flow?.skipRate ?? null), BD.t("passés en moins de 30 s dans le Flow", "skipped within 30 s in Flow")),
+        tile(String(st.likedDiscoveries), BD.t("découvertes écoutées en entier ou aimées", "discoveries played through or liked")),
+        tile(ours ? (Math.round(ours.likesPer100 * 10) / 10).toLocaleString(BD.locale()) : "—", BD.t("coups de cœur pour 100 titres de mix", "likes per 100 mix tracks"))
+      ),
+      BD.h("p", { class: "bd-set-hint" }, BD.t("Titres passés en moins de 30 s, par source, sur 30 jours :", "Tracks skipped within 30 s, by source, over 30 days:")),
+      BD.h(
+        "ul",
+        { class: "bd-reco-bars" },
+        st.families.slice(0, 6).map((f) =>
+          BD.h(
+            "li",
+            { class: "bd-reco-bar", "data-ours": String(f.family === "bd-mix") },
+            BD.h("span", {}, BD.recoUI.familyName(f.family)),
+            BD.h("span", { class: "bd-reco-bar-track" }, BD.h("span", { class: "bd-reco-bar-fill", style: `width: ${Math.round(((f.skipRate || 0) / maxRate) * 100)}%` })),
+            BD.h("span", { class: "bd-reco-bar-value" }, pct(f.skipRate))
+          )
+        )
+      ),
+      st.top.length ? BD.h("p", { class: "bd-set-hint" }, BD.t("En ce moment : {names}", "Right now: {names}", { names: st.top.join(", ") })) : null,
+      BD.h(
+        "p",
+        { class: "bd-set-hint" },
+        st.active
+          ? BD.t("Le classement apprend de vos réactions ({n} titres de mix jugés).", "The ranking learns from your reactions ({n} mix tracks judged).", { n: st.learned })
+          : BD.t("L'apprentissage démarre après 20 titres de mix écoutés ou passés ({n} pour l'instant).", "Learning starts after 20 mix tracks played or skipped ({n} so far).", { n: st.learned })
+      ),
+      st.generators.some((g) => g.tries >= 3)
+        ? BD.h(
+            "p",
+            { class: "bd-set-hint" },
+            BD.t("Ce qui vous plaît le plus : {list}", "What you like most: {list}", {
+              list: st.generators
+                .filter((g) => g.tries >= 3)
+                .sort((a, b) => b.rate - a.rate)
+                .slice(0, 3)
+                .map((g) => `${BD.recoUI.generatorName(g.generator)} (${pct(g.rate)})`)
+                .join(", ")
+            })
+          )
+        : null
+    );
+  })().catch(() => body.replaceChildren(BD.h("p", { class: "bd-set-empty" }, BD.t("Stockage indisponible (navigation privée ?).", "Storage unavailable (private browsing?)."))));
+  return ui.section(BD.t("Tableau de bord", "Dashboard"), body);
+};
+
 /** Settings › Recommendations: the Mix sections, above "Home order" and "Don't recommend". */
 BD.recoUI.settingsSections = function (ui) {
   const slider = BD.h("input", { type: "range", class: "bd-range", min: "0", max: "100", step: "10", "aria-label": BD.t("Familier ou découverte", "Familiar or discovery") });
@@ -567,6 +741,10 @@ BD.recoApi = {
     const p = await BD.recoUI.profile();
     return BD.recoEngine.topArtists(p, 20).map((a) => ({ name: a.name, affinity: +a.aff.toFixed(2), plays: a.plays }));
   },
+  /** Dashboard numbers (skip rates by source, discoveries, learning). */
+  dashboard: async () => BD.recoUI.stats(await BD.recoLog.all(), { model: await BD.idb.get("kv", "model").catch(() => null), bandit: await BD.idb.get("kv", "bandit").catch(() => null) }),
+  /** The learned weights and the bandit's counts. */
+  learning: async () => ({ model: await BD.idb.get("kv", "model").catch(() => null), bandit: await BD.idb.get("kv", "bandit").catch(() => null) }),
   export: () => BD.recoUI.exportData(),
   import: (data) => BD.recoUI.importData(data),
   erase: () => BD.recoUI.eraseAll()

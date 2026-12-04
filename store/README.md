@@ -58,7 +58,7 @@ Restyle and improve the Deezer web player (www.deezer.com): themes, layout, play
 **Permission justification** : l'extension ne demande aucune permission d'API, seulement l'accès à deezer.com par ses content scripts.
 
 ```text
-Host access to https://www.deezer.com/*: the extension is a skin for the Deezer web player. Its content scripts add the stylesheet and the scripts that restyle the page and add controls (volume, lyrics view, settings). It runs on no other site.
+Host access to https://www.deezer.com/*: the extension is a skin for the Deezer web player. Its content scripts add the stylesheet and the scripts that restyle the page and add controls (volume, lyrics view, mixes, settings). It runs on no other site. Calls to api.deezer.com, musicbrainz.org and listenbrainz.org (the last two only when the user turns ListenBrainz on) are plain CORS requests from the content script; no host permission is requested for them.
 ```
 
 **Remote code** : **No, I am not using remote code**.
@@ -70,7 +70,8 @@ All JavaScript is in the package. Themes downloaded from the Marketplace (raw.gi
 **Data usage** : cochez seulement
 
 - **Authentication information** : pour les paroles, l'extension demande à auth.deezer.com un jeton de courte durée issu de la session Deezer existante, comme le fait le bouton Paroles de Deezer. Gardé 4 minutes en mémoire, envoyé seulement à Deezer, jamais stocké ni partagé.
-- **Website content** : le titre, l'artiste et la durée du morceau en cours partent vers lrclib.net pour trouver des paroles quand Deezer n'en a pas.
+- **Website content** : le titre, l'artiste et la durée du morceau en cours partent vers lrclib.net pour trouver des paroles quand Deezer n'en a pas. Pour le Mix Better Deezer, des noms d'artistes et de titres et des identifiants Deezer partent vers api.deezer.com (API publique de Deezer) ; seulement si l'utilisateur active ListenBrainz (coupé par défaut), des noms d'artistes et de titres, des ISRC et des identifiants MusicBrainz partent vers musicbrainz.org et listenbrainz.org (MetaBrainz). Rien qui identifie l'utilisateur.
+- **User activity** : le journal d'écoute du Mix (titres joués, passés, aimés) reste sur l'appareil (IndexedDB de deezer.com) ; il n'est ni envoyé ni partagé. À cocher par prudence, car la case couvre aussi les données gardées localement selon certaines lectures de la politique.
 
 Laissez tout le reste décoché et certifiez les trois engagements (pas de vente, pas d'usage sans rapport, pas d'évaluation de solvabilité).
 

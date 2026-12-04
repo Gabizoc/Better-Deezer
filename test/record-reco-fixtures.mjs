@@ -15,10 +15,16 @@ const dir = join(root, "test/fixtures/reco");
 mkdirSync(dir, { recursive: true });
 
 const recorded = {};
-const liveFetch = async (url, opts) => {
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-  const body = await res.json();
-  recorded[url] = body;
+// MusicBrainz asks clients to identify themselves; browsers send their own User-Agent.
+const UA = "BetterDeezer-fixture-recorder/1.3 ( https://github.com/Gabizoc/Better-Deezer )";
+const liveFetch = async (url) => {
+  const res = await fetch(url, { headers: { Accept: "application/json", ...(/musicbrainz/.test(url) ? { "User-Agent": UA } : {}) } });
+  const text = await res.text();
+  let body = null;
+  try {
+    body = JSON.parse(text);
+  } catch {}
+  if (res.ok && body !== null) recorded[url] = body;
   return { ok: res.ok, status: res.status, headers: res.headers, json: async () => body };
 };
 
@@ -28,6 +34,8 @@ let seed = 42;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
 const BD = loadReco({ fetch: liveFetch, settings: { "reco:discovery": 30 } });
+BD.net.sleep = (ms) => new Promise((r) => setTimeout(r, ms)); // real pacing: MusicBrainz is 1 request/s
+BD.recoMix.LB_BUDGET = 120000;
 const d = BD.recoSources.deezer;
 
 // Who the synthetic listener plays: weight = how much, skip = share of skips.
@@ -91,5 +99,21 @@ for (const [kind, seedArg] of [["foryou"], ["discovery"], ["rediscover"], ["arti
 // Cold start: the artist search of the "pick 3 artists" card.
 await d.searchArtist("daft", 6);
 await d.searchArtist("stromae", 6);
-writeFileSync(join(dir, "deezer.json"), JSON.stringify(recorded) + "\n");
-console.log(`deezer.json: ${Object.keys(recorded).length} answers, recorded ${new Date().toISOString().slice(0, 10)}, now = ${new Date(NOW).toISOString()}`);
+
+// The same mixes with ListenBrainz on.
+const deezerOnly = { ...recorded };
+localStorage_set(BD, "reco:listenbrainz", true);
+for (const kind of ["foryou", "discovery"]) {
+  BD.net.resetStats();
+  const res = await BD.recoMix.compute({ kind, records, now: NOW });
+  console.log(kind, "+ ListenBrainz", res.tracks.length, "tracks", JSON.stringify(BD.recoMix.lastMix), JSON.stringify(BD.net.stats.requests), [...new Set(res.tracks.map((t) => t.generator))].join(","));
+}
+const isMeta = (u) => /brainz\.org/.test(u);
+const split = (pred) => Object.fromEntries(Object.entries(recorded).filter(([u]) => pred(u)));
+writeFileSync(join(dir, "deezer.json"), JSON.stringify({ ...deezerOnly, ...split((u) => !isMeta(u)) }) + "\n");
+writeFileSync(join(dir, "metabrainz.json"), JSON.stringify(split(isMeta)) + "\n");
+console.log(`${Object.keys(recorded).length} answers, recorded ${new Date().toISOString().slice(0, 10)}, now = ${new Date(NOW).toISOString()}`);
+
+function localStorage_set(BD, key, value) {
+  BD.settings.set(key, value);
+}

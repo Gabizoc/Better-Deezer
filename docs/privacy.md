@@ -1,12 +1,14 @@
 # Privacy policy
 
-*Better Deezer, browser extension, userscript and Windows app. Last updated: 2026-11-07. French version: [Confidentialité](confidentialite.md).*
+*Better Deezer, browser extension, userscript and Windows app. Last updated: 2026-12-04. French version: [Confidentialité](confidentialite.md).*
 
 Better Deezer is an unofficial, open-source skin for the Deezer web player. It has no server, no account, no analytics and no telemetry. The developer receives no data at all.
 
 ## Data stored on your device
 
 Your settings, installed themes, the *Don't recommend* list and hidden home sections are stored in deezer.com's `localStorage` (keys starting with `bd:`). They never leave your browser or the Windows app. Uninstalling the extension and clearing deezer.com's site data removes them.
+
+**Better Deezer Mix** (module on by default) keeps, in deezer.com's IndexedDB (database `better-deezer-reco`): a listening log (for each played track: its Deezer id, title, artist, duration, how long you listened, whether you skipped or liked it, the hour and weekday, where it was started from), a cache of the public API answers listed below, and what the engine learned (a few numbers). On the first run, while you are logged in, it imports your Deezer favorite tracks into that log. Nothing of this is sent anywhere. *Settings › Recommendations › Your data* exports it (JSON), imports it, or erases it; turning off the *Listening log* stops recording.
 
 ## Network requests
 
@@ -16,13 +18,18 @@ Better Deezer only makes the requests below, and only when you use the matching 
 | --- | --- | --- |
 | You open the **Now playing** view (module on, lyrics source *Deezer*, the default) | `auth.deezer.com`, `pipe.deezer.com` (Deezer's own servers) | The same requests as Deezer's own Lyrics button. A short-lived token is obtained from your existing Deezer session (kept in memory for 4 minutes, never stored, never sent anywhere but Deezer), then the current track's ID is sent to get its lyrics. |
 | Same, when Deezer has no lyrics for the track, or with the *LRCLIB only* source | `lrclib.net` | The current track's title, artist and duration, to find its lyrics. No cookies (`credentials: "omit"`). Results are kept for the session. |
+| You start a **Better Deezer Mix** (home card, track menu, artist page), and in the background while a mix plays to prepare its next tracks | `api.deezer.com` (Deezer's public API) | Deezer artist and album ids, and artist names and track titles for searches: similar artists, radios, top tracks, new releases. No cookies, no token (`credentials: "omit"`). Answers are cached for 1 to 30 days. |
+| Same, on the first run, when you are logged in | `www.deezer.com` (`gw-light.php`, Deezer's own page API, with your session) and `api.deezer.com/user/{id}/tracks` | Your user id, to read your favorite tracks once (read-only, the same call as Deezer's Favorites page). |
+| Same, **only if you turn on ListenBrainz** (*Settings › Recommendations › Sources*, off by default) | `musicbrainz.org`, `api.listenbrainz.org`, `labs.api.listenbrainz.org` (MetaBrainz, open data) | Artist names, ISRCs (from tracks you played), MusicBrainz ids and track titles, to find similar artists, radios and tags. Nothing about you, no account, no listening history. Answers are cached. With the option off, not a single request goes to these hosts. |
 | You open the **Themes** tab | `raw.githubusercontent.com` | A plain download of `themes/index.json` (the theme Marketplace list), once per session. |
 | You install a theme **from a link** | the link you entered | A plain download of that file. |
 | You run `better-deezer update` or `status` (Windows app only) | `api.github.com`, `github.com` | A request for the latest release and, for `update`, its files. Nothing about you. |
 
 Cover colors (header tint, accent from the cover) are read from Deezer's image CDN, which the page already loads.
 
-Turn off the *Now playing* module and never open the Marketplace, and Better Deezer makes no request at all.
+Turn off the *Now playing* and *Better Deezer Mix* modules and never open the Marketplace, and Better Deezer makes no request at all.
+
+Playing a mix goes through Deezer's own player: Better Deezer hands it a list of track ids, and Deezer loads them with your session exactly as when you press play on a track. Better Deezer never writes to your Deezer account (no playlist, no like, no follow).
 
 ## What Better Deezer does not do
 

@@ -50,9 +50,10 @@ BD.recoEngine = {
       if (!r.trackId || !r.artistId) continue;
       let t = tracks.get(r.trackId);
       if (!t) {
-        t = { id: r.trackId, artistId: r.artistId, artist: r.artist, title: r.title, duration: r.duration, explicit: r.explicit, rank: r.rank, albumId: r.albumId, plays: 0, completes: 0, skips: 0, liked: false, last: 0, lastComplete: 0, firstPositive: 0 };
+        t = { id: r.trackId, artistId: r.artistId, artist: r.artist, title: r.title, duration: r.duration, explicit: r.explicit, rank: r.rank, albumId: r.albumId, isrc: r.isrc || "", plays: 0, completes: 0, skips: 0, liked: false, last: 0, lastComplete: 0, firstPositive: 0 };
         tracks.set(r.trackId, t);
       }
+      if (r.isrc && !t.isrc) t.isrc = r.isrc;
       let w = this.signal(r);
       // Played again to the end within 7 days of the last full play: +1.5.
       if (r.endReason === "complete" && t.lastComplete && r.startedAt - t.lastComplete < 7 * this.DAY) w += 1.5;
@@ -250,11 +251,12 @@ BD.recoEngine = {
   },
 
   /**
-   * Thompson sampling: each available generator draws θ ~ Beta(1 + s, 1 + f)
+   * Thompson sampling: each available generator draws θ ~ Beta(4 + s, 4 + f)
    * (context counts, plus a quarter of the counts of other contexts), then gets
    * a share of `n` proportional to θ, with at least `floor` slots to keep exploring.
+   * The Beta(4, 4) prior keeps a new user's mixes balanced until reactions come in.
    */
-  quotas(bandit, generators, bucket, n = 50, { floor = 3, rnd = Math.random } = {}) {
+  quotas(bandit, generators, bucket, n = 50, { floor = 3, rnd = Math.random, prior = 4 } = {}) {
     if (!generators.length) return {};
     const theta = {};
     for (const g of generators) {
@@ -265,7 +267,7 @@ BD.recoEngine = {
         s += k * bs;
         f += k * bf;
       }
-      theta[g] = this.beta(1 + s, 1 + f, rnd);
+      theta[g] = this.beta(prior + s, prior + f, rnd);
     }
     const sum = Object.values(theta).reduce((x, y) => x + y, 0) || 1;
     const out = {};

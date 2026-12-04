@@ -91,9 +91,12 @@ BD.recoSources = {
    * mix's seed artist), weighted by the seeds' affinity and the rank in each
    * list, then the best ones' top tracks.
    */
-  async g1(seeds, { relatedOf = 6, artists = 12, perArtist = 5, exclude = new Set(), convergence } = {}) {
+  async g1(seeds, { relatedOf = 6, artists = 12, perArtist = 5, exclude = new Set(), convergence, boost = null } = {}) {
     const d = this.deezer;
     const lists = await this.pool(seeds.slice(0, relatedOf), 4, (s) => d.related(s.id));
+    // ListenBrainz's similar artists (a promise of Map deezerId -> artist), when on:
+    // an artist both sources suggest is a safer bet (study § 4.3, "convergence").
+    const both = boost ? await boost : null;
     const score = new Map();
     lists.forEach((list, i) => {
       const seed = seeds[i];
@@ -106,13 +109,37 @@ BD.recoSources = {
         convergence?.set(a.id, (convergence.get(a.id) || 0) + 1);
       });
     });
+    if (both) for (const e of score.values()) if (both.has(e.artist.id)) (e.score += 1), (e.both = true);
     const best = [...score.values()].sort((a, b) => b.score - a.score).slice(0, artists);
     const tops = await this.pool(best, 4, (e) => d.top(e.artist.id, perArtist));
     const out = [];
     tops.forEach((tracks, i) => {
-      for (const track of tracks || []) out.push({ track, generator: "g1", reasons: [{ t: "related", seeds: best[i].seeds.slice(0, 2), source: "deezer" }] });
+      for (const track of tracks || []) out.push({ track, generator: "g1", reasons: [{ t: "related", seeds: best[i].seeds.slice(0, 2), source: best[i].both ? "both" : "deezer" }] });
     });
     return out;
+  },
+
+  /**
+   * G2 — second circle, for discovery: the related artists of the seeds' closest
+   * related artists, minus the first circle and what you know.
+   */
+  async g2(seeds, { hubs = 4, artists = 6, perArtist = 3, exclude = new Set() } = {}) {
+    const d = this.deezer;
+    const first = await this.pool(seeds.slice(0, 3), 3, (s) => d.related(s.id));
+    const circle = new Map();
+    first.forEach((list, i) => (list || []).slice(0, 8).forEach((a) => !circle.has(a.id) && circle.set(a.id, { artist: a, seed: seeds[i].name })));
+    const via = [...circle.values()].filter((e) => !exclude.has(e.artist.id)).slice(0, hubs);
+    const second = await this.pool(via, 4, (e) => d.related(e.artist.id));
+    const score = new Map();
+    second.forEach((list, i) => (list || []).forEach((a, rank) => {
+      if (exclude.has(a.id) || circle.has(a.id) || seeds.some((s) => s.id === a.id)) return;
+      const e = score.get(a.id) || { artist: a, score: 0, via: via[i].artist.name, seed: via[i].seed };
+      e.score += 1 - rank / 25;
+      score.set(a.id, e);
+    }));
+    const best = [...score.values()].sort((a, b) => b.score - a.score).slice(0, artists);
+    const tops = await this.pool(best, 4, (e) => d.top(e.artist.id, perArtist));
+    return tops.flatMap((tracks, i) => (tracks || []).map((track) => ({ track, generator: "g2", reasons: [{ t: "second", via: best[i].via, seed: best[i].seed, source: "deezer" }] })));
   },
 
   /** G3 — artist radios chosen by Deezer. */
