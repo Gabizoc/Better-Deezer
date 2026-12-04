@@ -337,5 +337,11 @@
   "5 close tracks right after this one": "5 temas parecidos justo después",
   "Less {name}: out of your mixes for 30 days.": "Menos {name}: fuera de tus mix durante 30 días.",
   "{n} close tracks coming right up.": "{n} temas parecidos a continuación.",
-  "Nothing close to add right now.": "Nada parecido que añadir por ahora."
+  "Nothing close to add right now.": "Nada parecido que añadir por ahora.",
+  "Your daily mixes": "Tus mix del día",
+  "Daily mix {n}": "Mix del día {n}",
+  "Daily mix": "Mix del día",
+  "Play {name}": "Escuchar {name}",
+  "Daily mixes on the home page": "Mix del día en el inicio",
+  "One mix per family of your artists, remade every day.": "Un mix por familia de tus artistas, rehecho cada día."
 }

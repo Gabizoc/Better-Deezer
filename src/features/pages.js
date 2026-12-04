@@ -200,8 +200,8 @@ BD.feature({
     const name = (BD.q('[data-testid="topbar-profile"] img')?.getAttribute("alt") || "").trim();
     const text = name ? `${this.greeting()}, ${name}` : this.greeting();
     let greeting = old;
-    // The Better Deezer Mix card (features/reco.js) may sit between the greeting and the first section.
-    const after = first.previousElementSibling?.matches(".bd-mix-card") ? first.previousElementSibling : first;
+    // Better Deezer Mix blocks (features/reco.js) may sit between the greeting and the first section.
+    const after = first.previousElementSibling?.matches(".bd-mix-home") ? first.previousElementSibling : first;
     if (!greeting || greeting.nextElementSibling !== after) {
       old?.remove();
       const date = new Date().toLocaleDateString(BD.locale(), { weekday: "long", day: "numeric", month: "long" });

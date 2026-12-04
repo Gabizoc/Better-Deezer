@@ -91,6 +91,25 @@ const isDiverse = (tracks) => {
   check("Less like this: the artist is left out for 30 days", !after.tracks.some((t) => t.artistId === first.tracks[0].artistId));
 }
 
+// ---------- taste clusters ----------
+{
+  const { BD } = kit();
+  const E = BD.recoEngine;
+  const a = (id, w = 1) => ({ id, name: `A${id}`, weight: w });
+  const artists = [a("1", 3), a("2", 2), a("3", 1), a("4", 3), a("5", 2), a("6", 1), a("7", 0.5)];
+  const related = new Map([
+    ["1", ["2", "x1", "x2", "x3"]], ["2", ["1", "3", "x1", "x2"]], ["3", ["x1", "x2", "x3"]],
+    ["4", ["5", "y1", "y2"]], ["5", ["6", "y1", "y2", "y3"]], ["6", ["4", "y3"]], ["7", ["z1"]]
+  ]);
+  const groups = E.clusterArtists(artists, related).map((c) => c.artists.map((x) => x.id).sort().join(""));
+  check("clusters: artists split by shared neighbours, loners left out", groups.length === 2 && groups.includes("123") && groups.includes("456"), groups.join(" / "));
+  const daily = await BD.recoMix.dailyMixes({ records: log, now: NOW, force: true });
+  check("daily mixes: at least 3, each named after its top artists", daily.length >= 3 && daily.every((m) => m.names.length >= 1 && m.artists.length >= 1), daily.map((m) => m.names.join("+")).join(" | "));
+  const cm = await BD.recoMix.compute({ kind: "cluster", seed: daily[0], records: log, now: NOW });
+  const ids = new Set(daily[0].artists.map((x) => x.id));
+  check("daily mix: built around its own artists", cm.tracks.length >= 30 && cm.tracks.every((t) => t.reasons.some((r) => (r.seeds || [r.seed]).some((n) => daily[0].names.includes(n) || daily[0].artists.some((x) => x.name === n))) || ids.has(t.artistId)), String(cm.tracks.length));
+}
+
 // ---------- filters from settings ----------
 {
   const { BD } = kit({ "reco:blocklist": ["daft punk"], "pages:hideExplicit": true });

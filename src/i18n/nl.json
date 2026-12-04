@@ -337,5 +337,11 @@
   "5 close tracks right after this one": "5 verwante tracks direct hierna",
   "Less {name}: out of your mixes for 30 days.": "Minder {name}: 30 dagen uit je mixen.",
   "{n} close tracks coming right up.": "{n} verwante tracks komen zo.",
-  "Nothing close to add right now.": "Nu niets verwants om toe te voegen."
+  "Nothing close to add right now.": "Nu niets verwants om toe te voegen.",
+  "Your daily mixes": "Je mixen van de dag",
+  "Daily mix {n}": "Dagmix {n}",
+  "Daily mix": "Dagmix",
+  "Play {name}": "{name} afspelen",
+  "Daily mixes on the home page": "Dagmixen op de startpagina",
+  "One mix per family of your artists, remade every day.": "Eén mix per familie van je artiesten, elke dag opnieuw."
 }

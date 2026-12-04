@@ -194,6 +194,78 @@ BD.recoEngine = {
     return out;
   },
 
+  // ---------- taste clusters ("daily mixes") ----------
+  /**
+   * Group your top artists by taste. Two artists are linked when one is in the
+   * other's related list, or when their related lists share at least `overlap`
+   * artists. Weighted label propagation (deterministic: heaviest artists first),
+   * then clusters smaller than `minSize` join the one they share most related
+   * artists with. Returns up to `max` clusters, heaviest first:
+   *   [{ artists: [{ id, name, weight }], weight }]
+   */
+  clusterArtists(artists, related, { max = 6, minSize = 2, overlap = 3, rounds = 12 } = {}) {
+    const ids = artists.map((a) => a.id);
+    const byId = new Map(artists.map((a) => [a.id, a]));
+    const rel = new Map(ids.map((id) => [id, new Set(related.get(id) || [])]));
+    const shared = (a, b) => {
+      let n = 0;
+      for (const x of rel.get(a)) if (rel.get(b).has(x)) n++;
+      return n;
+    };
+    const edges = new Map(ids.map((id) => [id, new Map()]));
+    for (let i = 0; i < ids.length; i++)
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = ids[i];
+        const b = ids[j];
+        const direct = rel.get(a).has(b) || rel.get(b).has(a);
+        const common = shared(a, b);
+        if (!direct && common < overlap) continue;
+        const w = (direct ? 2 : 0) + common / 5;
+        edges.get(a).set(b, w);
+        edges.get(b).set(a, w);
+      }
+    const label = new Map(ids.map((id) => [id, id]));
+    const order = artists.slice().sort((x, y) => y.weight - x.weight).map((a) => a.id);
+    for (let r = 0; r < rounds; r++) {
+      let changed = false;
+      for (const id of order) {
+        const votes = new Map();
+        for (const [n, w] of edges.get(id)) votes.set(label.get(n), (votes.get(label.get(n)) || 0) + w * (byId.get(n).weight || 1));
+        if (!votes.size) continue;
+        const best = [...votes].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0];
+        if (best !== label.get(id) && (votes.get(best) || 0) > (votes.get(label.get(id)) || 0)) {
+          label.set(id, best);
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    let groups = new Map();
+    for (const id of ids) groups.set(label.get(id), [...(groups.get(label.get(id)) || []), id]);
+    // Small groups join the group they share most related artists with (if any).
+    const big = () => [...groups.entries()].filter(([, m]) => m.length >= minSize);
+    for (const [key, members] of [...groups.entries()].filter(([, m]) => m.length < minSize)) {
+      let best = null;
+      let score = 0;
+      for (const [k, m] of big()) {
+        const sc = members.reduce((s, a) => s + m.reduce((t, b) => t + shared(a, b) + (rel.get(a).has(b) || rel.get(b).has(a) ? 3 : 0), 0), 0);
+        if (sc > score) (best = k), (score = sc);
+      }
+      if (best) {
+        groups.get(best).push(...members);
+        groups.delete(key);
+      }
+    }
+    return [...groups.values()]
+      .filter((m) => m.length >= minSize)
+      .map((m) => {
+        const list = m.map((id) => byId.get(id)).sort((a, b) => b.weight - a.weight);
+        return { artists: list, weight: list.reduce((s, a) => s + a.weight, 0) };
+      })
+      .sort((a, b) => b.weight - a.weight)
+      .slice(0, max);
+  },
+
   // ---------- online learning (V2) ----------
   /** A fresh logistic-regression model over FEATURES. */
   newModel() {

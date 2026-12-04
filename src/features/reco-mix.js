@@ -76,7 +76,13 @@ BD.recoMix = {
     const ctx = { bucket: E.bucket(d.getHours(), d.getDay()), convergence: new Map() };
     let top = E.topArtists(profile, 20).map((a) => ({ id: a.id, name: a.name, weight: Math.tanh(a.aff / 4) }));
     // Cold start: the artists picked on the home card count until the log knows better.
-    if (!picked?.length && top.length < 3) picked = BD.settings.get("reco:coldArtists", []);
+    if (kind === "cluster") {
+      // A daily mix: its own artists are the seeds, nothing else.
+      const ids = new Set(seed.artists.map((a) => String(a.id)));
+      top = seed.artists.map((a) => ({ id: String(a.id), name: a.name, weight: Math.max(0.3, Math.tanh((profile.artists.get(String(a.id))?.aff || 1) / 4)) }));
+      picked = null;
+      ctx.only = ids;
+    } else if (!picked?.length && top.length < 3) picked = BD.settings.get("reco:coldArtists", []);
     if (picked?.length) top = picked.map((a) => ({ id: String(a.id), name: a.name, weight: 1 })).concat(top.filter((a) => !picked.some((p) => String(p.id) === a.id)));
 
     let discovery = this.discovery();
@@ -85,7 +91,7 @@ BD.recoMix = {
     // finish in the background and are cached for the next mix). G1 waits for them
     // to favor artists both sources suggest.
     const budget = (p, fallback, ms = this.LB_BUDGET) => Promise.race([p.catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), ms))]);
-    const lbOn = Boolean(BD.recoLB?.enabled()) && kind !== "rediscover" && (top.length || seed);
+    const lbOn = Boolean(BD.recoLB?.enabled()) && kind !== "rediscover" && kind !== "cluster" && (top.length || seed);
     const lbSeeds = kind === "artist" ? [{ id: String(seed.id), name: seed.name, weight: 1 }] : kind === "track" ? [{ id: String(seed.artistId), name: seed.artist, weight: 1 }] : top;
     const lbSimilarFull = lbOn ? BD.recoLB.similarArtists(lbSeeds, profile) : null;
     const lbSimilar = lbOn ? budget(lbSimilarFull, new Map(), this.LB_BOOST_WAIT) : null;
@@ -102,6 +108,9 @@ BD.recoMix = {
         discovery = Math.max(0.7, discovery);
         const known = new Set([...profile.artists.values()].filter((a) => a.pos > 0).map((a) => a.id));
         jobs.push(S.g1(top, { relatedOf: 8, artists: 14, perArtist: 4, exclude: known, convergence: ctx.convergence, boost: lbSimilar }), S.g2(top, { exclude: known }), S.g3(top.slice(0, 3), { radios: 2 }), S.g7(top, { now, artists: 3 }));
+      } else if (kind === "cluster") {
+        const favs = S.fav(profile, { now, max: 200 }).filter((c) => ctx.only.has(c.track.artistId));
+        jobs.push(S.g1(top, { relatedOf: 6, artists: 10, perArtist: 4, convergence: ctx.convergence }), S.g3(top.slice(0, 3), { radios: 3 }), Promise.resolve(favs));
       } else {
         jobs.push(S.g1(top, { convergence: ctx.convergence, boost: lbSimilar }), S.g3(top), Promise.resolve(S.g6(profile, { now, min: 10 })), Promise.resolve(S.fav(profile, { now })), S.g7(top, { now }), S.g4(profile, { now }));
       }
@@ -186,7 +195,7 @@ BD.recoMix = {
       c.discovery = !E.isKnown(profile, c.track.artistId);
     }
     const gens = [...new Set(cands.map((c) => c.generator))];
-    const quotas = kind === "foryou" || kind === "discovery" ? E.quotas(await this.bandit(), gens, ctx.bucket, n, { rnd }) : null;
+    const quotas = kind === "foryou" || kind === "discovery" || kind === "cluster" ? E.quotas(await this.bandit(), gens, ctx.bucket, n, { rnd }) : null;
     // An artist mix opens with the artist's own best track.
     let opener = null;
     if (kind === "artist") {
@@ -272,6 +281,34 @@ BD.recoMix = {
     } finally {
       this.busy = false;
     }
+  },
+
+  // ---------- daily mixes (taste clusters) ----------
+  /**
+   * 3 to 6 clusters of your top artists, computed once a day (kv "daily"):
+   * [{ id, artists: [{ id, name }], names }]. Costs one related-artists request
+   * per top artist the first time (cached 30 days).
+   */
+  async dailyMixes({ records = null, now = Date.now(), force = false } = {}) {
+    const day = new Date(now).toISOString().slice(0, 10);
+    if (!force) {
+      const saved = await BD.idb.get("kv", "daily").catch(() => null);
+      if (saved?.day === day) return saved.mixes;
+    }
+    records ||= await BD.recoLog.all();
+    const E = BD.recoEngine;
+    const profile = E.profile(records, now);
+    const top = E.topArtists(profile, 40).map((a) => ({ id: a.id, name: a.name, weight: Math.tanh(a.aff / 4) }));
+    if (top.length < 6) return [];
+    const lists = await BD.recoSources.pool(top, 4, (a) => BD.recoSources.deezer.related(a.id, 20));
+    const related = new Map(top.map((a, i) => [a.id, (lists[i] || []).map((r) => r.id)]));
+    const clusters = E.clusterArtists(top, related, { max: 6, minSize: 2 }).filter((c) => c.artists.length >= 2);
+    // At least 3 daily mixes: the heaviest artists left alone get one each.
+    const used = new Set(clusters.flatMap((c) => c.artists.map((a) => a.id)));
+    for (const a of top) if (clusters.length < 3 && !used.has(a.id)) clusters.push({ artists: [a], weight: a.weight });
+    const mixes = clusters.map((c, i) => ({ id: `daily-${day}-${i + 1}`, artists: c.artists.map((a) => ({ id: a.id, name: a.name })), names: c.artists.slice(0, 3).map((a) => a.name) }));
+    BD.idb.put("kv", { day, mixes }, "daily").catch(() => {});
+    return mixes;
   },
 
   // ---------- this session, "less / more like this" ----------

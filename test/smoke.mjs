@@ -76,6 +76,7 @@ const deezerApiCalls = [];
 await context.route("https://api.deezer.com/**", (route) => {
   const url = route.request().url();
   deezerApiCalls.push(url);
+  if (/\/image(\?|$)/.test(url)) return route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="#5a3a8a"/></svg>' });
   const body = url in recoFixtures ? recoFixtures[url] : { error: { type: "DataException", message: "no data", code: 800 } };
   route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify(body) });
 });
@@ -690,10 +691,11 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.goto("https://www.deezer.com/fr/");
   await page.waitForFunction(() => window.__betterDeezer && document.querySelector(".bd-mix-card"), null, { timeout: 5000 }).catch(() => {});
   const order = await P(() => {
+    const home = document.querySelector(".bd-mix-home");
     const card = document.querySelector(".bd-mix-card");
-    return { prev: card?.previousElementSibling?.className, next: card?.nextElementSibling?.dataset.testid, buttons: [...(card?.querySelectorAll(".bd-mix-kind") || [])].map((b) => b.textContent) };
+    return { prev: home?.previousElementSibling?.className, next: home?.nextElementSibling?.dataset.testid, inHome: card?.parentElement === home, buttons: [...(card?.querySelectorAll(".bd-mix-kind") || [])].map((b) => b.textContent) };
   });
-  check("home: Mix card between the greeting and the first section", order.prev === "bd-greeting" && order.next === "section-renderer", JSON.stringify(order));
+  check("home: Mix card between the greeting and the first section", order.prev === "bd-greeting" && order.next === "section-renderer" && order.inHome, JSON.stringify(order));
   check("home: For you, Discovery, Rediscover", order.buttons.join("|") === "Pour toi|Découverte|Redécouverte", order.buttons.join("|"));
   const greeting = await P(() => (window.__g = document.querySelector(".bd-greeting"), true));
   await wait(600);
@@ -780,6 +782,28 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.waitForSelector(".bd-mix-artist button", { timeout: 5000 }).catch(() => {});
   check("artist page: Mix button added to Deezer's action group", await P(() => document.querySelector('[data-testid="artist-play-button"]')?.closest("ul").querySelector(".bd-mix-artist[data-artist='27']") !== null));
   check("artist page: no Mix card outside the home", await P(() => !document.querySelector(".bd-mix-card")));
+
+  // Daily mixes: taste clusters of the top artists, one tile each, under the card.
+  await P(() => localStorage.setItem("bd:reco:dailyDelay", "50"));
+  await page.goto("https://www.deezer.com/fr/");
+  await page.waitForSelector('.bd-mix-row[data-row="daily"]:not([hidden]) .bd-tile', { timeout: 8000 }).catch(() => {});
+  const daily = await P(() => [...document.querySelectorAll('.bd-mix-row[data-row="daily"] .bd-tile')].map((t) => t.querySelector(".bd-tile-title").textContent));
+  check("daily mixes: 3 to 6 tiles named after their artists", daily.length >= 3 && daily.length <= 6 && daily.every((t) => t.length > 2), daily.join(" | "));
+  await page.locator('.bd-mix-row[data-row="daily"] .bd-tile').first().hover();
+  await wait(250);
+  await shot("reco-daily");
+  await P(() => (__player.calls.length = 0));
+  await page.locator('.bd-mix-row[data-row="daily"] .bd-tile-btn').first().click();
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 8000 }).catch(() => {});
+  const dm = await P(() => ({ n: __player.calls.find((c) => !c.addQueue)?.id.length, kind: __betterDeezer.reco.stats().lastMix?.kind }));
+  check("daily mixes: a tile plays its mix", dm.n === 20 && dm.kind === "cluster", JSON.stringify(dm));
+  await P(() => __betterDeezer.enable && localStorage.setItem("bd:home:dailymixes", "false"));
+  await page.reload();
+  await page.waitForSelector(".bd-mix-card", { timeout: 5000 }).catch(() => {});
+  check("daily mixes: the row can be hidden (home settings)", await P(() => !document.querySelector('.bd-mix-row[data-row="daily"]') && !!document.querySelector(".bd-mix-card")));
+  await P(() => localStorage.removeItem("bd:home:dailymixes"));
+  await page.goto("https://www.deezer.com/fr/artist/27");
+  await page.waitForFunction(() => window.__betterDeezer, null, { timeout: 5000 });
 
   // Settings › Recommendations.
   await P(() => __betterDeezer.settings());

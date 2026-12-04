@@ -49,7 +49,8 @@ BD.recoUI = {
     discovery: ["Découverte", "Discovery"],
     rediscover: ["Redécouverte", "Rediscover"],
     artist: ["Artiste", "Artist"],
-    track: ["Titre", "Track"]
+    track: ["Titre", "Track"],
+    cluster: ["Mix du jour", "Daily mix"]
   },
 
   /** A short message above the player bar. */
@@ -124,20 +125,85 @@ BD.recoUI = {
     return /^\/([a-z]{2}(-[a-z]{2})?)?\/?$/i.test(BD.path());
   },
 
+  /**
+   * Our blocks on the home page live in one container, right before Deezer's
+   * first section (after the greeting): the Mix card, then the rows of tiles
+   * (daily mixes...). Each can be hidden (Settings › Home / Recommendations).
+   */
   injectCard() {
-    const old = BD.q(".bd-mix-card");
-    if (!this.isHome() || BD.settings.get("home:mixcard", true) === false) {
+    const old = BD.q(".bd-mix-home");
+    const want = {
+      card: BD.settings.get("home:mixcard", true) !== false,
+      daily: BD.settings.get("home:dailymixes", true) !== false
+    };
+    if (!this.isHome() || (!want.card && !want.daily)) {
       old?.remove();
       return;
     }
     const page = BD.anchors.page();
     const first = BD.anchors.homeSections()[0] || (page && BD.q('[data-testid="section_title"]', page)?.closest("section"));
     if (!first) return;
-    if (!(old && old.nextElementSibling === first)) {
-      this.card = old || this.buildCard();
-      first.before(this.card);
-    }
+    let home = old;
+    if (!home) home = BD.h("div", { class: "bd-mix-home" });
+    if (home.nextElementSibling !== first) first.before(home);
+    this.card = BD.q(".bd-mix-card", home);
+    if (want.card && !this.card) home.prepend((this.card = this.buildCard()));
+    if (!want.card && this.card) (this.card.remove(), (this.card = null));
+    const row = BD.q('.bd-mix-row[data-row="daily"]', home);
+    if (want.daily && !row) this.dailyRow(home);
+    if (!want.daily && row) row.remove();
     this.optIn();
+  },
+
+  /** "Your daily mixes": one tile per taste cluster, filled once computed (cached for the day). */
+  dailyRow(home) {
+    const row = BD.h(
+      "section",
+      { class: "bd-mix-row", "data-row": "daily", "aria-labelledby": "bd-daily-title", hidden: true },
+      BD.h("h2", { id: "bd-daily-title", class: "bd-mix-row-title" }, BD.t("Vos mix du jour", "Your daily mixes")),
+      BD.h("ul", { class: "bd-tiles" })
+    );
+    home.append(row);
+    if (this.dailyBusy) return;
+    this.dailyBusy = true;
+    // Let the page settle first: the first computation fetches related artists.
+    setTimeout(async () => {
+      try {
+        const mixes = await BD.recoMix.dailyMixes();
+        const list = BD.q(".bd-tiles", row);
+        if (!mixes.length || !list) return;
+        list.replaceChildren(...mixes.map((m, i) => this.tile({ id: m.id, title: this.listNames(m.names), sub: BD.t("Mix du jour {n}", "Daily mix {n}", { n: i + 1 }), pictures: m.artists.slice(0, 4).map((a) => `https://api.deezer.com/artist/${a.id}/image?size=medium`), onplay: () => this.start("cluster", { ...m, name: this.listNames(m.names) }) })));
+        row.hidden = false;
+      } catch (err) {
+        BD.log("daily mixes:", err.message);
+      } finally {
+        this.dailyBusy = false;
+      }
+    }, BD.settings.get("reco:dailyDelay", 3000));
+  },
+
+  listNames: (names) => BD.recoMix.list(names),
+
+  /** A play tile: cover mosaic (1 to 4 pictures), title, subtitle, round play button on hover. */
+  tile({ id, title, sub, pictures = [], badge = "", onplay }) {
+    const pics = pictures.slice(0, 4);
+    return BD.h(
+      "li",
+      { class: "bd-tile", "data-tile": id },
+      BD.h(
+        "button",
+        { type: "button", class: "bd-tile-btn", "aria-label": BD.t("Écouter {name}", "Play {name}", { name: title }), onclick: onplay },
+        BD.h(
+          "span",
+          { class: "bd-tile-cover", "data-count": String(pics.length) },
+          pics.map((src) => BD.h("img", { src, alt: "", loading: "lazy", decoding: "async" })),
+          BD.h("span", { class: "bd-tile-play", "aria-hidden": "true" }, this.icon("M8 6.2v11.6c0 1 1.1 1.6 1.9 1.1l9.2-5.8c.8-.5.8-1.7 0-2.2L9.9 5.1C9.1 4.6 8 5.2 8 6.2z")),
+          badge ? BD.h("span", { class: "bd-tile-badge" }, badge) : null
+        ),
+        BD.h("span", { class: "bd-tile-title" }, title),
+        BD.h("span", { class: "bd-tile-sub" }, sub)
+      )
+    );
   },
 
   /**
@@ -650,6 +716,7 @@ BD.recoUI.settingsSections = function (ui) {
       ui.row(BD.t("Familier ↔ Découverte", "Familiar ↔ Discovery"), BD.t("Part des titres d'artistes que vous n'avez jamais écoutés.", "Share of tracks by artists you have never played."), BD.h("div", { class: "bd-range-box" }, slider, value)),
       ui.row(BD.t("Masquer les titres explicites", "Hide explicit tracks"), BD.t("Le même filtre que sur les pages d'album et de playlist.", "The same filter as on album and playlist pages."), ui.toggle("pages:hideExplicit", false)),
       ui.row(BD.t("Carte sur l'accueil", "Card on the home page"), BD.t("Pour toi, Découverte, Redécouverte.", "For you, Discovery, Rediscover."), ui.toggle("home:mixcard", true)),
+      ui.row(BD.t("Mix du jour sur l'accueil", "Daily mixes on the home page"), BD.t("Un mix par famille de vos artistes, refait chaque jour.", "One mix per family of your artists, remade every day."), ui.toggle("home:dailymixes", true)),
       ui.featureToggle("reco-log")
     ),
     ui.section(
@@ -728,7 +795,7 @@ BD.feature({
     const list = BD.listeners["reco:record"] || [];
     const i = list.indexOf(this.onRecord);
     if (i >= 0) list.splice(i, 1);
-    BD.qa(".bd-mix-card, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list").forEach((el) => el.remove());
+    BD.qa(".bd-mix-home, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list").forEach((el) => el.remove());
     BD.recoUI.card = null;
   },
 
