@@ -130,7 +130,7 @@ const isDiverse = (tracks) => {
 // ---------- ListenBrainz (opt-in) ----------
 {
   const { BD, seen } = kit({ "reco:listenbrainz": true });
-  BD.recoMix.LB_BUDGET = 60000;
+  Object.assign(BD.recoMix, { LB_BUDGET: 60000, LB_BOOST_WAIT: 60000, LB_GRACE: 60000 });
   const res = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
   const lbReasons = res.tracks.flatMap((t) => t.reasons).filter((r) => r.source === "listenbrainz" || r.source === "both");
   check("ListenBrainz on: MusicBrainz and ListenBrainz are asked", seen.some((u) => /musicbrainz\.org/.test(u)) && seen.some((u) => /listenbrainz\.org/.test(u)));

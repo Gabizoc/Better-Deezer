@@ -9,7 +9,8 @@
  * Bridges (docs/recommandation.md § 3.4, § 3.5, § 4.4):
  *   Deezer artist -> MBID   MusicBrainz isrc/{isrc} (an ISRC from the log), else a
  *                           strict artist-name search. 1 request/s, cached forever,
- *                           and skipped for 10 minutes after two failures.
+ *                           paused for 2 minutes after two failures (never retried
+ *                           with a wait: a busy MusicBrainz must not slow a mix).
  *   MBID -> Deezer artist   ListenBrainz metadata/artist: its "free streaming" link
  *                           when it is Deezer's, else Deezer's artist search with the
  *                           exact name.
@@ -26,7 +27,7 @@ BD.recoLB = {
   enabled: () => BD.net.metabrainzAllowed(),
   norm: (s) => String(s || "").toLocaleLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim(),
 
-  /** MusicBrainz through the breaker: a busy server costs two requests, then 10 minutes of silence. */
+  /** MusicBrainz through the breaker: a busy server costs two requests, then 2 minutes of silence. */
   async mbJson(url) {
     if (BD.net.now() < this.breaker.until) throw new Error("MusicBrainz paused");
     try {
@@ -34,7 +35,7 @@ BD.recoLB = {
       this.breaker.fails = 0;
       return r;
     } catch (err) {
-      if (++this.breaker.fails >= 2) this.breaker.until = BD.net.now() + 10 * 60000;
+      if (++this.breaker.fails >= 2) this.breaker.until = BD.net.now() + 2 * 60000;
       throw err;
     }
   },
@@ -48,10 +49,22 @@ BD.recoLB = {
   },
 
   /** MBID of a Deezer artist { id, name, isrc? }, or null. Cached forever (also "none"). */
+  failed: new Map(), // artist id -> time of a lookup that errored: retried after 5 minutes
+
   async mbid(artist) {
     const key = `mbid:${artist.id}`;
     const known = await this.kvGet(key);
     if (known) return known.mbid || null;
+    if (BD.net.now() - (this.failed.get(artist.id) || 0) < 5 * 60000) return null;
+    try {
+      return await this.lookupMbid(artist, key);
+    } catch (err) {
+      this.failed.set(artist.id, BD.net.now());
+      throw err;
+    }
+  },
+
+  async lookupMbid(artist, key) {
     const want = this.norm(artist.name);
     let mbid = null;
     if (artist.isrc) {

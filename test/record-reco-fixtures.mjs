@@ -35,7 +35,7 @@ const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 214748364
 
 const BD = loadReco({ fetch: liveFetch, settings: { "reco:discovery": 30 } });
 BD.net.sleep = (ms) => new Promise((r) => setTimeout(r, ms)); // real pacing: MusicBrainz is 1 request/s
-BD.recoMix.LB_BUDGET = 120000;
+Object.assign(BD.recoMix, { LB_BUDGET: 120000, LB_BOOST_WAIT: 120000, LB_GRACE: 120000 });
 const d = BD.recoSources.deezer;
 
 // Who the synthetic listener plays: weight = how much, skip = share of skips.

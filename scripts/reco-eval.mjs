@@ -43,7 +43,7 @@ const recorded = fixtureFetch(fixtures);
 const fetcher = live ? async (url) => (url in fixtures ? recorded(url) : fetch(url, { headers: { Accept: "application/json" } })) : recorded;
 const BD = loadReco({ fetch: fetcher, settings: { "reco:discovery": 30, "reco:listenbrainz": Boolean(opt("listenbrainz", false)) } });
 if (live) BD.net.sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-BD.recoMix.LB_BUDGET = 120000;
+Object.assign(BD.recoMix, { LB_BUDGET: 120000, LB_BOOST_WAIT: 120000, LB_GRACE: 120000 });
 
 // The bandit draws at random: average `runs` mixes with seeded draws (same numbers every time).
 const runs = Number(opt("runs", 10));

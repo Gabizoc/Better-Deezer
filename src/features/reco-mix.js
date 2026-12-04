@@ -12,7 +12,9 @@
 BD.recoMix = {
   BATCH: 20,
   SIZE: 50,
-  LB_BUDGET: 6000, // ms ListenBrainz may add to a mix
+  LB_BUDGET: 4000, // ms ListenBrainz may add to a mix
+  LB_BOOST_WAIT: 1500, // ms G1 waits for ListenBrainz's similar artists
+  LB_GRACE: 800, // ms ListenBrainz may run past Deezer's part
   session: null,
   entries: new Map(), // trackId -> { generator, reasons, f, at }
   lastMix: null,
@@ -82,10 +84,11 @@ BD.recoMix = {
     // ListenBrainz (opt-in): its similar artists, within a time budget (slow lookups
     // finish in the background and are cached for the next mix). G1 waits for them
     // to favor artists both sources suggest.
-    const budget = (p, fallback) => Promise.race([p.catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), this.LB_BUDGET))]);
+    const budget = (p, fallback, ms = this.LB_BUDGET) => Promise.race([p.catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), ms))]);
     const lbOn = Boolean(BD.recoLB?.enabled()) && kind !== "rediscover" && (top.length || seed);
     const lbSeeds = kind === "artist" ? [{ id: String(seed.id), name: seed.name, weight: 1 }] : kind === "track" ? [{ id: String(seed.artistId), name: seed.artist, weight: 1 }] : top;
-    const lbSimilar = lbOn ? budget(BD.recoLB.similarArtists(lbSeeds, profile), new Map()) : null;
+    const lbSimilarFull = lbOn ? BD.recoLB.similarArtists(lbSeeds, profile) : null;
+    const lbSimilar = lbOn ? budget(lbSimilarFull, new Map(), this.LB_BOOST_WAIT) : null;
     if (kind === "artist" || kind === "track") {
       const artist = kind === "artist" ? { id: String(seed.id), name: seed.name, weight: 1 } : { id: String(seed.artistId), name: seed.artist, weight: 1 };
       jobs.push(S.seedTop(artist, 10), S.g1([artist], { relatedOf: 1, artists: 12, perArtist: 4, convergence: ctx.convergence, boost: lbSimilar }), S.g3([artist], { radios: 1, limit: 40 }));
@@ -108,13 +111,16 @@ BD.recoMix = {
       const L = BD.recoLB;
       const known = new Set([...profile.artists.values()].filter((a) => a.pos > 0).map((a) => a.id));
       const lbJob = (async () => {
-        lbArtists = await lbSimilar;
+        lbArtists = await lbSimilarFull;
         const parts = [L.g1(lbArtists, { exclude: kind === "discovery" ? known : new Set() })];
         if (kind === "foryou") parts.push(L.g4(profile, { now }), L.g5(profile, top));
         if (kind === "discovery") parts.push(L.g5(profile, top));
         return (await Promise.all(parts.map((p) => p.catch(() => [])))).flat();
       })();
-      jobs.push(budget(lbJob, []));
+      // Never make the mix wait for ListenBrainz: what arrives by the time Deezer's part
+      // is done (plus a short grace) counts, the rest is cached for the next mix.
+      const deezerDone = Promise.allSettled(jobs.slice()).then(() => new Promise((r) => setTimeout(r, this.LB_GRACE)));
+      jobs.push(Promise.race([budget(lbJob, []), deezerDone.then(() => [])]));
     }
     const lists = await Promise.all(jobs.map((j) => j.catch((err) => (BD.log("generator failed:", err.message), []))));
 

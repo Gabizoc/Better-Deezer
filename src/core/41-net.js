@@ -21,11 +21,12 @@ BD.net = {
   /**
    * Per-host policy. rate = requests per second refilled, burst = bucket size.
    * `headers: true` follows X-RateLimit-Remaining / X-RateLimit-Reset-In (ListenBrainz).
+   * `retries` (default 2) on network errors, 429 and 5xx.
    * Deezer's real limit is unverified (about 50 per 5 s is often quoted): stay well below.
    */
   hosts: {
     "api.deezer.com": { rate: 10, burst: 20 },
-    "musicbrainz.org": { rate: 1, burst: 1, metabrainz: true },
+    "musicbrainz.org": { rate: 1, burst: 1, metabrainz: true, retries: 0 }, // busy = skip, never wait
     "api.listenbrainz.org": { rate: 5, burst: 10, headers: true, metabrainz: true },
     "labs.api.listenbrainz.org": { rate: 5, burst: 10, headers: true, metabrainz: true }
   },
@@ -138,7 +139,7 @@ BD.net = {
     } catch (err) {
       clearTimeout(timer);
       const retry = err.retry || err.name === "AbortError" || err instanceof TypeError;
-      if (retry && attempt < 2) {
+      if (retry && attempt < (p.retries ?? 2)) {
         this.stats.retries++;
         await this.sleep(1000 * 3 ** attempt);
         return this.request(url, p, attempt + 1);
