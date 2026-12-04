@@ -4,6 +4,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [1.3.0] — 2026-12-04
+
+### Ajouté
+- **Mix Better Deezer** : des mix composés sur votre appareil, d'après ce que vous écoutez, passez et aimez. Carte en tête de l'accueil (*Pour toi*, *Découverte*, *Redécouverte*), « Mix Better Deezer depuis ce titre / cet artiste » dans les menus des titres, un bouton sur les pages d'artistes. Lus par lots de 20 dans la file de Deezer ; la suite arrive quand il reste 3 titres.
+- « **Pourquoi ce titre ?** » dans la vue En écoute pour chaque titre d'un mix (« Proche de Niska et Dadju, que vous écoutez souvent le soir · trouvé par Deezer »).
+- **Journal d'écoute** local (IndexedDB, sur cet appareil seulement) : écoutes complètes, titres passés, coups de cœur, heure et source. Vos coups de cœur Deezer l'amorcent au premier lancement ; sans historique, le mix demande 3 artistes.
+- Le moteur apprend de vos réactions (régression logistique en ligne) et dose ses sources selon ce qui vous plaît (échantillonnage de Thompson, par moment de la journée).
+- *Réglages › Recommandations* : curseur Familier ↔ Découverte, sources, **tableau de bord** (titres passés dans vos mix et dans le Flow, découvertes aimées, artistes du moment), export / import / effacement des données.
+- **ListenBrainz** en option (coupé par défaut) : artistes proches, radios et tags des données libres de MetaBrainz. Une question unique sur la carte d'accueil, un interrupteur dans les réglages ; coupé, aucune requête vers MetaBrainz.
+- `npm run reco:eval` : évaluation hors ligne d'un journal exporté (recall@50, NDCG@50, face à un classement par popularité).
+
+### Modifié
+- `page-bridge.js` (extension) sait aussi lancer une liste de titres et en ajouter à la file, en plus de lire le titre en cours ; il ne copie que les informations publiques du titre.
+- Le filtre *Masquer les titres explicites* s'applique aussi aux mix.
+
 ### Corrigé
 - Vue En écoute : plusieurs artistes s'affichaient collés après la virgule (« GIMS,Mauvais djo »).
 - Réglages › Thèmes : les descriptions des thèmes intégrés s'affichent dans la langue choisie, au lieu de rester en anglais.
@@ -82,7 +97,8 @@ Première version publique.
 - Menus, notifications, modales et toasts restylés ; réglages Better Deezer (`Ctrl ,`) ; carte de bienvenue au premier lancement.
 - Extension Chrome / Edge, userscript et installation Windows en une ligne.
 
-[Non publié]: https://github.com/Gabizoc/Better-Deezer/compare/v1.2.0...HEAD
+[Non publié]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.1...v1.1.2

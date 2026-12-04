@@ -73,7 +73,7 @@ const isDiverse = (tracks) => {
 
 // ---------- filters from settings ----------
 {
-  const { BD } = kit({ "reco:blocklist": ["daft punk"], "reco:hideExplicit": true });
+  const { BD } = kit({ "reco:blocklist": ["daft punk"], "pages:hideExplicit": true });
   const res = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
   check("filter: “Don't recommend” list removes the artist", res.tracks.length > 20 && !res.tracks.some((t) => /daft punk/i.test(t.artist)), String(res.tracks.length));
   check("filter: hide explicit tracks", !res.tracks.some((t) => t.explicit));

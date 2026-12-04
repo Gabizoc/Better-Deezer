@@ -132,3 +132,31 @@ Studied on 2026-12-04 in Deezer's web bundle (`app-web.e82afc27`, `legacy.b619e8
 - Rows give the title (`[data-testid="title"]`, prefixed "1. " on artist pages) and artist links (`a[href*="/artist/"]`, absent on artist pages), never the track id: "Mix from this track" resolves it with `api.deezer.com/search?q=artist:"…" track:"…"` (same artist id required).
 - Artist pages: the masthead's action group is the `ul[role="group"]` around `data-testid="artist-play-button"` (Deezer's own "Mix" = artist smart radio), `artist-favorite-button` and a "⋯". Our button goes at its end.
 - Calling `dzPlayer.playTrackAtIndex()` from outside makes Deezer log two "Play without id/type" errors (its `_play` → `loadTracks` path): the adapter never calls it.
+
+### MetaBrainz (tested 2026-12-04)
+
+- `musicbrainz.org/ws/2` answers **403 "has not identified itself"** to clients with a short User-Agent (Node's default). A full browser User-Agent passes, but from this test environment's shared egress it often got **503 "busy"**. So MusicBrainz is optional in practice: no retry with backoff, a breaker (2 failures → 2 minutes off), failed lookups retried after 5 minutes, MBIDs cached forever. The fixture recorder identifies itself (`BetterDeezer-fixture-recorder/1.3 (…)`) and got answers.
+- `api.listenbrainz.org/1/metadata/lookup` (name → MBID) now needs a token (401): Deezer → MBID has to go through MusicBrainz (`isrc/{isrc}` with an ISRC from the log, then `artist/?query=artist:"…"` with an exact name and score ≥ 90).
+- `api.listenbrainz.org/1/metadata/artist/?artist_mbids=a,b,…&inc=tag` (batched) gives tags and `rels`, where `"free streaming"` is often `https://www.deezer.com/artist/{id}`: MBID → Deezer artist without MusicBrainz. `rels` holds one URL per kind, so for some artists it is Spotify's: then Deezer's artist search with the exact name.
+- `labs.api.listenbrainz.org/similar-artists/json` takes **one** MBID per request (a comma list is a 400).
+- `lb-radio/artist/{mbid}` and `lb-radio/tags` return recording MBIDs only; `metadata/recording/?recording_mbids=…&inc=artist` (batched) adds names and lengths, then Deezer's search with a ±3 s duration check finds the track. Rate limit headers: `X-RateLimit-Limit: 30`, `X-RateLimit-Remaining`, `X-RateLimit-Reset-In`.
+- With ListenBrainz on, a mix never waits for it: what arrives by the end of Deezer's part (+0.8 s) counts, the rest is cached for the next mix. On deezer.com: 2.3 s cold, 20 ms warm.
+
+### Measures
+
+| | Requests (cold) | Time (cold → warm) |
+| --- | --- | --- |
+| For you, Deezer only (deezer.com, logged out, synthetic log) | 29 | 1.8 s → 14 ms |
+| Discovery, Deezer only (fixtures) | about 37 | 2.2 s → 10 ms |
+| Mix from a track (real track menu on deezer.com) | 15 | 1.2 s |
+| For you + ListenBrainz (fixtures recording, MusicBrainz paced at 1/s) | 55 | 30 s once, then cached |
+
+`npm run reco:eval` on the synthetic log (last 14 days held out, mean of 10 bandit draws): artist recall@50 1.00 vs 0.89 for the popularity baseline, artist NDCG@50 0.77 vs 0.75; track recall@50 0.42 vs 0.55. The synthetic positives are the artists' most popular tracks by construction, and 30 % of the mix goes to new artists, so the track-level baseline is flattered; a real exported log is the meaningful test (`npm run reco:eval -- export.json --live`).
+
+### Deviations from the plan
+
+- **Seed:** public `/user/{id}/tracks`, then gw-light `favorite_song.getList` (what Deezer's Favorites page calls) instead of pipe.deezer.com GraphQL, whose favorite-tracks query is not in the logged-out bundle.
+- **Generators:** a "favorites" generator (tracks of the log you finished or liked, not in the last 3 days, zero requests) keeps *For you* near its discovery target; G2 (second circle) uses Deezer's related artists at two levels and works without ListenBrainz.
+- **Hide explicit** reuses the existing `pages:hideExplicit` setting (same switch on album pages and in *Recommendations*).
+- **Bandit prior:** Beta(4, 4) instead of Beta(1, 1), so a new user's first mixes are not dominated by one source by chance.
+- **Artist mixes** open with the artist's own best track (`arrange(…, { first })`).

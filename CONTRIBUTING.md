@@ -53,8 +53,9 @@ Requirements: Node 18 or later. The build has no dependencies.
 
 ```bash
 npm run build              # output in dist/
-npm test                   # smoke test in Chromium (Playwright installed globally)
-npm run check              # build + syntax check + smoke test
+npm test                   # recommendation engine checks (Node) + smoke test in Chromium (Playwright installed globally)
+npm run check              # build + syntax check + both test suites
+npm run reco:eval          # offline evaluation of the mix engine (recall@50, NDCG@50), on a log you exported or the test one
 node test/cdp-inject.mjs   # inject the build into the real deezer.com through DevTools
 ```
 

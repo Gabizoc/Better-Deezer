@@ -406,7 +406,7 @@ BD.recoUI = {
       kind: "recommendations",
       version: 1,
       exported: new Date().toISOString(),
-      settings: Object.fromEntries(["reco:discovery", "reco:hideExplicit", "reco:listenbrainz", "reco:coldArtists", "reco:blocklist"].map((k) => [k, BD.settings.get(k, null)])),
+      settings: Object.fromEntries(["reco:discovery", "pages:hideExplicit", "reco:listenbrainz", "reco:coldArtists", "reco:blocklist"].map((k) => [k, BD.settings.get(k, null)])),
       log: await BD.recoLog.all(),
       model: await get("model"),
       bandit: await get("bandit"),
@@ -432,7 +432,8 @@ BD.recoUI = {
     if (fresh.length) await BD.idb.addMany("log", fresh);
     if (data.model?.w) await BD.idb.put("kv", data.model, "model");
     if (data.bandit && typeof data.bandit === "object") await BD.idb.put("kv", data.bandit, "bandit");
-    for (const [k, v] of Object.entries(data.settings || {})) if (k.startsWith("reco:") && v !== null) BD.settings.set(k, v);
+    const allowed = ["reco:discovery", "pages:hideExplicit", "reco:listenbrainz", "reco:coldArtists", "reco:blocklist"];
+    for (const [k, v] of Object.entries(data.settings || {})) if (allowed.includes(k) && v !== null) BD.settings.set(k, v);
     this.cachedProfile = null;
     return fresh.length;
   },
@@ -621,7 +622,7 @@ BD.recoUI.settingsSections = function (ui) {
       "Better Deezer Mix",
       ui.featureToggle("reco-mix"),
       ui.row(BD.t("Familier ↔ Découverte", "Familiar ↔ Discovery"), BD.t("Part des titres d'artistes que vous n'avez jamais écoutés.", "Share of tracks by artists you have never played."), BD.h("div", { class: "bd-range-box" }, slider, value)),
-      ui.row(BD.t("Masquer les titres explicites", "Hide explicit tracks"), null, ui.toggle("reco:hideExplicit", false)),
+      ui.row(BD.t("Masquer les titres explicites", "Hide explicit tracks"), BD.t("Le même filtre que sur les pages d'album et de playlist.", "The same filter as on album and playlist pages."), ui.toggle("pages:hideExplicit", false)),
       ui.row(BD.t("Carte sur l'accueil", "Card on the home page"), BD.t("Pour toi, Découverte, Redécouverte.", "For you, Discovery, Rediscover."), ui.toggle("home:mixcard", true)),
       ui.featureToggle("reco-log")
     ),

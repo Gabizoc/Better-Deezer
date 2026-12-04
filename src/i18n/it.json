@@ -328,5 +328,6 @@
   "The ranking learns from your reactions ({n} mix tracks judged).": "La classifica impara dalle tue reazioni ({n} brani di mix valutati).",
   "Learning starts after 20 mix tracks played or skipped ({n} so far).": "L'apprendimento parte dopo 20 brani di mix ascoltati o saltati ({n} finora).",
   "What you like most: {list}": "Ciò che ti piace di più: {list}",
-  "Dashboard": "Riepilogo"
+  "Dashboard": "Riepilogo",
+  "The same filter as on album and playlist pages.": "Lo stesso filtro delle pagine di album e playlist."
 }

@@ -79,6 +79,7 @@ Installez `better-deezer.user.js` depuis les [Releases](https://github.com/Gabiz
 
 ### 🧩 Modules
 - **En écoute** (`F`) : grande pochette et **paroles synchronisées**, mot à mot quand Deezer les a
+- **Mix Better Deezer** : des mix composés sur votre appareil d'après vos écoutes (*Pour toi*, *Découverte*, *Redécouverte*, depuis un titre ou un artiste), avec « **Pourquoi ce titre ?** », un curseur Familier ↔ Découverte et un tableau de bord. Rien n'est écrit sur votre compte Deezer
 - **Transitions fluides** entre les pages
 - **Masquer les bannières promotionnelles**
 - **Minuteur de sommeil** avec fondu du volume

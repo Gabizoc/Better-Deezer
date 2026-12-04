@@ -98,6 +98,13 @@ Everything is set in the **Better Deezer settings**: `Ctrl ,` (`⌘ ,` on Mac), 
 - **Double-click the title** in the player to open its album
 - `Q` opens the queue
 
+### 🎧 Better Deezer Mix
+- **Mixes made on your device**, from what you play, skip and like: *For you*, *Discovery* and *Rediscover* on the home page, "Better Deezer Mix from this track / artist" in track menus, a button on artist pages
+- Played in batches of 20 through Deezer's queue; the next batch comes as you listen and takes your last skips and likes into account
+- **"Why this track?"** in the Now playing view: "Close to Niska and Dadju, which you often play in the evening · found by Deezer"
+- A **Familiar ↔ Discovery** slider, a **dashboard** (skip rate of your mixes vs Flow, discoveries you kept) and full control of the data: export, import, erase
+- It learns from your reactions, on this device only, and never writes to your Deezer account. Sources: Deezer's public API, and [ListenBrainz](https://listenbrainz.org) if you turn it on
+
 ### 🏠 Home and recommendations
 - A **greeting** with the date on the home page
 - **Hide** the home carousels you don't use
@@ -112,6 +119,7 @@ Everything is set in the **Better Deezer settings**: `Ctrl ,` (`⌘ ,` on Mac), 
 ### 🧩 Modules
 Extras you turn on or off live, in *Settings › Modules*:
 - **Now playing view + synced lyrics**
+- **Better Deezer Mix**: the mixes above
 - **Smooth transitions**: fades on page and cover changes, cards that lift on hover (off when your system asks for reduced motion)
 - **Hide promotional banners**: "Go Premium" and "Sign up" banners, ad slots, sponsored playlists. Visual only, nothing is blocked on the network
 - **Sleep timer**: pause after a while or at the end of the track, fading the volume over the last minute; a badge in the player shows the time left
@@ -189,8 +197,9 @@ The patch opens no port and makes no request. Everything lives in `%LOCALAPPDATA
 
 ```bash
 npm run build              # Node 18+, no dependencies; output in dist/
-npm test                   # smoke test in Chromium (Playwright installed globally)
-npm run check              # build + syntax check + smoke test
+npm test                   # recommendation engine checks (Node) + smoke test in Chromium (Playwright installed globally)
+npm run check              # build + syntax check + both test suites
+npm run reco:eval          # offline evaluation of the mix engine (recall@50, NDCG@50), on a log you exported or the test one
 node test/cdp-inject.mjs   # inject the build into the real deezer.com through DevTools
 ```
 

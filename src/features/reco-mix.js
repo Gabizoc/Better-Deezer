@@ -22,7 +22,7 @@ BD.recoMix = {
 
   // ---------- settings ----------
   discovery: () => Math.max(0, Math.min(100, Number(BD.settings.get("reco:discovery", 30)) || 0)) / 100,
-  hideExplicit: () => BD.settings.get("reco:hideExplicit", false) === true,
+  hideExplicit: () => BD.settings.get("pages:hideExplicit", false) === true,
   norm: (s) => String(s || "").toLocaleLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""),
 
   /** Remembered mix tracks (survives reloads, so late log records still get their source). */
