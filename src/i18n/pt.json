@@ -282,7 +282,6 @@
   "For you, Discovery, Rediscover.": "Para você, Descoberta, Redescobrir.",
   "Sources": "Fontes",
   "Similar artists, radios, top tracks and new releases (public API, no account).": "Artistas semelhantes, rádios, faixas de destaque e lançamentos (API pública, sem conta).",
-  "Later: with a key you paste here.": "Mais tarde: com uma chave que você cola aqui.",
   "Your data": "Seus dados",
   "Export (JSON)": "Exportar (JSON)",
   "Import": "Importar",
@@ -329,5 +328,7 @@
   "Learning starts after 20 mix tracks played or skipped ({n} so far).": "O aprendizado começa depois de 20 faixas de mix ouvidas ou puladas ({n} até agora).",
   "What you like most: {list}": "O que você mais curte: {list}",
   "Dashboard": "Painel",
-  "The same filter as on album and playlist pages.": "O mesmo filtro das páginas de álbum e de playlist."
+  "The same filter as on album and playlist pages.": "O mesmo filtro das páginas de álbum e de playlist.",
+  "From Deezer's mix inspired by “{title}”": "Do mix do Deezer inspirado em “{title}”",
+  "Played by the same people as “{title}”": "Ouvido pelas mesmas pessoas que “{title}”"
 }

@@ -92,6 +92,7 @@ BD.recoMix = {
     if (kind === "artist" || kind === "track") {
       const artist = kind === "artist" ? { id: String(seed.id), name: seed.name, weight: 1 } : { id: String(seed.artistId), name: seed.artist, weight: 1 };
       jobs.push(S.seedTop(artist, 10), S.g1([artist], { relatedOf: 1, artists: 12, perArtist: 4, convergence: ctx.convergence, boost: lbSimilar }), S.g3([artist], { radios: 1, limit: 40 }));
+      if (kind === "track") jobs.push(S.g4(profile, { seeds: [{ id: String(seed.id), title: seed.title }], per: 40 }));
     } else if (kind === "rediscover") {
       discovery = 0;
       jobs.push(Promise.resolve(S.g6(profile, { now, min: n })));
@@ -102,7 +103,7 @@ BD.recoMix = {
         const known = new Set([...profile.artists.values()].filter((a) => a.pos > 0).map((a) => a.id));
         jobs.push(S.g1(top, { relatedOf: 8, artists: 14, perArtist: 4, exclude: known, convergence: ctx.convergence, boost: lbSimilar }), S.g2(top, { exclude: known }), S.g3(top.slice(0, 3), { radios: 2 }), S.g7(top, { now, artists: 3 }));
       } else {
-        jobs.push(S.g1(top, { convergence: ctx.convergence, boost: lbSimilar }), S.g3(top), Promise.resolve(S.g6(profile, { now, min: 10 })), Promise.resolve(S.fav(profile, { now })), S.g7(top, { now }));
+        jobs.push(S.g1(top, { convergence: ctx.convergence, boost: lbSimilar }), S.g3(top), Promise.resolve(S.g6(profile, { now, min: 10 })), Promise.resolve(S.fav(profile, { now })), S.g7(top, { now }), S.g4(profile, { now }));
       }
     }
     // ListenBrainz's own candidates: similar artists Deezer did not suggest, G4, G5.
@@ -174,6 +175,8 @@ BD.recoMix = {
     for (const c of cands) {
       c.f = E.features(c, profile, ctx);
       c.score = E.score(c.f, w, model);
+      // A mix from a track: Deezer's own neighbours of that track are the closest source.
+      if (kind === "track" && c.generator === "g4") c.score += 0.6;
       c.discovery = !E.isKnown(profile, c.track.artistId);
     }
     const gens = [...new Set(cands.map((c) => c.generator))];
@@ -330,6 +333,12 @@ BD.recoMix = {
         found.add(by(r.source));
       } else if (r.t === "second") {
         parts.push(BD.t("Proche de {via}, lui-même proche de {seed}", "Close to {via}, itself close to {seed}", { via: r.via, seed: r.seed }));
+        found.add(by(r.source));
+      } else if (r.t === "trackmix") {
+        parts.push(BD.t("Dans le mix de Deezer inspiré par « {title} »", "From Deezer's mix inspired by “{title}”", { title: r.seed }));
+        found.add(by(r.source));
+      } else if (r.t === "similar-track") {
+        parts.push(BD.t("Écouté par les mêmes personnes que « {title} »", "Played by the same people as “{title}”", { title: r.seed }));
         found.add(by(r.source));
       } else if (r.t === "radio") {
         parts.push(BD.t("Dans la radio de {name}", "From {name}'s radio", { name: r.seed }));

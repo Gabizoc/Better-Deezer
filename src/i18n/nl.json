@@ -282,7 +282,6 @@
   "For you, Discovery, Rediscover.": "Voor jou, Ontdekken, Herontdekken.",
   "Sources": "Bronnen",
   "Similar artists, radios, top tracks and new releases (public API, no account).": "Verwante artiesten, radio's, toptracks en nieuwe releases (openbare API, zonder account).",
-  "Later: with a key you paste here.": "Later: met een sleutel die je hier plakt.",
   "Your data": "Je gegevens",
   "Export (JSON)": "Exporteren (JSON)",
   "Import": "Importeren",
@@ -329,5 +328,7 @@
   "Learning starts after 20 mix tracks played or skipped ({n} so far).": "Het leren begint na 20 beluisterde of overgeslagen mixtracks (nu {n}).",
   "What you like most: {list}": "Wat je het leukst vindt: {list}",
   "Dashboard": "Overzicht",
-  "The same filter as on album and playlist pages.": "Hetzelfde filter als op album- en playlistpagina's."
+  "The same filter as on album and playlist pages.": "Hetzelfde filter als op album- en playlistpagina's.",
+  "From Deezer's mix inspired by “{title}”": "Uit Deezers mix geïnspireerd op ‘{title}’",
+  "Played by the same people as “{title}”": "Beluisterd door dezelfde mensen als ‘{title}’"
 }

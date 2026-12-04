@@ -30,7 +30,7 @@ Les systèmes de Spotify, Apple Music ou Deezer combinent quatre familles de sig
 - modifier les algorithmes de Deezer, qui tournent sur ses serveurs.
 
 **Ce qu'elle peut faire :**
-- **emprunter** le filtrage collaboratif déjà calculé par d'autres : les artistes similaires et les radios de Deezer, les données de ListenBrainz, et en option celles de Last.fm ;
+- **emprunter** le filtrage collaboratif déjà calculé par d'autres : les artistes similaires et les radios de Deezer, les données de ListenBrainz ;
 - **classer** les candidats localement selon un profil très fin de l'utilisateur ;
 - **apprendre en continu** de ses réactions, avec un bandit, comme Spotify ;
 - **expliquer** chaque choix.
@@ -89,14 +89,13 @@ Point d'attention : la page « labs » est présentée comme plutôt stable par 
 
 C'est le pont **Deezer → MusicBrainz → ListenBrainz**. Une seule correspondance par artiste suffit, et elle est mise en cache pour toujours.
 
-### 3.6 Last.fm : à vérifier, clé requise
+### 3.6 Similarité titre par titre, sans clé
 
-`track.getSimilar` et `artist.getSimilar` : des titres similaires (pas seulement des artistes), et des tags très riches. Conditions :
-- une clé gratuite, à créer par le mainteneur ;
-- un usage non commercial (c'est le cas ici) ;
-- pas de limite chiffrée publiée : il est demandé d'être raisonnable, et l'erreur 29 signale un excès.
+Décision du mainteneur (4 décembre 2026) : tout doit rester gratuit et sans clé. **Last.fm est écarté** (clé obligatoire).
 
-C'est la meilleure source de similarité **titre par titre**, mais à garder **optionnelle**.
+La similarité **titre par titre** vient de :
+- ListenBrainz labs `similar-recordings/json?recording_mbids=…&algorithm=session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30` : vérifié, CORS `*`, renvoie `recording_name`, `artist_credit_name`, `release_name` (Daft Punk « Harder, Better… » → Justice « D.A.N.C.E. »). Derrière l'option ListenBrainz.
+- Le « Mix inspiré par ce titre » de Deezer (`gw-light.php?method=song.getSearchTrackMix`, en lecture seule, avec la session de la page), qui marche sans l'option.
 
 ### 3.7 Analyse audio : Essentia.js, plus tard
 
@@ -139,7 +138,7 @@ Au premier lancement, on l'amorce avec les coups de cœur et l'historique récen
 
 Le profil est recalculé à chaque fin de titre, et il est petit :
 - **une affinité par artiste**, somme des signaux avec une décroissance de demi-vie 60 jours, plus une composante « long terme » d'une demi-vie de 2 ans, pour ne pas oublier les classiques ;
-- **une affinité par tag ou genre** : tags ListenBrainz et Last.fm, genres Deezer ;
+- **une affinité par tag ou genre** : tags ListenBrainz, genres Deezer ;
 - **des préférences d'époque et de popularité** : distribution des années de sortie et des `rank` écoutés ;
 - **des profils par contexte** : matin, journée, soir, nuit, et semaine ou week-end, comme des écarts au profil global ;
 - **une fatigue** : ce qui a été trop entendu ces 14 derniers jours.
@@ -153,7 +152,7 @@ Plusieurs générateurs, chacun produisant 50 à 200 candidats. On garde la trac
 | G1 Similaires proches | Artistes similaires de mes 20 artistes favoris, puis leurs titres phares | Deezer `/related` + `/top`, ListenBrainz `similar-artists` |
 | G2 Deuxième cercle | Similaires des similaires, pour la découverte | Idem, à deux niveaux |
 | G3 Radios | Radios d'artistes choisis par Deezer | Deezer `/radio` |
-| G4 Voisins de titres | Titres similaires à mes coups de cœur récents | Last.fm `track.getSimilar` (option), ListenBrainz `lb-radio` |
+| G4 Voisins de titres | Titres similaires à mes coups de cœur récents | Mix inspiré par ce titre de Deezer (`song.getSearchTrackMix`), ListenBrainz `similar-recordings` et `lb-radio` |
 | G5 Tags | Mes tags dominants du moment | ListenBrainz `lb-radio/tags` |
 | G6 Redécouverte | Titres aimés il y a plus de 6 mois et plus écoutés depuis | Journal local |
 | G7 Nouveautés | Sorties récentes de mes artistes | Deezer `/artist/{id}/albums` |
@@ -210,7 +209,7 @@ Le mix est chargé dans la file de Deezer (§ 3.3), par lots de 20 titres renouv
 - **« Pourquoi ce titre ? »** dans la vue En écoute, par exemple : « Proche de Niska et Dadju, que tu écoutes souvent le soir · trouvé par Deezer et ListenBrainz ».
 - **Réglages › Recommandations** :
   - le curseur Familier ↔ Découverte, qui existe déjà ;
-  - les sources, chacune avec un interrupteur : Deezer (toujours), ListenBrainz, Last.fm ;
+  - les sources, chacune avec un interrupteur : Deezer (toujours), ListenBrainz ;
   - un tableau de bord : taux de passage, découvertes aimées, artistes favoris du moment ;
   - le contrôle des données (export, effacement).
 - **Démarrage à froid** : si le journal est vide, on propose de choisir 3 artistes, et on amorce avec les coups de cœur Deezer.
@@ -226,7 +225,6 @@ Le mix est chargé dans la file de Deezer (§ 3.3), par lots de 20 titres renouv
 - **Vie privée** :
   - Deezer : rien de nouveau.
   - ListenBrainz et MusicBrainz : des noms d'artistes, des identifiants et des ISRC, sans identifiant de l'utilisateur. Option activée par défaut ? À trancher (§ 10).
-  - Last.fm : désactivé par défaut.
   - Mettre à jour `docs/privacy.md` et `docs/confidentialite.md`.
 - **Chrome Web Store** :
   - déclarer les nouveaux hôtes. Les content scripts appellent ces API sans nouvelle permission, puisque leur CORS est ouvert, mais la déclaration « Website content » doit citer ListenBrainz et MusicBrainz ;
@@ -250,7 +248,7 @@ Le mix est chargé dans la file de Deezer (§ 3.3), par lots de 20 titres renouv
 ## 10. Décisions à prendre
 
 1. ListenBrainz et MusicBrainz **activés par défaut** (meilleur résultat dès l'installation) ou **sur demande** (plus prudent pour la vie privée) ?
-2. Créer une clé Last.fm pour le projet ?
+2. ~~Créer une clé Last.fm pour le projet ?~~ Écarté : tout doit rester sans clé.
 3. Autoriser, sur demande, la création d'une vraie playlist sur le compte Deezer ?
 
 ## 11. Feuille de route
@@ -261,7 +259,6 @@ Le mix est chargé dans la file de Deezer (§ 3.3), par lots de 20 titres renouv
 | **V1 – mix** (4-5 j) | Profil ; G1, G3, G6 (Deezer seul) ; score linéaire ; diversité ; carte d'accueil ; « Pourquoi ce titre ? » | Un mix de 50 titres en moins de 3 s avec le cache, et moins de 40 requêtes |
 | **V1.5 – ListenBrainz** (2-3 j) | Pont MusicBrainz ; G2, G4, G5 ; convergence ; réglages des sources ; textes de confidentialité | `recall@50` hors ligne meilleur qu'en V1 |
 | **V2 – apprentissage** (3-4 j) | Régression en ligne ; bandit par générateur et contexte ; tableau de bord ; `npm run reco:eval` | Taux de passage en baisse au bout de 2 semaines d'usage |
-| **V2.5 – Last.fm** (1-2 j) | `track.getSimilar` en option | — |
 | **V3 – audio** (5+ j) | Essentia.js sur les extraits ; humeur et énergie ; enchaînement en douceur | Mix « Calme » et « Énergie » jugés cohérents à l'écoute |
 
 ## Sources
@@ -269,6 +266,5 @@ Le mix est chargé dans la file de Deezer (§ 3.3), par lots de 20 titres renouv
 - API publique Deezer : [developers.deezer.com](https://developers.deezer.com/api), testée directement.
 - ListenBrainz : [documentation de l'API](https://listenbrainz.readthedocs.io/en/latest/users/api/core.html), [divers et LB Radio](https://listenbrainz.readthedocs.io/en/latest/users/api/misc.html), [métadonnées](https://listenbrainz.readthedocs.io/en/latest/users/api/metadata.html), [fonctionnement des artistes similaires](https://community.metabrainz.org/t/how-does-similar-artists-work/678642), [stabilité de l'API de similarité](https://community.metabrainz.org/t/stability-of-the-similarity-api/570849), [fermetures liées aux robots d'IA](https://blog.musicbrainz.org/author/ruaok/).
 - LB Radio et Troi : [référence des requêtes](https://troi.readthedocs.io/en/latest/lb_radio.html), [dépôt troi](https://github.com/metabrainz/troi-recommendation-playground).
-- Last.fm : [track.getSimilar](https://www.last.fm/api/show/track.getSimilar), [artist.getSimilar](https://www.last.fm/api/show/artist.getSimilar), [conditions de l'API](https://www.last.fm/api/tos), [codes d'erreur](https://last.fm/api/errorcodes).
 - Spotify : [changements de l'API web, 27 novembre 2024](https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api), [TechCrunch](https://techcrunch.com/2024/11/27/spotify-cuts-developer-access-to-several-of-its-recommendation-features).
 - Essentia.js : [présentation](https://essentia.upf.edu/essentiajs), [modèles](https://essentia.upf.edu/models.html), [inférence dans le navigateur](https://mtg.github.io/essentia.js/docs/api/tutorial-3.%20Machine%20learning%20inference%20with%20Essentia.js.html), [démos](https://essentia.upf.edu/demos.html).

@@ -46,7 +46,7 @@ const isDiverse = (tracks) => {
   const cold = BD.recoMix.lastMix;
   const tracks = res.tracks;
   check("for you: 50 tracks", tracks.length === 50, String(tracks.length));
-  check("for you: fewer than 40 requests with a cold cache", cold.requests < 40 && seen.length === cold.requests, `${cold.requests} requests`);
+  check("for you: fewer than 40 requests with a cold cache", cold.requests < 40 && seen.filter((u) => u.startsWith("https:")).length === cold.requests, `${cold.requests} requests`);
   const warm = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
   check("for you: under 3 s and no request with a warm cache", BD.recoMix.lastMix.ms < 3000 && BD.recoMix.lastMix.requests === 0 && warm.tracks.length === 50, `${BD.recoMix.lastMix.ms} ms`);
   const why = isDiverse(tracks);

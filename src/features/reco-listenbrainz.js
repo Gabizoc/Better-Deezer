@@ -194,8 +194,49 @@ BD.recoLB = {
     return tracks.map((t, i) => t && make(t, picked[i])).filter(Boolean);
   },
 
-  /** G4 — ListenBrainz radio around the artists of your recent likes and full plays. */
+  /** Recording MBID of a track from its ISRC (MusicBrainz), cached forever. */
+  async recordingMbid(track) {
+    if (!track.isrc) return null;
+    const key = `rec:${track.id}`;
+    const known = await this.kvGet(key);
+    if (known) return known.mbid || null;
+    const r = await this.mbJson(`${this.mb}/isrc/${encodeURIComponent(track.isrc)}?fmt=json&inc=artist-credits`);
+    const mbid = r?.recordings?.[0]?.id || null;
+    BD.idb.put("kv", { mbid, at: Date.now() }, key).catch(() => {});
+    return mbid;
+  },
+
+  SIMILAR_RECORDINGS: ["session_based_days_7500_session_300_contribution_5_threshold_15_limit_50_skip_30", "session_based_days_9000_session_300_contribution_5_threshold_15_limit_50_skip_30", "session_based_days_180_session_300_contribution_5_threshold_15_limit_50_skip_30"],
+
+  /** Track-level neighbours (labs similar-recordings), trying the known algorithm ids in turn. */
+  async similarRecordings(mbid) {
+    for (const algo of this.SIMILAR_RECORDINGS) {
+      const r = await BD.net.json(`${this.labs}/similar-recordings/json?recording_mbids=${mbid}&algorithm=${algo}`, { ttl: BD.net.TTL.similar }).catch(() => undefined);
+      if (Array.isArray(r) && r.length) return r.map((x) => ({ mbid: x.recording_mbid, name: String(x.recording_name || ""), artist: String(x.artist_credit_name || ""), score: Number(x.score) || 0, length: 0 }));
+    }
+    return [];
+  },
+
+  /**
+   * G4 (ListenBrainz side) — recordings listened to in the same sessions as your
+   * recent likes (similar-recordings), else the ListenBrainz radio of their artists.
+   */
   async g4(profile, { now = Date.now(), max = 10 } = {}) {
+    const loved = BD.recoSources.recentLoved(profile, { now, n: 2 }).filter((t) => t.isrc);
+    const out = [];
+    for (const t of loved) {
+      const mbid = await this.recordingMbid(t).catch(() => null);
+      if (!mbid) continue;
+      const seen = new Set();
+      const recs = (await this.similarRecordings(mbid)).filter((r) => r.artist && !seen.has(r.artist) && seen.add(r.artist)).slice(0, Math.ceil(max / loved.length));
+      const tracks = await BD.recoSources.pool(recs, 3, (r) => this.toDeezer(r));
+      tracks.forEach((track) => track && out.push({ track, generator: "g4", reasons: [{ t: "similar-track", seed: t.title, source: "listenbrainz" }] }));
+    }
+    if (out.length) return out;
+    return this.g4radio(profile, { now, max });
+  },
+
+  async g4radio(profile, { now = Date.now(), max = 10 } = {}) {
     const recent = new Map();
     for (const t of profile.tracks.values()) {
       if ((t.liked || t.completes) && now - (t.last || t.firstPositive) < 30 * 86400000) recent.set(t.artistId, (recent.get(t.artistId) || 0) + (t.liked ? 3 : 1));

@@ -7,7 +7,7 @@ Companion to the study [`recommandation.md`](recommandation.md) (French; sources
 | Question | Decision |
 | --- | --- |
 | ListenBrainz + MusicBrainz | **Off by default.** One-time opt-in card in the Mix UI and a toggle in *Settings › Recommendations*. When off, the engine runs on Deezer alone. |
-| Last.fm | **Not in this iteration.** Keep a source interface so it can be added later with a key the user pastes in settings. |
+| Last.fm | **Never.** Everything stays free and keyless. Track-level similarity comes from ListenBrainz `similar-recordings` (opt-in) and Deezer's own track mix (`song.getSearchTrackMix`, read-only gw-light). |
 | Writing to the Deezer account | **Never automatic.** A "Save as playlist" button may come later; not in this iteration. Playback uses the queue only. |
 | Storage | IndexedDB (`better-deezer-reco`), page origin. Nothing leaves the browser except the API calls listed in the study. |
 | Version | Ship as **1.3.0** (bump `package.json`, CHANGELOG). Do not create or push tags: the maintainer pushes tags. |
@@ -123,7 +123,10 @@ Studied on 2026-12-04 in Deezer's web bundle (`app-web.e82afc27`, `legacy.b619e8
 ### User data and favorites
 
 - `gw-light.php?method=deezer.getUserData` (same origin, empty `api_token`) returns `USER.USER_ID` (0 when logged out) and `checkForm`, the `api_token` for other gw-light calls.
-- Deezer's own Favorites page calls `favorite_song.getList { user_id, start, nb }` and `song.getFavoriteIds`; history is `user.getSongsHistory`. The pipe.deezer.com GraphQL queries for favorite *tracks* are not in the chunks a logged-out page loads (only `LovedMasthead`, `UserFavoriteArtistsRaw`, playlists), so the seed uses the public API first (`/user/{id}/tracks`, public profiles), then `favorite_song.getList` (read-only, same origin) instead of guessing a GraphQL query.
+- Deezer's own Favorites page calls `favorite_song.getList { user_id, start, nb }` and `song.getFavoriteIds`; history is `user.getSongsHistory`.
+- "Mix inspired by this track" is `song.getSearchTrackMix { sng_id, start_with_input_track }`: about 80 songs, works logged out too (Daft Punk "Harder, Better…" → Robot Rock, Aerodynamic, Justice "D.A.N.C.E."…). Used as the Deezer side of G4 and in track mixes.
+- `gw()` only accepts `deezer.getUserData`, `favorite_song.getList`, `song.getSearchTrackMix` (throws otherwise; smoke-checked). `checkForm` lives in memory for 4 minutes at most.
+- ListenBrainz labs `similar-recordings/json` (one recording MBID, CORS `*`) gives track-level neighbours with names; the recording MBID comes from the track's ISRC through MusicBrainz. It replaces Last.fm, dropped by the maintainer (everything keyless). The pipe.deezer.com GraphQL queries for favorite *tracks* are not in the chunks a logged-out page loads (only `LovedMasthead`, `UserFavoriteArtistsRaw`, playlists), so the seed uses the public API first (`/user/{id}/tracks`, public profiles), then `favorite_song.getList` (read-only, same origin) instead of guessing a GraphQL query.
 - `api.deezer.com` answers `Access-Control-Allow-Origin: https://www.deezer.com` (checked with curl and from the page).
 
 ### Track menus and artist pages

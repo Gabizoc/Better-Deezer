@@ -5,7 +5,7 @@
  *
  * A source is an object of async functions returning normalized data. Deezer's
  * public API (api.deezer.com, no key, no cookie) is always there; ListenBrainz
- * is added in V1.5, Last.fm could be later (same shape, key in settings).
+ * (reco-listenbrainz.js) is opt-in. Everything stays free and keyless.
  *
  * A generator returns candidates { track, generator, reasons[] }:
  *   track    { id, title, duration, rank, explicit, readable, artistId, artist, albumId, album, cover }
@@ -140,6 +140,44 @@ BD.recoSources = {
     const best = [...score.values()].sort((a, b) => b.score - a.score).slice(0, artists);
     const tops = await this.pool(best, 4, (e) => d.top(e.artist.id, perArtist));
     return tops.flatMap((tracks, i) => (tracks || []).map((track) => ({ track, generator: "g2", reasons: [{ t: "second", via: best[i].via, seed: best[i].seed, source: "deezer" }] })));
+  },
+
+  /**
+   * G4 (Deezer side) — Deezer's own "Mix inspired by this track" around recent
+   * likes and full plays: gw-light song.getSearchTrackMix, read-only, with the
+   * page's session (works logged out too). Kept in memory for the day.
+   */
+  trackMixCache: new Map(),
+  async trackMix(trackId) {
+    const hit = this.trackMixCache.get(trackId);
+    if (hit && Date.now() - hit.at < 86400000) return hit.tracks;
+    const sess = await BD.recoLog.session();
+    if (!sess?.token) return [];
+    const r = await BD.recoLog.gw("song.getSearchTrackMix", { sng_id: String(trackId), start_with_input_track: false }, sess.token);
+    const tracks = (r?.data || [])
+      .filter((s) => s.SNG_ID && s.ART_ID)
+      .map((s) => ({ id: String(s.SNG_ID), title: String(s.SNG_TITLE || ""), duration: Number(s.DURATION) || 0, rank: Number(s.RANK_SNG) || 0, explicit: String(s.EXPLICIT_LYRICS) === "1", readable: true, artistId: String(s.ART_ID), artist: String(s.ART_NAME || ""), albumId: String(s.ALB_ID || ""), album: String(s.ALB_TITLE || ""), cover: /^[0-9a-f]{32}$/.test(s.ALB_PICTURE || "") ? s.ALB_PICTURE : "" }));
+    this.trackMixCache.set(trackId, { at: Date.now(), tracks });
+    return tracks;
+  },
+
+  /** Seeds of G4: the tracks you liked or played through lately, most recent first. */
+  recentLoved(profile, { now = Date.now(), n = 2, days = 30 } = {}) {
+    return [...profile.tracks.values()]
+      .filter((t) => (t.liked || t.completes) && now - (t.last || t.firstPositive) < days * 86400000)
+      .sort((a, b) => (b.last || b.firstPositive) - (a.last || a.firstPositive))
+      .slice(0, n);
+  },
+
+  async g4(profile, { now = Date.now(), seeds = null, per = 15 } = {}) {
+    const picked = seeds || this.recentLoved(profile, { now });
+    const lists = await this.pool(picked, 2, (t) => this.trackMix(t.id));
+    return lists.flatMap((list, i) =>
+      (list || [])
+        .filter((t) => t.id !== String(picked[i].id))
+        .slice(0, per)
+        .map((track) => ({ track, generator: "g4", reasons: [{ t: "trackmix", seed: picked[i].title, source: "deezer" }] }))
+    );
   },
 
   /** G3 — artist radios chosen by Deezer. */

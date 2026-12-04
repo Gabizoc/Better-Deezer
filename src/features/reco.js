@@ -629,8 +629,7 @@ BD.recoUI.settingsSections = function (ui) {
     ui.section(
       BD.t("Sources", "Sources"),
       ui.row("Deezer", BD.t("Artistes similaires, radios, titres phares et nouveautés (API publique, sans compte).", "Similar artists, radios, top tracks and new releases (public API, no account)."), ui.toggle("reco:deezer", true, null, true)),
-      ui.row("ListenBrainz", lbHint, ui.toggle("reco:listenbrainz", false)),
-      ui.row("Last.fm", BD.t("Plus tard : avec une clé que vous collerez ici.", "Later: with a key you paste here."), ui.toggle("reco:lastfm", false, null, true))
+      ui.row("ListenBrainz", lbHint, ui.toggle("reco:listenbrainz", false))
     ),
     BD.recoUI.dashboard?.(ui),
     ui.section(
@@ -746,6 +745,9 @@ BD.recoApi = {
   dashboard: async () => BD.recoUI.stats(await BD.recoLog.all(), { model: await BD.idb.get("kv", "model").catch(() => null), bandit: await BD.idb.get("kv", "bandit").catch(() => null) }),
   /** The learned weights and the bandit's counts. */
   learning: async () => ({ model: await BD.idb.get("kv", "model").catch(() => null), bandit: await BD.idb.get("kv", "bandit").catch(() => null) }),
+  /** gw-light through its read-only allowlist (anything else throws). */
+  gw: (method, params) => BD.recoLog.gw(method, params),
+  remember: (tracks) => BD.recoMix.remember(tracks),
   export: () => BD.recoUI.exportData(),
   import: (data) => BD.recoUI.importData(data),
   erase: () => BD.recoUI.eraseAll()

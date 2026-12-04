@@ -79,6 +79,19 @@ await context.route("https://api.deezer.com/**", (route) => {
   const body = url in recoFixtures ? recoFixtures[url] : { error: { type: "DataException", message: "no data", code: 800 } };
   route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify(body) });
 });
+// gw-light.php (Deezer's page API): logged-out getUserData and a synthetic track mix. Every method asked is recorded, to check the allowlist.
+const gwCalls = [];
+await context.route("https://www.deezer.com/ajax/gw-light.php**", (route) => {
+  const method = new URL(route.request().url()).searchParams.get("method");
+  gwCalls.push(method);
+  const results =
+    method === "deezer.getUserData"
+      ? { USER: { USER_ID: 0 }, checkForm: "test-check-form" }
+      : method === "song.getSearchTrackMix"
+        ? { data: Array.from({ length: 20 }, (_, i) => ({ SNG_ID: String(880001 + i), SNG_TITLE: `Neighbour song ${i}`, ART_ID: String(77001 + (i % 10)), ART_NAME: `Neighbour ${i % 10}`, DURATION: "200", RANK_SNG: "500000", EXPLICIT_LYRICS: "0" })) }
+        : {};
+  route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ error: [], results }) });
+});
 const metabrainzCalls = [];
 await context.route(/(musicbrainz\.org|listenbrainz\.org)/, (route) => {
   metabrainzCalls.push(route.request().url());
@@ -775,6 +788,17 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await shot("reco-dashboard");
   await shot("reco-settings");
   await page.keyboard.press("Escape");
+
+  // gw-light is read-only by construction.
+  const refused = await P(() => __betterDeezer.reco.gw("song.addFavorites").then(() => "sent", (e) => e.message));
+  check("gw-light: a write method is refused before any request", /not allowed/.test(refused) && !gwCalls.includes("song.addFavorites"), refused);
+  check("gw-light: only allowlisted methods were ever called", gwCalls.every((m) => ["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix"].includes(m)), [...new Set(gwCalls)].join(","));
+  const tm = await P(async () => {
+    const r = await __betterDeezer.reco.mix("track", { id: "3135556", title: "One More Time", artistId: "27", artist: "Daft Punk" });
+    const t = r.tracks.find((x) => x.generator === "g4");
+    return { n: r.tracks.filter((x) => x.generator === "g4").length, why: t ? (await __betterDeezer.reco.remember([t]), __betterDeezer.reco.why(t.id)) : "" };
+  });
+  check("track mix: Deezer's own “Mix inspired by this track” feeds it (G4)", tm.n > 0 && gwCalls.includes("song.getSearchTrackMix") && /inspiré par « One More Time »/.test(tm.why), JSON.stringify(tm));
 
   const exported = await P(() => __betterDeezer.reco.export());
   check("data: export holds the log, the learning and the settings", exported.app === "better-deezer" && exported.log.length >= recoLog.length && "reco:discovery" in exported.settings);

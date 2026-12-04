@@ -150,9 +150,18 @@ BD.recoLog = {
   // ---------- first run: seed with the user's favorites ----------
   /**
    * gw-light.php is the API Deezer's own page calls, same origin, with the
-   * user's session. Read-only methods only (deezer.getUserData, favorite_song.getList).
+   * user's session. Read-only, enforced: only the methods below, anything else
+   * throws before a request is made.
+   *   deezer.getUserData     user id (0 when logged out) and the page's api_token
+   *   favorite_song.getList  the favorite tracks (first-run seed)
+   *   song.getSearchTrackMix Deezer's "Mix inspired by this track" (a Deezer-side G4)
+   * The api_token (checkForm) is kept in memory only, at most 4 minutes like the
+   * lyrics token: never stored, never logged, never sent anywhere but Deezer.
    */
+  GW_READ_ONLY: new Set(["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix"]),
+
   async gw(method, params = {}, token = "") {
+    if (!this.GW_READ_ONLY.has(method)) throw new Error(`gw-light method not allowed: ${method}`);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8000);
     try {
@@ -168,11 +177,19 @@ BD.recoLog = {
     }
   },
 
+  /** { id, token } of the session (id "0" when logged out), cached in memory for 4 minutes. */
+  async session() {
+    if (this.sess && Date.now() - this.sess.at < 240000) return this.sess;
+    const r = await this.gw("deezer.getUserData").catch(() => null);
+    if (!r) return null;
+    this.sess = { id: String(r.USER?.USER_ID || "0"), token: String(r.checkForm || ""), at: Date.now() };
+    return this.sess;
+  },
+
   /** { id, token } of the logged-in user, or null when logged out. */
   async user() {
-    const r = await this.gw("deezer.getUserData").catch(() => null);
-    const id = String(r?.USER?.USER_ID || "0");
-    return id !== "0" ? { id, token: String(r.checkForm || "") } : null;
+    const s = await this.session();
+    return s && s.id !== "0" ? s : null;
   },
 
   seedRecord: (t) => ({
