@@ -298,5 +298,6 @@
   "Artist": "Künstler",
   "Track": "Titel",
   "Better Deezer Mix": "Better Deezer Mix",
-  "Mixes made on this device from what you play: a card on the home page, track menus and artist pages. Sources: Deezer's public API (and ListenBrainz if you turn it on).": "Mixe, auf diesem Gerät aus deinem Hörverhalten erstellt: eine Karte auf der Startseite, Titelmenüs und Künstlerseiten. Quellen: die öffentliche API von Deezer (und ListenBrainz, wenn du es einschaltest)."
+  "Mixes made on this device from what you play: a card on the home page, track menus and artist pages. Sources: Deezer's public API (and ListenBrainz if you turn it on).": "Mixe, auf diesem Gerät aus deinem Hörverhalten erstellt: eine Karte auf der Startseite, Titelmenüs und Künstlerseiten. Quellen: die öffentliche API von Deezer (und ListenBrainz, wenn du es einschaltest).",
+  "You've played it to the end before": "Du hast ihn schon einmal bis zum Ende gehört"
 }

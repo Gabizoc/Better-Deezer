@@ -96,15 +96,20 @@ BD.recoMix = {
     }
     const lists = await Promise.all(jobs.map((j) => j.catch((err) => (BD.log("generator failed:", err.message), []))));
 
-    // Merge duplicates: one candidate per track, every generator's reasons kept.
+    // Merge duplicates: one candidate per song (same artist and title, whatever the
+    // album or the id), every generator's reasons kept.
     const byId = new Map();
     const gensByArtist = new Map();
+    const songKey = (t) => `${t.artistId}|${this.norm(t.title).replace(/\s*[([].*?[)\]]/g, "").replace(/\s+-\s+.*$/, "").trim()}`;
+    const seedKey = kind === "track" ? songKey({ artistId: String(seed.artistId), title: seed.title || "" }) : null;
     for (const c of lists.flat()) {
       if (!c?.track?.id || !c.track.artistId) continue;
-      const e = byId.get(c.track.id);
+      const key = songKey(c.track);
+      if (key === seedKey) continue;
+      const e = byId.get(key);
       if (e) {
         e.reasons.push(...c.reasons.filter((r) => !e.reasons.some((x) => x.t === r.t)));
-      } else byId.set(c.track.id, { ...c, reasons: c.reasons.slice() });
+      } else byId.set(key, { ...c, reasons: c.reasons.slice() });
       const g = gensByArtist.get(c.track.artistId) || new Set();
       g.add(c.generator);
       gensByArtist.set(c.track.artistId, g);
@@ -300,7 +305,7 @@ BD.recoMix = {
         parts.push(BD.t("Nouveauté : {album}", "New release: {album}", { album: r.album || "" }));
         found.add(by(r.source));
       } else if (r.t === "fav") {
-        parts.push(r.liked ? BD.t("Un de vos coups de cœur", "One of your favorites") : BD.t("Vous l'avez écouté {n} fois en entier", "You played it to the end {n} times", { n: r.plays }));
+        parts.push(r.liked ? BD.t("Un de vos coups de cœur", "One of your favorites") : r.plays > 1 ? BD.t("Vous l'avez écouté {n} fois en entier", "You played it to the end {n} times", { n: r.plays }) : BD.t("Vous l'avez déjà écouté jusqu'au bout", "You've played it to the end before"));
       } else if (r.t === "seed") {
         parts.push(BD.t("Titre phare de {name}", "Top track of {name}", { name: r.seed }));
       } else if (r.t === "seed-track") {

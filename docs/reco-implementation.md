@@ -125,3 +125,10 @@ Studied on 2026-12-04 in Deezer's web bundle (`app-web.e82afc27`, `legacy.b619e8
 - `gw-light.php?method=deezer.getUserData` (same origin, empty `api_token`) returns `USER.USER_ID` (0 when logged out) and `checkForm`, the `api_token` for other gw-light calls.
 - Deezer's own Favorites page calls `favorite_song.getList { user_id, start, nb }` and `song.getFavoriteIds`; history is `user.getSongsHistory`. The pipe.deezer.com GraphQL queries for favorite *tracks* are not in the chunks a logged-out page loads (only `LovedMasthead`, `UserFavoriteArtistsRaw`, playlists), so the seed uses the public API first (`/user/{id}/tracks`, public profiles), then `favorite_song.getList` (read-only, same origin) instead of guessing a GraphQL query.
 - `api.deezer.com` answers `Access-Control-Allow-Origin: https://www.deezer.com` (checked with curl and from the page).
+
+### Track menus and artist pages
+
+- Every track row has a "⋯" button (`aria-haspopup="dialog"`, `aria-controls="popover-content-…"`). The menu it opens is `section[data-testid="context-menu-content"]` with that id; Deezer keeps one mounted per row, **empty**, and renders the entries (`ul > li > button`) only on click, while the popover is still fading in (`visibility: hidden`). So the anchor tests for entries, not visibility, and the row is found back through `aria-controls`.
+- Rows give the title (`[data-testid="title"]`, prefixed "1. " on artist pages) and artist links (`a[href*="/artist/"]`, absent on artist pages), never the track id: "Mix from this track" resolves it with `api.deezer.com/search?q=artist:"…" track:"…"` (same artist id required).
+- Artist pages: the masthead's action group is the `ul[role="group"]` around `data-testid="artist-play-button"` (Deezer's own "Mix" = artist smart radio), `artist-favorite-button` and a "⋯". Our button goes at its end.
+- Calling `dzPlayer.playTrackAtIndex()` from outside makes Deezer log two "Play without id/type" errors (its `_play` → `loadTracks` path): the adapter never calls it.

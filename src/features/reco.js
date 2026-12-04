@@ -255,6 +255,13 @@ BD.recoUI = {
     return m ? m[1] : null;
   },
 
+  /** An artist's name: the page title on its page, else Deezer's API (cached a month). */
+  async artistName(id) {
+    const onPage = this.artistFromPath() === String(id) ? BD.anchors.page() && BD.q('[data-testid="masthead"] h1, [data-testid="masthead"] h2', BD.anchors.page())?.textContent.trim() : "";
+    if (onPage) return onPage;
+    return (await BD.recoSources.deezer.artist(id).catch(() => null))?.name || "";
+  },
+
   injectArtistButton() {
     const id = this.artistFromPath();
     const group = id && BD.anchors.artistActions();
@@ -262,13 +269,12 @@ BD.recoUI = {
     if (!group) return old?.remove();
     if (old && old.dataset.artist === id && group.contains(old)) return;
     old?.remove();
-    const name = () => BD.q('#page_content [data-testid="masthead"] h1, #page_content h1')?.textContent.trim() || "";
     const li = BD.h(
       "li",
       { class: "bd-mix-artist", "data-artist": id },
       BD.h(
         "button",
-        { type: "button", class: "bd-mix-artist-btn", "aria-label": BD.t("Better Deezer Mix à partir de cet artiste", "Better Deezer Mix from this artist"), "data-bd-tip": BD.t("Mix Better Deezer depuis cet artiste", "Better Deezer Mix from this artist"), onclick: () => this.start("artist", { id, name: name() }) },
+        { type: "button", class: "bd-mix-artist-btn", "aria-label": BD.t("Better Deezer Mix à partir de cet artiste", "Better Deezer Mix from this artist"), "data-bd-tip": BD.t("Mix Better Deezer depuis cet artiste", "Better Deezer Mix from this artist"), onclick: async () => this.start("artist", { id, name: await this.artistName(id) }) },
         this.icon(this.GLYPH)
       )
     );
@@ -283,8 +289,9 @@ BD.recoUI = {
     const title = BD.anchors.rowTitle(row).replace(/^\d+\.\s+/, "");
     const link = BD.anchors.rowArtists(row)[0];
     const artistId = link?.getAttribute("href")?.match(/\/artist\/(\d+)/)?.[1] || this.artistFromPath();
-    const artist = link?.textContent.trim() || BD.q('#page_content [data-testid="masthead"] h1, #page_content h1')?.textContent.trim() || "";
-    return title && artistId ? { title, artistId, artist } : null;
+    if (!title || !artistId) return null;
+    const artist = link?.textContent.trim() || (await this.artistName(artistId));
+    return { title, artistId, artist };
   },
 
   /** Track id of a row: Deezer's search by artist and title, same artist and closest title. */
@@ -293,7 +300,7 @@ BD.recoUI = {
     const r = await BD.net.json(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=5`, { ttl: BD.net.TTL.search }).catch(() => null);
     const norm = BD.recoMix.norm;
     const hit = (r?.data || []).find((t) => String(t.artist?.id) === target.artistId && norm(t.title).startsWith(norm(target.title).slice(0, 12))) || (r?.data || []).find((t) => String(t.artist?.id) === target.artistId);
-    return hit ? { id: String(hit.id), title: hit.title, artistId: target.artistId, artist: target.artist } : null;
+    return hit ? { id: String(hit.id), title: hit.title, artistId: target.artistId, artist: hit.artist?.name || target.artist } : null;
   },
 
   injectMenuEntries() {

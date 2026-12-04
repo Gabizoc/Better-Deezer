@@ -223,8 +223,12 @@ BD.anchors = {
       (el) => BD.isDeezers(el) && !el.closest('[data-testid="volume_menu"], [data-bd="volume-native"]') && !el.querySelector('[data-testid^="volume_menu"]')
     ),
   contextMenus: () => BD.qa('[data-testid="context-menu-content"]'),
-  /** Context menus that are open and filled (Deezer keeps closed ones mounted, empty or hidden). */
-  openContextMenus: () => BD.anchors.contextMenus().filter((m) => m.querySelector("ul > li > button") && getComputedStyle(m).visibility !== "hidden"),
+  /**
+   * Context menus with entries. Deezer keeps every menu mounted and empty until its
+   * "⋯" is clicked; the entries render while the popover is still fading in
+   * (visibility: hidden), so visibility is not a test.
+   */
+  openContextMenus: () => BD.anchors.contextMenus().filter((m) => m.querySelector("ul > li > button")),
   /** The list of entries in a context menu (the first <ul> of buttons). */
   contextMenuList: (menu) => (menu ? [...menu.querySelectorAll("ul")].find((ul) => ul.querySelector(":scope > li > button")) || null : null),
   /** The button that opened a menu (aria-controls = the menu's id), e.g. a track row's "⋯". */
