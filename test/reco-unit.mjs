@@ -1,0 +1,151 @@
+// Recommendation engine checks in Node, on the recorded fixtures (test/fixtures/reco):
+// profile, ranking, diversity, filters, request budget, learning, bandit.
+//   node test/reco-unit.mjs        (part of npm test / npm run check)
+import { loadReco, fixtureFetch, readFixtures, readLog } from "./reco-kit.mjs";
+
+const results = [];
+const check = (name, ok, detail = "") => {
+  results.push(Boolean(ok));
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `  (${detail})` : ""}`);
+};
+
+const NOW = Date.parse("2026-12-04T19:30:00Z");
+const fixtures = readFixtures();
+const log = readLog();
+const kit = (settings = {}) => {
+  const seen = [];
+  const BD = loadReco({ fetch: fixtureFetch(fixtures, seen), settings: { "reco:discovery": 30, ...settings } });
+  return { BD, seen };
+};
+
+// ---------- profile ----------
+{
+  const { BD } = kit();
+  const E = BD.recoEngine;
+  const p = E.profile(log, NOW);
+  const top = E.topArtists(p, 20);
+  const christine = [...p.artists.values()].find((a) => a.name === "Christine and the Queens");
+  check("profile: most played artist on top", top[0]?.name === "Daft Punk", top.slice(0, 3).map((a) => a.name).join(", "));
+  check("profile: an artist skipped most of the time has a negative affinity", christine && christine.aff < 0 && !top.some((a) => a.id === christine.id), christine?.aff.toFixed(2));
+  check("profile: context buckets filled (evening listener on weekdays)", (p.ctxTotal["evening-wd"] || 0) > (p.ctxTotal["morning-wd"] || 0));
+  check("signal weights follow the study (complete +1, skip < 30 s −1.5, like +3)", E.signal({ endReason: "complete" }) === 1 && E.signal({ endReason: "skip", listened: 10 }) === -1.5 && E.signal({ endReason: "skip", listened: 60 }) === -0.3 && E.signal({ endReason: "complete", liked: true }) === 4);
+}
+
+// ---------- "For you" mix ----------
+const isDiverse = (tracks) => {
+  for (let i = 0; i < tracks.length; i++) {
+    if (i && tracks[i].artistId === tracks[i - 1].artistId) return `same artist twice at ${i}`;
+    const window = tracks.slice(Math.max(0, i - 19), i + 1).filter((t) => t.artistId === tracks[i].artistId).length;
+    if (window > 2) return `3 tracks of ${tracks[i].artist} within 20 at ${i}`;
+  }
+  return "";
+};
+{
+  const { BD, seen } = kit();
+  const res = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
+  const cold = BD.recoMix.lastMix;
+  const tracks = res.tracks;
+  check("for you: 50 tracks", tracks.length === 50, String(tracks.length));
+  check("for you: fewer than 40 requests with a cold cache", cold.requests < 40 && seen.length === cold.requests, `${cold.requests} requests`);
+  const warm = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
+  check("for you: under 3 s and no request with a warm cache", BD.recoMix.lastMix.ms < 3000 && BD.recoMix.lastMix.requests === 0 && warm.tracks.length === 50, `${BD.recoMix.lastMix.ms} ms`);
+  const why = isDiverse(tracks);
+  check("diversity: never the same artist twice in a row, at most 2 per 20 tracks", !why, why);
+  const p = BD.recoEngine.profile(log, NOW);
+  const disc = tracks.map((t) => !BD.recoEngine.isKnown(p, t.artistId));
+  const threeInRow = disc.slice(0, 10).some((d, i) => i >= 2 && d && disc[i - 1] && disc[i - 2]);
+  check("early session: never 3 discoveries in a row in the first 10", !threeInRow, disc.slice(0, 10).map((d) => (d ? "D" : "f")).join(""));
+  const share = disc.filter(Boolean).length / tracks.length;
+  check("discovery share near the slider (30 %)", share >= 0.2 && share <= 0.45, `${Math.round(share * 100)} %`);
+  check("every track says why it is there", tracks.every((t) => t.reasons?.length && t.generator), "");
+  BD.recoMix.remember(tracks);
+  const texts = tracks.map((t) => BD.recoMix.explain(t.id, p));
+  check("“Why this track?” has a sentence for every track", texts.every((s) => s.length > 10), texts.slice(0, 3).join(" | "));
+  check("explanations name Deezer as the source", texts.some((s) => /found by Deezer/.test(s)));
+  const recentIds = new Set(log.filter((r) => r.startedAt > NOW - 3 * 86400000).map((r) => r.trackId));
+  check("filter: nothing played in the last 3 days", !tracks.some((t) => recentIds.has(t.id)), `${recentIds.size} recent`);
+  check("filter: no unreadable track", tracks.every((t) => t.readable !== false));
+  const gens = new Set(tracks.map((t) => t.generator));
+  check("several generators contribute (G1, G3, G6...)", gens.size >= 3, [...gens].join(","));
+  const next = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW, exclude: new Set(tracks.map((t) => t.id)), upcoming: tracks.slice(0, 5).map((t) => t.id) });
+  check("next batch: no track of the first one", next.tracks.length >= 20 && !next.tracks.some((t) => tracks.some((x) => x.id === t.id)), String(next.tracks.length));
+}
+
+// ---------- filters from settings ----------
+{
+  const { BD } = kit({ "reco:blocklist": ["daft punk"], "reco:hideExplicit": true });
+  const res = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
+  check("filter: “Don't recommend” list removes the artist", res.tracks.length > 20 && !res.tracks.some((t) => /daft punk/i.test(t.artist)), String(res.tracks.length));
+  check("filter: hide explicit tracks", !res.tracks.some((t) => t.explicit));
+}
+
+// ---------- other kinds ----------
+{
+  const { BD } = kit();
+  const E = BD.recoEngine;
+  const p = E.profile(log, NOW);
+  const disc = await BD.recoMix.compute({ kind: "discovery", records: log, now: NOW });
+  const share = disc.tracks.filter((t) => !E.isKnown(p, t.artistId)).length / disc.tracks.length;
+  check("discovery mix: mostly artists never played", disc.tracks.length >= 40 && share >= 0.6, `${disc.tracks.length} tracks, ${Math.round(share * 100)} % new`);
+  const redisc = await BD.recoMix.compute({ kind: "rediscover", records: log, now: NOW });
+  check("rediscover mix: only tracks from the log, not heard for weeks", redisc.tracks.length > 0 && redisc.tracks.every((t) => p.tracks.has(t.id) && NOW - p.tracks.get(t.id).last > 21 * 86400000), String(redisc.tracks.length));
+  const artist = await BD.recoMix.compute({ kind: "artist", seed: { id: "27", name: "Daft Punk" }, records: log, now: NOW });
+  check("artist mix: the artist and close ones", artist.tracks.length >= 40 && artist.tracks.filter((t) => t.artistId === "27").length >= 2 && !isDiverse(artist.tracks), String(artist.tracks.length));
+  const last = log.at(-1);
+  const track = await BD.recoMix.compute({ kind: "track", seed: { id: last.trackId, title: last.title, artistId: last.artistId, artist: last.artist }, records: log, now: NOW });
+  check("track mix: starts with the seed track", track.tracks[0]?.id === last.trackId && track.tracks.length >= 40);
+  const cold = await BD.recoMix.compute({ kind: "foryou", records: [], now: NOW });
+  check("cold start: empty log asks for artists", cold.cold === true && !cold.tracks.length);
+  const picked = await BD.recoMix.compute({ kind: "foryou", records: [], now: NOW, artists: [{ id: "27", name: "Daft Punk" }] });
+  check("cold start: 3 picked artists are enough for a mix", picked.tracks.length >= 20, String(picked.tracks.length));
+}
+
+// ---------- learning and bandit ----------
+{
+  const { BD } = kit();
+  const E = BD.recoEngine;
+  const m = E.newModel();
+  const hand = E.weights(0.3);
+  for (let i = 0; i < 200; i++) {
+    E.learn(m, { ...Object.fromEntries(E.FEATURES.map((k) => [k, 0])), novelty: 1, artist: 0 }, 0, hand); // discoveries skipped
+    E.learn(m, { ...Object.fromEntries(E.FEATURES.map((k) => [k, 0])), novelty: 0, artist: 0.8 }, 1, hand); // favorites finished
+  }
+  check("learning: skipped discoveries lower the novelty weight", m.w.novelty < -0.3 && m.w.artist > 0, `novelty ${m.w.novelty.toFixed(2)}, artist ${m.w.artist.toFixed(2)}`);
+  check("learning: learned weights stay within ±2", Object.values(m.w).every((v) => Math.abs(v) <= 2));
+  const fresh = E.newModel();
+  fresh.w.novelty = 2;
+  fresh.n = 5;
+  const f = { ...Object.fromEntries(E.FEATURES.map((k) => [k, 0])), novelty: 1 };
+  check("learning: no effect before 20 mix events", E.score(f, hand, fresh) === E.score(f, hand, null));
+  let s = 7;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const bandit = {};
+  for (let i = 0; i < 40; i++) E.reward(bandit, "g1", "evening-wd", 1);
+  for (let i = 0; i < 40; i++) E.reward(bandit, "g3", "evening-wd", 0);
+  const q = E.quotas(bandit, ["g1", "g3", "g7"], "evening-wd", 50, { rnd });
+  check("bandit: a generator that pleases gets the larger share", q.g1 > q.g3 && q.g3 >= 3, JSON.stringify(q));
+  check("bandit: an untried generator keeps a share to explore", q.g7 >= 3, JSON.stringify(q));
+}
+
+// ---------- privacy ----------
+{
+  const { BD, seen } = kit();
+  let refused = false;
+  try {
+    await BD.net.json("https://musicbrainz.org/ws/2/isrc/GBDUW0000053?fmt=json");
+  } catch {
+    refused = true;
+  }
+  let other = false;
+  try {
+    await BD.net.json("https://example.com/x");
+  } catch {
+    other = true;
+  }
+  check("ListenBrainz off: no request to MetaBrainz hosts", refused && !seen.some((u) => /brainz/.test(u)));
+  check("only listed hosts can be called", other && !seen.some((u) => /example/.test(u)));
+}
+
+const failed = results.filter((r) => !r).length;
+console.log(`\n${results.length - failed}/${results.length} reco checks passed.`);
+process.exit(failed ? 1 : 0);

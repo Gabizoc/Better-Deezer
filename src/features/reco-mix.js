@@ -1,0 +1,279 @@
+/*
+ * Better Deezer Mix: builds a mix (sources -> candidates -> filters -> score ->
+ * diversity re-rank), plays it in batches of 20 through Deezer's queue, and
+ * appends the next batch when 3 tracks are left. Also answers "Why this track?".
+ *
+ * Kinds: "foryou", "discovery", "rediscover", "artist" (seed: { id, name }),
+ * "track" (seed: { id, title, artistId, artist }).
+ *
+ * The tracks of our mixes are remembered (kv "mixTracks", last 1000) so that
+ * the listening log can tag them "bd-mix:<generator>" and learn from them.
+ */
+BD.recoMix = {
+  BATCH: 20,
+  SIZE: 50,
+  session: null,
+  entries: new Map(), // trackId -> { generator, reasons, f, at }
+  lastMix: null,
+  busy: false,
+
+  // ---------- settings ----------
+  discovery: () => Math.max(0, Math.min(100, Number(BD.settings.get("reco:discovery", 30)) || 0)) / 100,
+  hideExplicit: () => BD.settings.get("reco:hideExplicit", false) === true,
+  norm: (s) => String(s || "").toLocaleLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""),
+
+  /** Remembered mix tracks (survives reloads, so late log records still get their source). */
+  async load() {
+    try {
+      const saved = await BD.idb.get("kv", "mixTracks");
+      if (saved) for (const [id, e] of saved) if (!this.entries.has(id)) this.entries.set(id, e);
+    } catch {}
+  },
+
+  save() {
+    const list = [...this.entries].sort((a, b) => a[1].at - b[1].at).slice(-1000);
+    this.entries = new Map(list);
+    BD.idb.put("kv", list, "mixTracks").catch(() => {});
+  },
+
+  sourceOf(trackId) {
+    return this.entries.get(String(trackId)) || null;
+  },
+
+  async model() {
+    try {
+      return (await BD.idb.get("kv", "model")) || BD.recoEngine.newModel();
+    } catch {
+      return BD.recoEngine.newModel();
+    }
+  },
+
+  async bandit() {
+    try {
+      return (await BD.idb.get("kv", "bandit")) || {};
+    } catch {
+      return {};
+    }
+  },
+
+  // ---------- compute ----------
+  /**
+   * Build a ranked mix. Returns { tracks, cold, reason } where each track is
+   * the track shape of reco-sources.js plus { generator, reasons, f, score }.
+   * `cold` is true when there is nothing to start from (empty log, no seed).
+   */
+  async compute({ kind = "foryou", seed = null, n = this.SIZE, exclude = new Set(), upcoming = [], records = null, now = Date.now(), artists: picked = null } = {}) {
+    const E = BD.recoEngine;
+    const S = BD.recoSources;
+    const t0 = Date.now();
+    const before = { req: Object.values(BD.net.stats.requests).reduce((a, b) => a + b, 0), hits: BD.net.stats.cacheHits + BD.net.stats.memoryHits };
+    records ||= await BD.recoLog.all();
+    const profile = E.profile(records, now);
+    const d = new Date(now);
+    const ctx = { bucket: E.bucket(d.getHours(), d.getDay()), convergence: new Map() };
+    let top = E.topArtists(profile, 20).map((a) => ({ id: a.id, name: a.name, weight: Math.tanh(a.aff / 4) }));
+    if (picked?.length) top = picked.map((a) => ({ id: String(a.id), name: a.name, weight: 1 })).concat(top);
+
+    let discovery = this.discovery();
+    const jobs = [];
+    if (kind === "artist" || kind === "track") {
+      const artist = kind === "artist" ? { id: String(seed.id), name: seed.name, weight: 1 } : { id: String(seed.artistId), name: seed.artist, weight: 1 };
+      jobs.push(S.seedTop(artist, 10), S.g1([artist], { relatedOf: 1, artists: 12, perArtist: 4, convergence: ctx.convergence }), S.g3([artist], { radios: 1, limit: 40 }));
+    } else if (kind === "rediscover") {
+      discovery = 0;
+      jobs.push(Promise.resolve(S.g6(profile, { now, min: n })));
+    } else {
+      if (!top.length) return { tracks: [], cold: true, reason: "cold" };
+      if (kind === "discovery") {
+        discovery = Math.max(0.7, discovery);
+        const known = new Set([...profile.artists.values()].filter((a) => a.pos > 0).map((a) => a.id));
+        jobs.push(S.g1(top, { relatedOf: 8, artists: 18, perArtist: 4, exclude: known, convergence: ctx.convergence }), S.g3(top.slice(0, 3), { radios: 3 }), S.g7(top, { now }));
+      } else {
+        jobs.push(S.g1(top, { convergence: ctx.convergence }), S.g3(top), Promise.resolve(S.g6(profile, { now, min: 10 })), Promise.resolve(S.fav(profile, { now })), S.g7(top, { now }));
+      }
+    }
+    const lists = await Promise.all(jobs.map((j) => j.catch((err) => (BD.log("generator failed:", err.message), []))));
+
+    // Merge duplicates: one candidate per track, every generator's reasons kept.
+    const byId = new Map();
+    const gensByArtist = new Map();
+    for (const c of lists.flat()) {
+      if (!c?.track?.id || !c.track.artistId) continue;
+      const e = byId.get(c.track.id);
+      if (e) {
+        e.reasons.push(...c.reasons.filter((r) => !e.reasons.some((x) => x.t === r.t)));
+      } else byId.set(c.track.id, { ...c, reasons: c.reasons.slice() });
+      const g = gensByArtist.get(c.track.artistId) || new Set();
+      g.add(c.generator);
+      gensByArtist.set(c.track.artistId, g);
+    }
+    // Convergence: how many generators (and seeds' related lists) point to the artist.
+    for (const [id, g] of gensByArtist) ctx.convergence.set(id, Math.max(ctx.convergence.get(id) || 0, 0) + g.size);
+
+    // Filters: blocklist, explicit, unreadable, already queued, played in the last 3 days.
+    const block = BD.settings.get("reco:blocklist", []).map(this.norm).filter(Boolean);
+    const queued = new Set(upcoming.map(String));
+    const recent = now - 3 * E.DAY;
+    const hideExplicit = this.hideExplicit();
+    const seedId = kind === "track" ? String(seed.id) : null;
+    const cands = [];
+    for (const c of byId.values()) {
+      const t = c.track;
+      if (!t.readable || exclude.has(t.id) || queued.has(t.id) || t.id === seedId) continue;
+      if (hideExplicit && t.explicit) continue;
+      const played = profile.tracks.get(t.id);
+      if (played && played.last > recent) continue;
+      if (played && played.skips >= 2 && played.completes === 0) continue; // skipped twice, never finished
+      const text = this.norm(`${t.artist} ${t.title}`);
+      if (block.some((term) => text.includes(term))) continue;
+      cands.push(c);
+    }
+
+    const model = await this.model();
+    const w = E.weights(discovery, kind);
+    for (const c of cands) {
+      c.f = E.features(c, profile, ctx);
+      c.score = E.score(c.f, w, model);
+      c.discovery = !E.isKnown(profile, c.track.artistId);
+    }
+    const gens = [...new Set(cands.map((c) => c.generator))];
+    const quotas = kind === "foryou" || kind === "discovery" ? E.quotas(await this.bandit(), gens, ctx.bucket, n) : null;
+    const arranged = E.arrange(cands, { n: seedId ? n - 1 : n, target: discovery, quotas });
+
+    let tracks = arranged.map((c) => ({ ...c.track, generator: c.generator, reasons: c.reasons, f: c.f, score: c.score }));
+    if (seedId) tracks = [{ id: seedId, title: seed.title || "", artistId: String(seed.artistId), artist: seed.artist || "", generator: "seed", reasons: [{ t: "seed-track" }] }, ...tracks];
+
+    const after = { req: Object.values(BD.net.stats.requests).reduce((a, b) => a + b, 0), hits: BD.net.stats.cacheHits + BD.net.stats.memoryHits };
+    this.lastMix = { kind, ms: Date.now() - t0, requests: after.req - before.req, cacheHits: after.hits - before.hits, candidates: cands.length, tracks: tracks.length, quotas, at: now };
+    BD.log("mix", this.lastMix);
+    return { tracks, cold: false, reason: tracks.length ? "" : "empty" };
+  },
+
+  // ---------- playback ----------
+  remember(tracks, now = Date.now()) {
+    for (const t of tracks) this.entries.set(String(t.id), { generator: t.generator, reasons: t.reasons, f: t.f, at: now, kind: this.session?.kind, artist: t.artist, title: t.title });
+    this.save();
+  },
+
+  /**
+   * Build and play a mix. Resolves { ok, reason, tracks }: reason is "cold"
+   * (ask for artists), "empty", "player" (Deezer's player did not take the
+   * list: show the tracks instead) or "error".
+   */
+  async start(kind, seed = null, options = {}) {
+    if (this.busy) return { ok: false, reason: "busy" };
+    this.busy = true;
+    BD.emit("reco:mix", { state: "building", kind });
+    try {
+      const state = await BD.dz.state();
+      const res = await this.compute({ kind, seed, upcoming: [], ...options });
+      if (res.cold || !res.tracks.length) {
+        BD.emit("reco:mix", { state: res.reason, kind });
+        return { ok: false, reason: res.reason };
+      }
+      this.session = { id: Date.now().toString(36), kind, seed, artists: options.artists || null, pool: res.tracks.slice(this.BATCH), used: new Set(res.tracks.map((t) => t.id)), startedAt: Date.now() };
+      const batch = res.tracks.slice(0, this.BATCH);
+      this.remember(batch);
+      const ok = state ? await BD.dz.play(batch.map((t) => t.id), 0) : false;
+      BD.emit("reco:mix", { state: ok ? "playing" : "player", kind, tracks: res.tracks });
+      return { ok, reason: ok ? "" : "player", tracks: res.tracks };
+    } catch (err) {
+      BD.warn("mix failed:", err);
+      BD.emit("reco:mix", { state: "error", kind, message: err.message });
+      return { ok: false, reason: "error" };
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  /** Called every few seconds: when 3 tracks of our mix are left, append the next batch. */
+  async watch() {
+    const s = this.session;
+    if (!s || this.busy) return;
+    const state = await BD.dz.state();
+    if (!state?.song || !this.entries.has(state.song.id)) return;
+    if (state.count - state.index - 1 > 3) return;
+    this.busy = true;
+    try {
+      if (s.pool.length < this.BATCH) {
+        const res = await this.compute({ kind: s.kind, seed: s.seed, exclude: s.used, upcoming: state.upcoming, artists: s.artists });
+        for (const t of res.tracks) {
+          if (s.kind === "track" && t.generator === "seed" && t.id === String(s.seed.id)) continue;
+          if (!s.used.has(t.id)) s.pool.push(t);
+          s.used.add(t.id);
+        }
+      }
+      const batch = s.pool.splice(0, this.BATCH);
+      if (!batch.length) return;
+      this.remember(batch);
+      await BD.dz.queue(batch.map((t) => t.id));
+      BD.emit("reco:mix", { state: "extended", kind: s.kind, added: batch.length });
+    } catch (err) {
+      BD.log("mix extend failed:", err.message);
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  // ---------- "Why this track?" ----------
+  slotName(bucket) {
+    const slot = bucket.split("-")[0];
+    return {
+      morning: BD.t("le matin", "in the morning"),
+      day: BD.t("en journée", "during the day"),
+      evening: BD.t("le soir", "in the evening"),
+      night: BD.t("la nuit", "at night")
+    }[slot];
+  },
+
+  list(names) {
+    const n = names.filter(Boolean);
+    if (n.length <= 1) return n[0] || "";
+    return BD.t("{a} et {b}", "{a} and {b}", { a: n.slice(0, -1).join(", "), b: n[n.length - 1] });
+  },
+
+  /** One line for a mix track, or "" when it is not from our mix. `profile` adds the context part. */
+  explain(trackId, profile = null) {
+    const e = this.entries.get(String(trackId));
+    if (!e) return "";
+    const parts = [];
+    const by = (source) => (source === "listenbrainz" ? "ListenBrainz" : source === "both" ? BD.t("Deezer et ListenBrainz", "Deezer and ListenBrainz") : "Deezer");
+    const found = new Set();
+    for (const r of e.reasons || []) {
+      if (r.t === "related" && r.seeds?.length) {
+        let line = BD.t("Proche de {names}", "Close to {names}", { names: this.list(r.seeds) });
+        if (profile) {
+          const d = new Date();
+          const bucket = BD.recoEngine.bucket(d.getHours(), d.getDay());
+          const seedIds = [...profile.artists.values()].filter((a) => r.seeds.includes(a.name)).map((a) => a.id);
+          const often = seedIds.some((id) => BD.recoEngine.contextFit(profile, id, bucket) > 0.3);
+          line += often ? BD.t(", que vous écoutez souvent {when}", ", which you often play {when}", { when: this.slotName(bucket) }) : BD.t(", que vous écoutez souvent", ", which you play often");
+        }
+        parts.push(line);
+        found.add(by(r.source));
+      } else if (r.t === "radio") {
+        parts.push(BD.t("Dans la radio de {name}", "From {name}'s radio", { name: r.seed }));
+        found.add(by(r.source));
+      } else if (r.t === "rediscover") {
+        const months = Math.max(1, Math.round((Date.now() - (r.last || 0)) / (30 * 86400000)));
+        parts.push(r.liked ? BD.t("Un coup de cœur pas écouté depuis {n} mois", "A favorite you haven't played in {n} months", { n: months }) : BD.t("Vous l'écoutiez souvent, plus depuis {n} mois", "You used to play it, not for {n} months", { n: months }));
+      } else if (r.t === "new") {
+        parts.push(BD.t("Nouveauté : {album}", "New release: {album}", { album: r.album || "" }));
+        found.add(by(r.source));
+      } else if (r.t === "fav") {
+        parts.push(r.liked ? BD.t("Un de vos coups de cœur", "One of your favorites") : BD.t("Vous l'avez écouté {n} fois en entier", "You played it to the end {n} times", { n: r.plays }));
+      } else if (r.t === "seed") {
+        parts.push(BD.t("Titre phare de {name}", "Top track of {name}", { name: r.seed }));
+      } else if (r.t === "seed-track") {
+        parts.push(BD.t("Le titre de départ du mix", "The track this mix started from"));
+      } else if (r.t === "tag") {
+        parts.push(BD.t("Pour votre goût du {tag}", "For your taste for {tag}", { tag: r.tag }));
+        found.add(by(r.source));
+      }
+    }
+    if (!parts.length) return "";
+    let text = parts.slice(0, 2).join(" · ");
+    if (found.size) text += ` · ${BD.t("trouvé par {who}", "found by {who}", { who: this.list([...found]) })}`;
+    return text;
+  }
+};
