@@ -146,30 +146,10 @@ BD.feature({
   },
 
   // ---------- Deezer's own lyrics ----------
-  /**
-   * The playing track's Deezer id, from Deezer's player object. In the page world
-   * (userscript, desktop app) it is read directly; the extension's isolated world
-   * asks extension/page-bridge.js.
-   */
-  currentSong() {
-    try {
-      const s = window.dzPlayer?.getCurrentSong?.();
-      if (s?.SNG_ID) return Promise.resolve({ id: String(s.SNG_ID), title: String(s.SNG_TITLE || ""), duration: Number(s.DURATION) || 0 });
-    } catch {
-      /* fall through to the bridge */
-    }
-    return new Promise((resolve) => {
-      const id = Math.random().toString(36).slice(2);
-      const done = (song) => {
-        clearTimeout(timer);
-        window.removeEventListener("message", onMessage);
-        resolve(song);
-      };
-      const onMessage = (e) => e.source === window && e.data?.bd === "song" && e.data.id === id && done(e.data.song);
-      const timer = setTimeout(() => done(null), 600);
-      window.addEventListener("message", onMessage);
-      window.postMessage({ bd: "song?", id }, location.origin);
-    });
+  /** The playing track's Deezer id, title and duration, from the player adapter (core/42-player.js). */
+  async currentSong() {
+    const s = await BD.dz.current();
+    return s ? { id: s.id, title: s.title, duration: s.duration } : null;
   },
 
   /**

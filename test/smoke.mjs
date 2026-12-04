@@ -595,6 +595,64 @@ await page.waitForTimeout(300);
 check("Discovery priority moves new releases first", (await homeOrder())[0] === "Nouveautés pour vous", (await homeOrder()).join(" / "));
 await $eval(() => localStorage.removeItem("bd:home:order"));
 
+// ---------- Recommendations: player adapter and listening log ----------
+{
+  const P = (fn, arg) => page.evaluate(fn, arg);
+  const wait = (ms) => page.waitForTimeout(ms);
+  await P(() => {
+    for (const id of ["801", "802", "803", "804"]) __fakeCatalog[id] = { SNG_ID: id, SNG_TITLE: "Song " + id, ART_ID: "5" + id, ART_NAME: "Band " + id, ALB_ID: "7", DURATION: "10", EXPLICIT_LYRICS: "0", RANK_SNG: "1000" };
+  });
+  const state = await P(() => __betterDeezer.reco.player());
+  check("player adapter reads the playing track (public fields only)", state?.song?.id === "3135556" && state.song.artist === "Daft Punk" && !JSON.stringify(state).includes("secret"), JSON.stringify(state?.song));
+  await P(() => __player.set(["801", "802", "803"]));
+  await wait(1300);
+  await P(() => __player.seek(2));
+  await wait(1200);
+  await P(() => __player.next()); // skipped at 2 s
+  await wait(1200);
+  for (const pos of [3, 6, 9]) {
+    await P((p) => __player.seek(p), pos);
+    await wait(1100);
+    if (pos === 6) await page.click('[data-testid^="add_to_favorite_button"]');
+  }
+  await P(() => __player.next()); // heard to the end, liked
+  await wait(1300);
+  await P(() => __player.set(["804"], { ID: "9", TYPE: "album_page" })); // something else started
+  await wait(1300);
+  const recs = await P(() => __betterDeezer.reco.log(0));
+  const by = (id) => recs.filter((r) => r.trackId === id).pop();
+  const [a, b, c] = ["801", "802", "803"].map(by);
+  check("log: skipped track recorded as skip", a?.endReason === "skip" && a.listened >= 1 && a.listened <= 4 && a.artist === "Band 801" && a.source === "playlist_page", JSON.stringify(a));
+  check("log: track heard to the end recorded as complete, with the like", b?.endReason === "complete" && b.liked === true && b.fav === false, JSON.stringify(b));
+  check("log: interrupted by a new album recorded as stop", c?.endReason === "stop", JSON.stringify(c));
+  check("log: context of the play (hour, weekday, timestamp)", Number.isInteger(a?.hour) && Number.isInteger(a?.weekday) && a.startedAt > Date.now() - 120000);
+  await page.click('[data-testid^="add_to_favorite_button"]'); // unlike, back to the fixture's state
+
+  // play() and queue() through the adapter: the calls Deezer's player gets.
+  const played = await P(async () => {
+    __player.calls.length = 0;
+    const ok = await __betterDeezer.reco.play(["801", "802", "803"], 1);
+    const queued = await __betterDeezer.reco.queue(["804"]);
+    return { ok, queued, calls: __player.calls, cur: dzPlayer.getCurrentSong().SNG_ID, ids: dzPlayer.getTrackList().map((t) => t.SNG_ID) };
+  });
+  const [pc, qc] = played.calls;
+  check("adapter play(): dzPlayer.play with type track, ids, index and a track context", played.ok && pc?.type === "track" && pc.id.join() === "801,802,803" && pc.index === 1 && pc.context?.TYPE === "track_page" && played.cur === "802", JSON.stringify(pc));
+  check("adapter queue(): appended at the end (addQueue + insertIndex)", played.queued && qc?.addQueue === true && qc.insertIndex === 3 && played.ids.join() === "801,802,803,804", JSON.stringify(played.ids));
+  check("adapter refuses non-numeric ids", (await P(() => __betterDeezer.reco.play(["12a"]))) === false);
+
+  // Extension path: the same commands through extension/page-bridge.js.
+  await P(() => localStorage.setItem("bd:dz:bridge", "1"));
+  await page.addScriptTag({ path: join(root, "extension/page-bridge.js") });
+  const viaBridge = await P(() => __betterDeezer.reco.player());
+  check("bridge answers the state command", viaBridge?.song?.id === "802" && viaBridge.count === 4 && viaBridge.upcoming.join() === "803,804" && !JSON.stringify(viaBridge).includes("secret"), JSON.stringify(viaBridge)?.slice(0, 160));
+  const bridged = await P(async () => {
+    __player.calls.length = 0;
+    return { ok: await __betterDeezer.reco.queue(["801"]), call: __player.calls[0] };
+  });
+  check("bridge forwards queue()", bridged.ok && bridged.call?.addQueue === true && bridged.call.id.join() === "801");
+  await P(() => localStorage.removeItem("bd:dz:bridge"));
+}
+
 //@@CHECKS@@
 
 // Marketing pages on www.deezer.com (download, offers...): Better Deezer stays asleep, no warning.

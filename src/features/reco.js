@@ -23,3 +23,20 @@ BD.feature({
     }
   }
 });
+
+/** Console API: __betterDeezer.reco (debugging, and the "Done when" checks of docs/reco-implementation.md). */
+BD.recoApi = {
+  /** The last `n` log records (all with n = 0), printed as a table. */
+  async log(n = 20) {
+    const all = await BD.recoLog.all();
+    const rows = n ? all.slice(-n) : all;
+    console.table(rows.map(({ f, ...r }) => ({ ...r, startedAt: new Date(r.startedAt).toLocaleString() })));
+    return rows;
+  },
+  /** Network counters since the last reset. */
+  stats: () => JSON.parse(JSON.stringify(BD.net.stats)),
+  player: () => BD.dz.state(),
+  seed: () => BD.recoLog.seed()
+};
+BD.recoApi.play = (ids, index) => BD.dz.play(ids, index);
+BD.recoApi.queue = (ids) => BD.dz.queue(ids);
