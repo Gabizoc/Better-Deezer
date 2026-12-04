@@ -107,4 +107,21 @@ Done when: a 50-track mix is produced in < 3 s with a warm cache and < 40 reques
 
 ## Findings
 
-_To be filled during implementation._
+Studied on 2026-12-04 in Deezer's web bundle (`app-web.e82afc27`, `legacy.b619e897`) and tested live on www.deezer.com, logged out, through Playwright.
+
+### Playing a list of tracks
+
+`window.dzPlayer` (page world) exposes, among others: `play`, `loadTracks`, `onLoadedTracks`, `setTrackList`, `enqueueTracks`, `addNextTracks`, `playTrackAtIndex`, `getTrackList`, `getIndexSong`, `getNbSongs`, `getContext`, `getCurrentSong`, `getPosition`, `getDuration`, `isPlaying`, `removeTracks`, `replaceTracks`, `control`.
+
+- **Play a list:** `dzPlayer.play({ type: "track", id: ["3135556", "3135553"], context: { ID, TYPE: "track_page" }, index: 0, radio: false, autoplay: true })`. With no `data`, `play()` calls `loadTracks()`, which maps `type: "track"` to `gw-light.php?method=song.getListData` with `sng_ids` (an array is accepted), then `onLoadedTracks()` → `play()` again with the songs. The request uses the page's own session and `api_token`, exactly like any play button: we never touch tokens. `play()` resolves `false` right away (it only started loading); the track list is in place about 0.5 s later.
+- **Append to the queue:** same call with `addQueue: true, insertIndex: dzPlayer.getNbSongs(), autoplay: false`. Without `insertIndex`, `addQueue` inserts right after the current track (Deezer's "play next" queue); with it, `setTrackList` passes the index through and the ids land at the end.
+- **Context:** `context.TYPE` must be a key of Deezer's `log_contexts` map (`track_page`, `album_page`, `playlist_page`...). We send `track_page` with the first track's id, the same as playing a track from its page: nothing new reaches Deezer's listening logs. Our own mix is recognized locally (`BD.recoMix.sourceOf`).
+- Works logged out too (full tracks play in the logged-out web player as of today).
+- `getCurrentSong()` returns the internal song object: `SNG_ID, SNG_TITLE, VERSION, ART_ID, ART_NAME, ARTISTS, ALB_ID, ALB_TITLE, ALB_PICTURE, DURATION, EXPLICIT_LYRICS, ISRC, RANK_SNG, GENRE_ID, …` and also `TRACK_TOKEN`, `MEDIA`, `RIGHTS`. The adapter and the bridge copy only the public fields; tokens never leave the page world.
+- `getPosition()` is in seconds (float), `getDuration()` a string of seconds, `getContext()` `{ ID, TYPE, CONTEXT_ID }`.
+
+### User data and favorites
+
+- `gw-light.php?method=deezer.getUserData` (same origin, empty `api_token`) returns `USER.USER_ID` (0 when logged out) and `checkForm`, the `api_token` for other gw-light calls.
+- Deezer's own Favorites page calls `favorite_song.getList { user_id, start, nb }` and `song.getFavoriteIds`; history is `user.getSongsHistory`. The pipe.deezer.com GraphQL queries for favorite *tracks* are not in the chunks a logged-out page loads (only `LovedMasthead`, `UserFavoriteArtistsRaw`, playlists), so the seed uses the public API first (`/user/{id}/tracks`, public profiles), then `favorite_song.getList` (read-only, same origin) instead of guessing a GraphQL query.
+- `api.deezer.com` answers `Access-Control-Allow-Origin: https://www.deezer.com` (checked with curl and from the page).
