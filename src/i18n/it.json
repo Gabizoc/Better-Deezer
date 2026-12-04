@@ -330,5 +330,12 @@
   "Dashboard": "Riepilogo",
   "The same filter as on album and playlist pages.": "Lo stesso filtro delle pagine di album e playlist.",
   "From Deezer's mix inspired by “{title}”": "Dal mix di Deezer ispirato a «{title}»",
-  "Played by the same people as “{title}”": "Ascoltato dalle stesse persone di «{title}»"
+  "Played by the same people as “{title}”": "Ascoltato dalle stesse persone di «{title}»",
+  "Less like this": "Meno così",
+  "More like this": "Più così",
+  "Skips this track; this artist leaves your mixes for 30 days": "Salta questo brano; l'artista esce dai tuoi mix per 30 giorni",
+  "5 close tracks right after this one": "5 brani simili subito dopo",
+  "Less {name}: out of your mixes for 30 days.": "Meno {name}: fuori dai tuoi mix per 30 giorni.",
+  "{n} close tracks coming right up.": "{n} brani simili in arrivo.",
+  "Nothing close to add right now.": "Niente di simile da aggiungere per ora."
 }

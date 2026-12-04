@@ -1,7 +1,7 @@
 /*
  * Better Deezer page bridge (extension only, runs in the page's own world).
  * The extension's main script runs in an isolated world and cannot see Deezer's
- * player object. This bridge answers three commands for src/core/42-player.js
+ * player object. This bridge answers four commands for src/core/42-player.js
  * (the userscript and the desktop app run in the page world and call the same
  * code directly):
  *
@@ -9,6 +9,7 @@
  *           album, duration...), position, play state, context, the next ids
  *   play    play a list of Deezer track ids, from an index
  *   queue   append a list of Deezer track ids to the queue
+ *   next    insert a list of Deezer track ids right after the playing track
  *
  * It reads no token, cookie or license, and accepts at most 200 numeric ids.
  * Messages are only taken from this window and this origin.
@@ -51,12 +52,13 @@
         upcoming: Array.isArray(list) ? list.slice(index + 1, index + 201).map((t) => String(t?.SNG_ID || "")).filter(Boolean) : []
       };
     }
-    if (cmd === "play" || cmd === "queue") {
+    if (cmd === "play" || cmd === "queue" || cmd === "next") {
       const ids = (args?.ids || []).map(String);
       if (!validIds(ids) || typeof p.play !== "function") return false;
       const opts = { type: "track", id: ids, context: { ID: ids[0], TYPE: "track_page" }, radio: false };
       if (cmd === "play") Object.assign(opts, { index: Math.max(0, Math.min(ids.length - 1, Number(args.index) || 0)), autoplay: true });
-      else Object.assign(opts, { addQueue: true, insertIndex: Number(p.getNbSongs?.()) || 0, autoplay: false });
+      else if (cmd === "queue") Object.assign(opts, { addQueue: true, insertIndex: Number(p.getNbSongs?.()) || 0, autoplay: false });
+      else Object.assign(opts, { addQueue: true, autoplay: false });
       p.play(opts);
       return true;
     }

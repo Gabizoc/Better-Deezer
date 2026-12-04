@@ -136,6 +136,9 @@ BD.anchors = {
     return rail ? rail.getBoundingClientRect().width <= 120 : false;
   },
 
+  /** The player bar's Next button. */
+  nextButton: () => BD.q('#page_player [data-testid="next_track_button"]') || BD.q('[data-testid="next_track_button"]'),
+
   /** play_button_play | play_button_pause | play_button_stop. */
   playButton: () =>
     BD.q('#page_player [data-testid^="play_button_"]') ||

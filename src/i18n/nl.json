@@ -330,5 +330,12 @@
   "Dashboard": "Overzicht",
   "The same filter as on album and playlist pages.": "Hetzelfde filter als op album- en playlistpagina's.",
   "From Deezer's mix inspired by “{title}”": "Uit Deezers mix geïnspireerd op ‘{title}’",
-  "Played by the same people as “{title}”": "Beluisterd door dezelfde mensen als ‘{title}’"
+  "Played by the same people as “{title}”": "Beluisterd door dezelfde mensen als ‘{title}’",
+  "Less like this": "Minder zoals dit",
+  "More like this": "Meer zoals dit",
+  "Skips this track; this artist leaves your mixes for 30 days": "Slaat deze track over; deze artiest verdwijnt 30 dagen uit je mixen",
+  "5 close tracks right after this one": "5 verwante tracks direct hierna",
+  "Less {name}: out of your mixes for 30 days.": "Minder {name}: 30 dagen uit je mixen.",
+  "{n} close tracks coming right up.": "{n} verwante tracks komen zo.",
+  "Nothing close to add right now.": "Nu niets verwants om toe te voegen."
 }

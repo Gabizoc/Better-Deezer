@@ -153,6 +153,10 @@ BD.recoMix = {
 
     // Filters: blocklist, explicit, unreadable, already queued, played in the last 3 days.
     const block = BD.settings.get("reco:blocklist", []).map(this.norm).filter(Boolean);
+    // "Less like this" (30 days) and this session's skips: 2 quick skips on an artist
+    // drop it for the session; 2 on a cluster (same seed artist) push it down.
+    const less = this.lessList(now);
+    const live = this.sessionStats;
     const queued = new Set(upcoming.map(String));
     const recent = now - 3 * E.DAY;
     const hideExplicit = this.hideExplicit();
@@ -167,6 +171,7 @@ BD.recoMix = {
       if (played && played.skips >= 2 && played.completes === 0) continue; // skipped twice, never finished
       const text = this.norm(`${t.artist} ${t.title}`);
       if (block.some((term) => text.includes(term))) continue;
+      if (less.has(t.artistId) || (live.artists.get(t.artistId) || 0) >= 2) continue;
       cands.push(c);
     }
 
@@ -175,6 +180,7 @@ BD.recoMix = {
     for (const c of cands) {
       c.f = E.features(c, profile, ctx);
       c.score = E.score(c.f, w, model);
+      if (this.clusterSkipped(c.reasons)) c.score -= 1;
       // A mix from a track: Deezer's own neighbours of that track are the closest source.
       if (kind === "track" && c.generator === "g4") c.score += 0.6;
       c.discovery = !E.isKnown(profile, c.track.artistId);
@@ -223,6 +229,7 @@ BD.recoMix = {
         BD.emit("reco:mix", { state: res.reason, kind });
         return { ok: false, reason: res.reason };
       }
+      this.sessionStats = { artists: new Map(), seeds: new Map() };
       this.session = { id: Date.now().toString(36), kind, seed, artists: options.artists || null, pool: res.tracks.slice(this.BATCH), used: new Set(res.tracks.map((t) => t.id)), startedAt: Date.now() };
       const batch = res.tracks.slice(0, this.BATCH);
       this.remember(batch);
@@ -267,6 +274,69 @@ BD.recoMix = {
     }
   },
 
+  // ---------- this session, "less / more like this" ----------
+  sessionStats: { artists: new Map(), seeds: new Map() },
+
+  /** Seed artists a candidate is tied to ("close to X", "X's radio"...). */
+  seedsOf(reasons) {
+    return (reasons || []).flatMap((r) => [...(r.seeds || []), r.seed, r.via].filter((x) => typeof x === "string" && x));
+  },
+
+  clusterSkipped(reasons) {
+    return this.seedsOf(reasons).some((name) => (this.sessionStats.seeds.get(name) || 0) >= 2);
+  },
+
+  /** A quick skip of one of our tracks, counted for the rest of the session. */
+  sessionSkip(rec) {
+    const st = this.sessionStats;
+    st.artists.set(rec.artistId, (st.artists.get(rec.artistId) || 0) + 1);
+    for (const name of this.seedsOf(this.entries.get(rec.trackId)?.reasons)) st.seeds.set(name, (st.seeds.get(name) || 0) + 1);
+  },
+
+  /** Artists the user asked for less of, still within their 30 days. */
+  lessList(now = Date.now()) {
+    const all = BD.settings.get("reco:less", {});
+    return new Set(Object.entries(all).filter(([, until]) => until > now).map(([id]) => id));
+  },
+
+  /** "Less like this": skip now, and no track of this artist in mixes for 30 days. */
+  async lessLikeThis(song) {
+    if (!song?.artistId) return false;
+    const now = Date.now();
+    const all = Object.fromEntries(Object.entries(BD.settings.get("reco:less", {})).filter(([, until]) => until > now));
+    all[song.artistId] = now + 30 * BD.recoEngine.DAY;
+    BD.settings.set("reco:less", all);
+    this.sessionStats.artists.set(song.artistId, 2);
+    if (this.session) this.session.pool = this.session.pool.filter((t) => t.artistId !== song.artistId);
+    BD.anchors.nextButton()?.click();
+    return true;
+  },
+
+  /**
+   * "More like this": 5 neighbours of the playing track right after it (Deezer's
+   * own track mix, else the artist's related artists), one per artist.
+   */
+  async moreLikeThis(song) {
+    if (!song?.id) return [];
+    const state = await BD.dz.state();
+    const skip = new Set([song.id, ...(state?.upcoming || [])]);
+    const less = this.lessList();
+    let pool = (await BD.recoSources.trackMix(song.id).catch(() => [])).map((track) => ({ track, generator: "g4", reasons: [{ t: "trackmix", seed: song.title, source: "deezer" }] }));
+    if (pool.length < 5 && song.artistId) pool = pool.concat(await BD.recoSources.g1([{ id: song.artistId, name: song.artist, weight: 1 }], { relatedOf: 1, artists: 6, perArtist: 2 }).catch(() => []));
+    const artists = new Set([song.artistId]);
+    const picked = [];
+    for (const c of pool) {
+      const t = c.track;
+      if (picked.length >= 5) break;
+      if (skip.has(t.id) || artists.has(t.artistId) || less.has(t.artistId) || (this.hideExplicit() && t.explicit)) continue;
+      artists.add(t.artistId);
+      picked.push({ ...t, generator: c.generator, reasons: c.reasons });
+    }
+    if (!picked.length) return [];
+    this.remember(picked);
+    return (await BD.dz.next(picked.map((t) => t.id))) ? picked : [];
+  },
+
   // ---------- learning (V2) ----------
   /**
    * A log record of one of our tracks: one step of the logistic regression on
@@ -278,6 +348,7 @@ BD.recoMix = {
     const E = BD.recoEngine;
     const y = E.outcome(rec);
     if (y === null) return;
+    if (y === 0) this.sessionSkip(rec);
     const entry = this.entries.get(rec.trackId);
     try {
       const generator = rec.source.slice(7);

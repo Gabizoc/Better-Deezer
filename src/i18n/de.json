@@ -330,5 +330,12 @@
   "Dashboard": "Übersicht",
   "The same filter as on album and playlist pages.": "Derselbe Filter wie auf Album- und Playlist-Seiten.",
   "From Deezer's mix inspired by “{title}”": "Aus Deezers Mix zu „{title}“",
-  "Played by the same people as “{title}”": "Von denselben Leuten gehört wie „{title}“"
+  "Played by the same people as “{title}”": "Von denselben Leuten gehört wie „{title}“",
+  "Less like this": "Weniger davon",
+  "More like this": "Mehr davon",
+  "Skips this track; this artist leaves your mixes for 30 days": "Überspringt diesen Titel; der Künstler verschwindet 30 Tage aus deinen Mixen",
+  "5 close tracks right after this one": "5 ähnliche Titel direkt danach",
+  "Less {name}: out of your mixes for 30 days.": "Weniger {name}: 30 Tage nicht in deinen Mixen.",
+  "{n} close tracks coming right up.": "{n} ähnliche Titel kommen gleich.",
+  "Nothing close to add right now.": "Gerade nichts Ähnliches zum Hinzufügen."
 }

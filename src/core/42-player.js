@@ -64,12 +64,13 @@ BD.dz = {
         upcoming: Array.isArray(list) ? list.slice(index + 1, index + 201).map((t) => String(t?.SNG_ID || "")).filter(Boolean) : []
       };
     }
-    if (cmd === "play" || cmd === "queue") {
+    if (cmd === "play" || cmd === "queue" || cmd === "next") {
       const ids = (args.ids || []).map(String);
       if (!BD.dz.validIds(ids) || typeof p.play !== "function") return false;
       const opts = { type: "track", id: ids, context: BD.dz.context(ids), radio: false };
       if (cmd === "play") Object.assign(opts, { index: Math.max(0, Math.min(ids.length - 1, Number(args.index) || 0)), autoplay: true });
-      else Object.assign(opts, { addQueue: true, insertIndex: Number(p.getNbSongs?.()) || 0, autoplay: false });
+      else if (cmd === "queue") Object.assign(opts, { addQueue: true, insertIndex: Number(p.getNbSongs?.()) || 0, autoplay: false });
+      else Object.assign(opts, { addQueue: true, autoplay: false }); // "next": right after the playing track
       p.play(opts);
       return true;
     }
@@ -137,6 +138,15 @@ BD.dz = {
     const before = (await this.state())?.count ?? 0;
     const sent = await this.call("queue", { ids });
     if (!sent) return false;
+    return this.waitFor((s) => (s?.count || 0) > before, 6000);
+  },
+
+  /** Insert `ids` right after the playing track ("play next"). Resolves true once the queue grew. */
+  async next(ids) {
+    ids = ids.map(String);
+    if (!this.validIds(ids)) return false;
+    const before = (await this.state())?.count ?? 0;
+    if (!(await this.call("next", { ids }))) return false;
     return this.waitFor((s) => (s?.count || 0) > before, 6000);
   },
 

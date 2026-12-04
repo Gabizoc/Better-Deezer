@@ -745,6 +745,19 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   const why = await P(() => document.querySelector("#bd-np .bd-np-why")?.textContent || "");
   check("Now playing: “Why this track?” for a mix track", /Pourquoi ce titre \?/.test(why) && why.length > 30, why.slice(0, 120));
   await shot("reco-why");
+  // "More like this": 5 neighbours right after the playing track (play next, not at the end).
+  await P(() => (__player.calls.length = 0));
+  const curIndex = await P(() => __player.index);
+  await page.click("#bd-np .bd-np-more");
+  await page.waitForFunction(() => __player.calls.some((c) => c.addQueue && c.insertIndex === undefined) && /titres proches/.test(document.querySelector(".bd-reco-toast")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
+  const more = await P((i) => ({ call: __player.calls.find((c) => c.addQueue), next: __player.list.slice(i + 1, i + 6).map((t) => t.SNG_ID), toast: document.querySelector(".bd-reco-toast")?.textContent || "" }), curIndex);
+  check("More like this: 5 neighbours inserted right after the playing track", more.call?.id.length === 5 && more.call.insertIndex === undefined && more.next.join() === more.call.id.join() && /5 titres proches/.test(more.toast), JSON.stringify({ ids: more.call?.id, next: more.next, toast: more.toast }));
+  const playing = await P(() => __betterDeezer.reco.player());
+  await page.click("#bd-np .bd-np-less");
+  await wait(300);
+  const less = await P(() => JSON.parse(localStorage.getItem("bd:reco:less") || "{}"));
+  check("Less like this: the artist leaves the mixes for 30 days", less[playing.song.artistId] > Date.now() + 29 * 86400000, JSON.stringify(less));
+  await P(() => localStorage.removeItem("bd:reco:less"));
   await page.keyboard.press("Escape");
 
   // Track menu: "Better Deezer Mix from this artist".

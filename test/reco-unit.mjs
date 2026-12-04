@@ -71,6 +71,26 @@ const isDiverse = (tracks) => {
   check("next batch: no track of the first one", next.tracks.length >= 20 && !next.tracks.some((t) => tracks.some((x) => x.id === t.id)), String(next.tracks.length));
 }
 
+// ---------- this session ----------
+{
+  const { BD } = kit();
+  const first = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
+  BD.recoMix.remember(first.tracks);
+  const victim = first.tracks.find((t) => t.generator === "g1" && t.reasons[0]?.seeds?.length);
+  const twoOf = first.tracks.filter((t) => t.artistId === victim.artistId).slice(0, 2);
+  const skip = (t) => BD.recoMix.feedback({ trackId: t.id, artistId: t.artistId, source: `bd-mix:${t.generator}`, endReason: "skip", listened: 4, hour: 20, weekday: 2 });
+  await skip(twoOf[0]);
+  await skip(twoOf[1] || twoOf[0]);
+  const next = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW, exclude: new Set(first.tracks.map((t) => t.id)) });
+  check("session: 2 quick skips on an artist drop it from the next batch", !next.tracks.some((t) => t.artistId === victim.artistId), victim.artist);
+  const seed = victim.reasons[0].seeds[0];
+  const tied = next.tracks.filter((t) => t.reasons.some((r) => (r.seeds || []).includes(seed)));
+  check("session: its cluster (same seed artist) is pushed down", BD.recoMix.clusterSkipped(victim.reasons) && tied.every((t) => next.tracks.indexOf(t) >= 3), `${seed}: ${tied.map((t) => next.tracks.indexOf(t)).join(",")}`);
+  BD.settings.set("reco:less", { [first.tracks[0].artistId]: NOW + 30 * 86400000 });
+  const after = await BD.recoMix.compute({ kind: "foryou", records: log, now: NOW });
+  check("Less like this: the artist is left out for 30 days", !after.tracks.some((t) => t.artistId === first.tracks[0].artistId));
+}
+
 // ---------- filters from settings ----------
 {
   const { BD } = kit({ "reco:blocklist": ["daft punk"], "pages:hideExplicit": true });

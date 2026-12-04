@@ -379,15 +379,41 @@ BD.recoUI = {
     const meta = BD.q(".bd-np-meta", np);
     if (!meta) return;
     const song = await BD.dz.current();
-    let line = BD.q(".bd-np-why", meta);
-    const text = song ? BD.recoMix.explain(song.id, await this.profile()) : "";
-    if (!text) return line?.remove();
-    if (!line) {
-      line = BD.h("p", { class: "bd-np-why" }, BD.h("span", { class: "bd-np-why-label" }, BD.t("Pourquoi ce titre ?", "Why this track?")), BD.h("span", { class: "bd-np-why-text" }));
-      meta.append(line);
+    let box = BD.q(".bd-np-reco", meta);
+    if (!song) return box?.remove();
+    if (!box) {
+      const act = (cls, fr, en, tip, fn) =>
+        BD.h("button", { type: "button", class: `bd-np-reco-btn ${cls}`, "data-bd-tip": tip, onclick: () => fn(box.dataset.song) }, BD.t(fr, en));
+      box = BD.h(
+        "div",
+        { class: "bd-np-reco" },
+        BD.h("p", { class: "bd-np-why", hidden: true }, BD.h("span", { class: "bd-np-why-label" }, BD.t("Pourquoi ce titre ?", "Why this track?")), BD.h("span", { class: "bd-np-why-text" })),
+        BD.h(
+          "div",
+          { class: "bd-np-reco-actions" },
+          act("bd-np-less", "Moins comme ça", "Less like this", BD.t("Passe ce titre ; cet artiste sort des mix pour 30 jours", "Skips this track; this artist leaves your mixes for 30 days"), () => this.less()),
+          act("bd-np-more", "Plus comme ça", "More like this", BD.t("5 titres proches juste après celui-ci", "5 close tracks right after this one"), () => this.more())
+        )
+      );
+      meta.append(box);
     }
-    const out = BD.q(".bd-np-why-text", line);
+    box.dataset.song = song.id;
+    const text = BD.recoMix.explain(song.id, await this.profile());
+    const why = BD.q(".bd-np-why", box);
+    why.hidden = !text;
+    const out = BD.q(".bd-np-why-text", box);
     if (out.textContent !== text) out.textContent = text;
+  },
+
+  async less() {
+    const song = await BD.dz.current();
+    if (await BD.recoMix.lessLikeThis(song)) this.toast(BD.t("Moins de {name} : plus dans vos mix pendant 30 jours.", "Less {name}: out of your mixes for 30 days.", { name: song.artist }));
+  },
+
+  async more() {
+    const song = await BD.dz.current();
+    const added = await BD.recoMix.moreLikeThis(song);
+    this.toast(added.length ? BD.t("{n} titres proches arrivent juste après.", "{n} close tracks coming right up.", { n: added.length }) : BD.t("Rien de proche à ajouter pour l'instant.", "Nothing close to add right now."));
   },
 
   /** The profile, cached for a minute (explanations, dashboard). */
@@ -702,7 +728,7 @@ BD.feature({
     const list = BD.listeners["reco:record"] || [];
     const i = list.indexOf(this.onRecord);
     if (i >= 0) list.splice(i, 1);
-    BD.qa(".bd-mix-card, .bd-mix-artist, .bd-mix-menu, .bd-np-why, .bd-reco-toast, #bd-mix-list").forEach((el) => el.remove());
+    BD.qa(".bd-mix-card, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list").forEach((el) => el.remove());
     BD.recoUI.card = null;
   },
 
