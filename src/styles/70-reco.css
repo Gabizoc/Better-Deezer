@@ -1,0 +1,438 @@
+/* ---------- Better Deezer Mix (features/reco.js) ---------- */
+
+/* Home card: one surface, the accent only on the primary action. */
+.bd-mix-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bd-s-4) var(--bd-s-5);
+  margin: var(--bd-s-2) 0 var(--bd-s-5);
+  padding: var(--bd-s-4) var(--bd-s-5);
+  border: 1px solid var(--bd-line);
+  border-radius: var(--bd-r-card);
+  background: var(--bd-surface-1);
+  color: var(--bd-text);
+  font: 400 14px/1.45 var(--bd-font-ui);
+}
+
+html[data-bd="on"] [data-bd="home-list"] > .bd-mix-card {
+  order: -99999; /* right after the greeting (-100000) when the home is reordered */
+}
+
+.bd-mix-head {
+  display: flex;
+  align-items: center;
+  gap: var(--bd-s-3);
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.bd-mix-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--bd-r-cover);
+  background: var(--bd-accent-soft);
+  color: var(--bd-accent-text);
+}
+
+.bd-mix-glyph svg,
+.bd-mix-artist-btn svg,
+.bd-mix-menu-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bd-mix-title {
+  margin: 0;
+  color: var(--bd-text);
+  font: 700 20px/1.15 var(--bd-font-display);
+  letter-spacing: -0.02em;
+}
+
+.bd-mix-sub {
+  margin: 2px 0 0;
+  color: var(--bd-text-2);
+  font-size: 13px;
+}
+
+.bd-mix-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bd-s-2);
+}
+
+.bd-mix-kind:first-child {
+  background: var(--bd-accent);
+  color: var(--bd-on-accent);
+}
+
+.bd-mix-kind:first-child:hover {
+  background: var(--bd-accent-hover);
+}
+
+.bd-mix-kind:focus-visible,
+.bd-mix-result:focus-visible,
+.bd-mix-artist-btn:focus-visible,
+.bd-mix-menu-btn:focus-visible,
+.bd-reco-toast-btn:focus-visible {
+  outline: 2px solid var(--bd-accent-text);
+  outline-offset: 2px;
+}
+
+.bd-mix-card[data-state="building"] .bd-mix-kind {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.bd-mix-card[data-state="building"] .bd-mix-glyph {
+  animation: bd-mix-pulse 1.2s var(--bd-ease) infinite alternate;
+}
+
+@keyframes bd-mix-pulse {
+  to { opacity: 0.45; }
+}
+
+/* Cold start: pick 3 artists */
+.bd-mix-picker {
+  flex: 1 1 100%;
+}
+
+.bd-mix-picker[hidden] {
+  display: none;
+}
+
+.bd-mix-picker .bd-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bd-mix-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bd-s-2);
+  margin: 0 0 var(--bd-s-3);
+  padding: 0;
+  list-style: none;
+}
+
+.bd-mix-result {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bd-s-2);
+  height: 40px;
+  padding: 0 14px 0 4px;
+  border: 1px solid var(--bd-line);
+  border-radius: var(--bd-r-pill);
+  background: var(--bd-surface-2);
+  color: var(--bd-text);
+  font: 500 13px/1 var(--bd-font-ui);
+  cursor: pointer;
+}
+
+.bd-mix-result:hover {
+  background: var(--bd-surface-3);
+}
+
+.bd-mix-result img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.bd-mix-picked .bd-icon-btn,
+.bd-mix-list .bd-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bd-r-pill);
+  background: transparent;
+  color: var(--bd-text-2);
+  cursor: pointer;
+}
+
+.bd-mix-picked .bd-icon-btn svg,
+.bd-mix-list .bd-icon-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Artist pages: a round button next to Deezer's own Mix / Add / ⋯ */
+.bd-mix-artist {
+  display: flex;
+  align-items: center;
+  list-style: none;
+}
+
+.bd-mix-artist-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--bd-line-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bd-accent-text);
+  cursor: pointer;
+}
+
+.bd-mix-artist-btn:hover {
+  background: var(--bd-accent-soft);
+}
+
+/* Entries in Deezer's track menus: same rhythm as Deezer's own entries */
+.bd-mix-menu {
+  list-style: none;
+}
+
+.bd-mix-menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--bd-text);
+  font: 500 14px/1.2 var(--bd-font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+
+.bd-mix-menu-btn:hover {
+  background: var(--bd-surface-3);
+}
+
+.bd-mix-menu-btn svg {
+  width: 20px;
+  height: 20px;
+  color: var(--bd-accent-text);
+}
+
+/* Now playing: "Why this track?" */
+.bd-np-why {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px 0 0;
+  color: var(--bd-text-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.bd-np-why-label {
+  color: var(--bd-accent-text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Status above the player bar */
+.bd-reco-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--bd-dock-h) + 32px);
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  gap: var(--bd-s-3);
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border: 1px solid var(--bd-line);
+  border-radius: var(--bd-r-card);
+  background: var(--bd-surface-1);
+  box-shadow: var(--bd-shadow-pop);
+  color: var(--bd-text);
+  font: 500 13px/1.35 var(--bd-font-ui);
+  transform: translateX(-50%);
+  animation: bd-fade var(--bd-t-base) var(--bd-ease) both;
+}
+
+.bd-reco-toast-btn {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--bd-accent-text);
+  font: 600 13px/1 var(--bd-font-ui);
+  cursor: pointer;
+}
+
+/* Fallback: the mix as a list of links */
+.bd-mix-list {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--bd-text);
+  font: 400 14px/1.45 var(--bd-font-ui);
+}
+
+.bd-mix-list-panel {
+  position: relative;
+  width: min(640px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: var(--bd-s-5);
+  border: 1px solid var(--bd-line);
+  border-radius: var(--bd-r-dock);
+  background: var(--bd-surface-1);
+  box-shadow: var(--bd-shadow-pop);
+}
+
+.bd-mix-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bd-mix-list-head h2 {
+  margin: 0;
+  font: 700 22px/1.2 var(--bd-font-display);
+}
+
+.bd-mix-tracks {
+  margin: var(--bd-s-3) 0 0;
+  padding-left: 24px;
+}
+
+.bd-mix-tracks li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bd-line);
+}
+
+.bd-mix-tracks a {
+  display: flex;
+  gap: var(--bd-s-2);
+  color: var(--bd-text);
+  text-decoration: none;
+}
+
+.bd-mix-tracks a:hover .bd-mix-t {
+  text-decoration: underline;
+}
+
+.bd-mix-t {
+  font-weight: 600;
+}
+
+.bd-mix-a,
+.bd-mix-why {
+  color: var(--bd-text-2);
+}
+
+.bd-mix-why {
+  display: block;
+  font-size: 12px;
+}
+
+/* Settings: Familiar ↔ Discovery slider */
+.bd-range-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+  width: 220px;
+}
+
+.bd-range {
+  width: 100%;
+  accent-color: var(--bd-accent);
+  cursor: pointer;
+}
+
+.bd-range-value {
+  color: var(--bd-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Settings: dashboard (V2) */
+.bd-reco-dash {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--bd-s-2);
+  margin: var(--bd-s-3) 0;
+}
+
+.bd-reco-tile {
+  padding: var(--bd-s-3);
+  border-radius: var(--bd-r-cover);
+  background: var(--bd-surface-2);
+}
+
+.bd-reco-tile-value {
+  display: block;
+  color: var(--bd-text);
+  font: 700 24px/1.1 var(--bd-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-reco-tile-label {
+  display: block;
+  margin-top: 2px;
+  color: var(--bd-text-2);
+  font-size: 12px;
+}
+
+.bd-reco-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: var(--bd-s-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bd-reco-bar {
+  display: grid;
+  grid-template-columns: 120px 1fr 48px;
+  align-items: center;
+  gap: var(--bd-s-2);
+  font-size: 13px;
+}
+
+.bd-reco-bar-track {
+  height: 8px;
+  border-radius: var(--bd-r-pill);
+  background: var(--bd-surface-3);
+  overflow: hidden;
+}
+
+.bd-reco-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--bd-r-pill);
+  background: var(--bd-text-2);
+}
+
+.bd-reco-bar[data-ours="true"] .bd-reco-bar-fill {
+  background: var(--bd-accent);
+}
+
+.bd-reco-bar-value {
+  color: var(--bd-text-2);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

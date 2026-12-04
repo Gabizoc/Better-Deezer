@@ -72,7 +72,9 @@ BD.recoMix = {
     const d = new Date(now);
     const ctx = { bucket: E.bucket(d.getHours(), d.getDay()), convergence: new Map() };
     let top = E.topArtists(profile, 20).map((a) => ({ id: a.id, name: a.name, weight: Math.tanh(a.aff / 4) }));
-    if (picked?.length) top = picked.map((a) => ({ id: String(a.id), name: a.name, weight: 1 })).concat(top);
+    // Cold start: the artists picked on the home card count until the log knows better.
+    if (!picked?.length && top.length < 3) picked = BD.settings.get("reco:coldArtists", []);
+    if (picked?.length) top = picked.map((a) => ({ id: String(a.id), name: a.name, weight: 1 })).concat(top.filter((a) => !picked.some((p) => String(p.id) === a.id)));
 
     let discovery = this.discovery();
     const jobs = [];
@@ -138,7 +140,16 @@ BD.recoMix = {
     }
     const gens = [...new Set(cands.map((c) => c.generator))];
     const quotas = kind === "foryou" || kind === "discovery" ? E.quotas(await this.bandit(), gens, ctx.bucket, n) : null;
-    const arranged = E.arrange(cands, { n: seedId ? n - 1 : n, target: discovery, quotas });
+    // An artist mix opens with the artist's own best track.
+    let opener = null;
+    if (kind === "artist") {
+      const own = cands.filter((c) => c.track.artistId === String(seed.id)).sort((a, b) => b.score - a.score)[0];
+      if (own) {
+        opener = own;
+        cands.splice(cands.indexOf(own), 1);
+      }
+    }
+    const arranged = E.arrange(cands, { n: seedId ? n - 1 : n, target: discovery, quotas, first: opener });
 
     let tracks = arranged.map((c) => ({ ...c.track, generator: c.generator, reasons: c.reasons, f: c.f, score: c.score }));
     if (seedId) tracks = [{ id: seedId, title: seed.title || "", artistId: String(seed.artistId), artist: seed.artist || "", generator: "seed", reasons: [{ t: "seed-track" }] }, ...tracks];
@@ -212,6 +223,34 @@ BD.recoMix = {
       BD.log("mix extend failed:", err.message);
     } finally {
       this.busy = false;
+    }
+  },
+
+  // ---------- learning (V2) ----------
+  /**
+   * A log record of one of our tracks: one step of the logistic regression on
+   * its ranking features, and one reward for its generator in its context.
+   * Positive: played to the end or liked; negative: skipped before 30 s.
+   */
+  async feedback(rec) {
+    if (!String(rec?.source || "").startsWith("bd-mix:")) return;
+    const E = BD.recoEngine;
+    const y = E.outcome(rec);
+    if (y === null) return;
+    const entry = this.entries.get(rec.trackId);
+    try {
+      const generator = rec.source.slice(7);
+      const bandit = await this.bandit();
+      E.reward(bandit, generator, E.bucket(rec.hour, rec.weekday), y);
+      await BD.idb.put("kv", bandit, "bandit");
+      const f = rec.f || entry?.f;
+      if (f) {
+        const model = await this.model();
+        E.learn(model, f, y, E.weights(this.discovery(), entry?.kind || "foryou"));
+        await BD.idb.put("kv", model, "model");
+      }
+    } catch (err) {
+      BD.log("reco feedback:", err.message);
     }
   },
 

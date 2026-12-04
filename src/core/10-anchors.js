@@ -35,7 +35,9 @@ BD.optionalAnchors = new Set([
   "trackGrid",
   "homeSections",
   "switchTracks",
-  "signupBanner" // logged-out visitors only
+  "signupBanner", // logged-out visitors only
+  "artistActions", // artist pages only
+  "openContextMenus"
 ]);
 
 /** False for Better Deezer's own UI (#bd-settings, #bd-welcome, #bd-np...): never restyle it as Deezer's. */
@@ -221,6 +223,20 @@ BD.anchors = {
       (el) => BD.isDeezers(el) && !el.closest('[data-testid="volume_menu"], [data-bd="volume-native"]') && !el.querySelector('[data-testid^="volume_menu"]')
     ),
   contextMenus: () => BD.qa('[data-testid="context-menu-content"]'),
+  /** Context menus that are open and filled (Deezer keeps closed ones mounted, empty or hidden). */
+  openContextMenus: () => BD.anchors.contextMenus().filter((m) => m.querySelector("ul > li > button") && getComputedStyle(m).visibility !== "hidden"),
+  /** The list of entries in a context menu (the first <ul> of buttons). */
+  contextMenuList: (menu) => (menu ? [...menu.querySelectorAll("ul")].find((ul) => ul.querySelector(":scope > li > button")) || null : null),
+  /** The button that opened a menu (aria-controls = the menu's id), e.g. a track row's "⋯". */
+  contextMenuTrigger: (menu) => (menu?.id ? BD.q(`[aria-controls="${CSS.escape(menu.id)}"]`) : null),
+  /** The track row (role=row) a context menu belongs to, if any. */
+  contextMenuRow: (menu) => BD.anchors.contextMenuTrigger(menu)?.closest('[role="row"]') || null,
+  /** Title of a track row ("1. Title" on artist pages: the number is stripped by the caller). */
+  rowTitle: (row) => BD.q('[data-testid="title"]', row || document)?.textContent.trim() || "",
+  /** Artist links of a track row. */
+  rowArtists: (row) => (row ? BD.qa('a[href*="/artist/"]', row) : []),
+  /** Artist page action group (Mix, Add, ⋯): data-testid artist-play-button lives in it. */
+  artistActions: () => BD.q('#page_content [data-testid="artist-play-button"]')?.closest('ul[role="group"], [role="group"]') || null,
   /** Toast cards: Chakra's toast manager lists (ids chakra-toast-manager-<position>). */
   toasts: () => BD.qa('[id^="chakra-toast-manager"] > li > *, [role="status"].chakra-toast__inner')
 };
@@ -228,7 +244,7 @@ BD.anchors = {
 /** Resolve every anchor once and record which ones work. */
 BD.checkHealth = () => {
   for (const [name, find] of Object.entries(BD.anchors)) {
-    if (name === "railCollapsed") continue;
+    if (name === "railCollapsed" || find.length > 0) continue; // helpers that take an element
     let ok = false;
     try {
       const v = find();

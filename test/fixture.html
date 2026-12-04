@@ -110,7 +110,12 @@
     <div role="grid">
       <div role="row" class="css-row"><div role="gridcell"><span data-testid="title">One More Time</span></div></div>
       <div role="row" class="css-row"><div role="gridcell"><span data-testid="title">Aerodynamic</span></div></div>
+      <div role="row" class="css-row" id="row-menu"><div role="gridcell"><h2 data-testid="title">1. Digital Love</h2><a href="/fr/artist/27">Daft Punk</a></div><div><button type="button" aria-label="Afficher le menu" aria-haspopup="dialog" id="popover-trigger-_r_9_" aria-expanded="false" aria-controls="popover-content-_r_9_">⋯</button></div></div>
     </div>
+    <!-- Deezer keeps its track menu mounted, hidden and empty until "⋯" is clicked. -->
+    <section data-testid="context-menu-content" id="popover-content-_r_9_" tabindex="-1" role="dialog" class="css-pop" style="visibility: hidden; top: 200px; left: 400px"></section>
+    <!-- Artist pages: Deezer's action group (Mix, Add, ⋯). -->
+    <ul role="group" class="css-artist-actions" style="display: flex; gap: 8px; list-style: none; padding: 0"><li><button type="button" aria-label="Mix" data-testid="artist-play-button">Mix</button></li><li><button type="button" aria-label="Ajouter" data-testid="artist-favorite-button">+</button></li></ul>
     <div style="height: 800px"></div>
     <div data-testid="conversionBanner" class="css-promo">Passez à Premium</div>
     <div class="css-sections">
@@ -198,6 +203,19 @@
     pop.style.cssText = "position: fixed; top: 72px; right: 24px; z-index: 1500";
     pop.innerHTML = '<section role="dialog" class="css-pop" data-testid="account-popover-content" style="position: static; width: 280px"><div class="account-heading"><span class="account-name">Gabriel</span></div><ul class="account-menu" role="navigation"><li><button>Membres</button></li><li><button>Paramètres du compte</button></li><li><button data-testid="log-out-btn">Déconnexion</button></li></ul></section>';
     document.body.appendChild(pop);
+  });
+
+  // Track menu: "⋯" fills and shows the context menu, Escape closes it.
+  document.querySelector('[aria-controls="popover-content-_r_9_"]').addEventListener("click", () => {
+    const menu = document.getElementById("popover-content-_r_9_");
+    menu.innerHTML = '<div><div><ul><li><button role="button"><span>Écouter juste après</span></button></li><li><button role="button"><span>Ajouter à la file d\'attente</span></button></li><li><button role="button"><span>Mix inspiré par ce titre</span></button></li></ul></div></div>';
+    menu.style.visibility = "visible";
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const menu = document.getElementById("popover-content-_r_9_");
+    menu.style.visibility = "hidden";
+    menu.innerHTML = "";
   });
 
   // Helpers used by the smoke test.

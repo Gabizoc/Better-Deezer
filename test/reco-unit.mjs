@@ -90,7 +90,7 @@ const isDiverse = (tracks) => {
   const redisc = await BD.recoMix.compute({ kind: "rediscover", records: log, now: NOW });
   check("rediscover mix: only tracks from the log, not heard for weeks", redisc.tracks.length > 0 && redisc.tracks.every((t) => p.tracks.has(t.id) && NOW - p.tracks.get(t.id).last > 21 * 86400000), String(redisc.tracks.length));
   const artist = await BD.recoMix.compute({ kind: "artist", seed: { id: "27", name: "Daft Punk" }, records: log, now: NOW });
-  check("artist mix: the artist and close ones", artist.tracks.length >= 40 && artist.tracks.filter((t) => t.artistId === "27").length >= 2 && !isDiverse(artist.tracks), String(artist.tracks.length));
+  check("artist mix: opens with the artist, then close ones, diverse", artist.tracks.length >= 40 && artist.tracks[0].artistId === "27" && artist.tracks.filter((t) => t.artistId === "27").length >= 2 && !isDiverse(artist.tracks), String(artist.tracks.length));
   const last = log.at(-1);
   const track = await BD.recoMix.compute({ kind: "track", seed: { id: last.trackId, title: last.title, artistId: last.artistId, artist: last.artist }, records: log, now: NOW });
   check("track mix: starts with the seed track", track.tracks[0]?.id === last.trackId && track.tracks.length >= 40);

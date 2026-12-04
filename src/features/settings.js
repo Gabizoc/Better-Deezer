@@ -540,6 +540,7 @@ BD.feature({
     };
     input.addEventListener("keydown", (e) => e.key === "Enter" && add());
     return [
+      ...(BD.recoUI?.settingsSections?.(this) || []),
       this.section(
         BD.t("Ordre de l'accueil", "Home order"),
         BD.h(

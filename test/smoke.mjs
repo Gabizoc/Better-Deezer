@@ -68,6 +68,22 @@ await context.route("https://pipe.deezer.com/**", (route) => {
   const auth = route.request().headers().authorization;
   return route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify({ data: { track: { id: "3135556", lyrics: auth === "Bearer test-jwt" ? deezerLyrics : null } } }) });
 });
+// api.deezer.com (recommendations): recorded answers (test/fixtures/reco/deezer.json);
+// unknown URLs get Deezer's "no data" error. MetaBrainz hosts are counted: they must stay at 0.
+const recoFixtures = JSON.parse(readFileSync(join(root, "test/fixtures/reco/deezer.json"), "utf8"));
+const recoLog = JSON.parse(readFileSync(join(root, "test/fixtures/reco/log.json"), "utf8"));
+const deezerApiCalls = [];
+await context.route("https://api.deezer.com/**", (route) => {
+  const url = route.request().url();
+  deezerApiCalls.push(url);
+  const body = url in recoFixtures ? recoFixtures[url] : { error: { type: "DataException", message: "no data", code: 800 } };
+  route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify(body) });
+});
+const metabrainzCalls = [];
+await context.route(/(musicbrainz\.org|listenbrainz\.org)/, (route) => {
+  metabrainzCalls.push(route.request().url());
+  route.abort();
+});
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -651,6 +667,108 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   });
   check("bridge forwards queue()", bridged.ok && bridged.call?.addQueue === true && bridged.call.id.join() === "801");
   await P(() => localStorage.removeItem("bd:dz:bridge"));
+}
+
+// ---------- Better Deezer Mix ----------
+{
+  const P = (fn, arg) => page.evaluate(fn, arg);
+  const wait = (ms) => page.waitForTimeout(ms);
+  await P(() => __betterDeezer.reco.erase());
+  await page.goto("https://www.deezer.com/fr/");
+  await page.waitForFunction(() => window.__betterDeezer && document.querySelector(".bd-mix-card"), null, { timeout: 5000 }).catch(() => {});
+  const order = await P(() => {
+    const card = document.querySelector(".bd-mix-card");
+    return { prev: card?.previousElementSibling?.className, next: card?.nextElementSibling?.dataset.testid, buttons: [...(card?.querySelectorAll(".bd-mix-kind") || [])].map((b) => b.textContent) };
+  });
+  check("home: Mix card between the greeting and the first section", order.prev === "bd-greeting" && order.next === "section-renderer", JSON.stringify(order));
+  check("home: For you, Discovery, Rediscover", order.buttons.join("|") === "Pour toi|Découverte|Redécouverte", order.buttons.join("|"));
+  const greeting = await P(() => (window.__g = document.querySelector(".bd-greeting"), true));
+  await wait(600);
+  check("home: greeting and card stay put (no re-render loop)", greeting && (await P(() => document.querySelector(".bd-greeting") === window.__g)));
+  await shot("reco-card");
+
+  // Cold start: nothing in the log -> pick 3 artists.
+  await page.click('.bd-mix-kind[data-kind="foryou"]');
+  await page.waitForSelector(".bd-mix-picker:not([hidden]) input", { timeout: 4000 }).catch(() => {});
+  check("cold start: For you with an empty log asks for artists", await P(() => !document.querySelector(".bd-mix-picker").hidden));
+  await page.fill(".bd-mix-picker input", "daft");
+  await page.waitForSelector(".bd-mix-result", { timeout: 4000 }).catch(() => {});
+  check("cold start: artist search through Deezer's API", (await P(() => document.querySelectorAll(".bd-mix-result").length)) > 0);
+  await page.locator(".bd-mix-result").first().click();
+  check("cold start: the button waits for 3 artists", await P(() => document.querySelector(".bd-mix-picker .bd-btn").disabled));
+  await shot("reco-cold");
+
+  // A real history (fixture log), then For you.
+  await P((log) => __betterDeezer.reco.import({ app: "better-deezer", kind: "recommendations", version: 1, log }), recoLog);
+  await P(() => (__player.calls.length = 0, __betterDeezer.reco.resetStats()));
+  await page.click('.bd-mix-kind[data-kind="foryou"]');
+  await page.waitForFunction(() => __player.calls.length > 0 && __player.list.length >= 20 && /lancé/.test(document.querySelector(".bd-reco-toast")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
+  const mix = await P(() => ({ call: __player.calls[0], list: __player.list.map((t) => t.SNG_ID), stats: __betterDeezer.reco.stats(), toast: document.querySelector(".bd-reco-toast")?.textContent || "" }));
+  check("For you: plays a batch of 20 through dzPlayer.play", mix.call?.type === "track" && mix.call.id.length === 20 && mix.list.length === 20, `${mix.call?.id?.length} ids`);
+  check("For you: built from Deezer's API with fewer than 40 requests", mix.stats.lastMix?.requests > 0 && mix.stats.lastMix.requests < 40 && mix.stats.lastMix.tracks === 50, JSON.stringify(mix.stats.lastMix));
+  check("For you: a toast says it is playing", /Mix « Pour toi » lancé/.test(mix.toast), mix.toast);
+  const artists = await P(() => __player.list.map((t) => t.ART_ID));
+  check("For you: never the same artist twice in a row", artists.every((a, i) => i === 0 || a !== artists[i - 1]));
+
+  // The log tags our tracks, and the next batch comes when 3 are left.
+  await wait(1200);
+  await P(() => __player.next());
+  await wait(1300);
+  const tagged = await P(async () => (await __betterDeezer.reco.log(1))[0]);
+  check("log: a track of the mix is tagged bd-mix:<generator> with its features", /^bd-mix:(g1|g3|g6|g7|fav)$/.test(tagged?.source || "") && tagged.f && "novelty" in tagged.f, tagged?.source);
+  await P(() => (__player.calls.length = 0, (__player.index = 17)));
+  await page.waitForFunction(() => __player.calls.some((c) => c.addQueue) && __player.list.length > 20, null, { timeout: 6000 }).catch(() => {});
+  const ext = await P(() => ({ call: __player.calls.find((c) => c.addQueue), n: __player.list.length, ids: __player.list.map((t) => t.SNG_ID) }));
+  check("next batch: 20 more tracks appended when 3 are left", ext.call?.id.length === 20 && ext.call.insertIndex === 20 && ext.n === 40 && new Set(ext.ids).size === 40, `${ext.call?.id?.length} ids, ${ext.n} in queue`);
+
+  // Now playing view: "Why this track?"
+  await page.keyboard.press("f");
+  await page.waitForSelector("#bd-np .bd-np-why", { timeout: 5000 }).catch(() => {});
+  const why = await P(() => document.querySelector("#bd-np .bd-np-why")?.textContent || "");
+  check("Now playing: “Why this track?” for a mix track", /Pourquoi ce titre \?/.test(why) && why.length > 30, why.slice(0, 120));
+  await shot("reco-why");
+  await page.keyboard.press("Escape");
+
+  // Track menu: "Better Deezer Mix from this artist".
+  await page.click('[aria-controls="popover-content-_r_9_"]');
+  await page.waitForSelector("#popover-content-_r_9_ .bd-mix-menu", { timeout: 3000 }).catch(() => {});
+  const entries = await P(() => [...document.querySelectorAll("#popover-content-_r_9_ .bd-mix-menu")].map((e) => e.textContent));
+  check("track menu: two Better Deezer Mix entries on top", entries.length === 2 && /ce titre/.test(entries[0]) && /cet artiste/.test(entries[1]), entries.join(" | "));
+  await shot("reco-menu");
+  await P(() => (__player.calls.length = 0));
+  await page.locator("#popover-content-_r_9_ .bd-mix-menu").nth(1).click();
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 8000 }).catch(() => {});
+  const artistOf = new Map(Object.values(recoFixtures).flatMap((r) => (Array.isArray(r?.data) ? r.data : [])).filter((t) => t?.artist?.id && t.type === "track").map((t) => [String(t.id), String(t.artist.id)]));
+  const artistMix = await P(() => ({ call: __player.calls.find((c) => !c.addQueue), menu: document.getElementById("popover-content-_r_9_").style.visibility }));
+  artistMix.opener = artistOf.get(artistMix.call?.id?.[0]);
+  artistMix.why = await P((ids) => ids.map((id) => __betterDeezer.reco.why(id)), artistMix.call?.id || []);
+  check("track menu: artist mix plays, opens with Daft Punk, every track tied to Daft Punk, menu closed", artistMix.call?.id.length === 20 && artistMix.opener === "27" && artistMix.why.filter((w) => /Daft Punk/.test(w)).length >= 18 && artistMix.menu === "hidden", JSON.stringify({ n: artistMix.call?.id.length, opener: artistMix.opener, why: artistMix.why[0], menu: artistMix.menu }));
+
+  // Artist page: a Better Deezer Mix button next to Deezer's own actions.
+  await page.goto("https://www.deezer.com/fr/artist/27");
+  await page.waitForSelector(".bd-mix-artist button", { timeout: 5000 }).catch(() => {});
+  check("artist page: Mix button added to Deezer's action group", await P(() => document.querySelector('[data-testid="artist-play-button"]')?.closest("ul").querySelector(".bd-mix-artist[data-artist='27']") !== null));
+  check("artist page: no Mix card outside the home", await P(() => !document.querySelector(".bd-mix-card")));
+
+  // Settings › Recommendations.
+  await P(() => __betterDeezer.settings());
+  await page.click('#bd-settings [data-tab="reco"]');
+  await wait(200);
+  const set = await P(() => {
+    const body = document.querySelector("#bd-settings .bd-settings-body");
+    const row = (label) => [...body.querySelectorAll(".bd-set-row")].find((r) => r.querySelector(".bd-set-label")?.textContent === label);
+    return { slider: body.querySelector(".bd-range")?.value, lb: row("ListenBrainz")?.querySelector("input").checked, deezer: row("Deezer")?.querySelector("input").disabled, sections: [...body.querySelectorAll("h3")].map((h) => h.textContent) };
+  });
+  check("settings: Recommendations tab with the Mix, sources, data and blocklist", set.sections.includes("Better Deezer Mix") && set.sections.includes("Sources") && set.sections.includes("Vos données") && set.sections.includes("Ne plus me recommander"), set.sections.join(" / "));
+  check("settings: slider at 30 %, ListenBrainz off by default, Deezer always on", set.slider === "30" && set.lb === false && set.deezer === true, JSON.stringify(set));
+  await shot("reco-settings");
+  await page.keyboard.press("Escape");
+
+  const exported = await P(() => __betterDeezer.reco.export());
+  check("data: export holds the log, the learning and the settings", exported.app === "better-deezer" && exported.log.length >= recoLog.length && "reco:discovery" in exported.settings);
+  await P(() => __betterDeezer.reco.erase());
+  check("data: erase empties the log", (await P(() => __betterDeezer.reco.log(0))).length === 0);
+  check("privacy: no request to MetaBrainz while ListenBrainz is off", metabrainzCalls.length === 0, metabrainzCalls.join(" "));
 }
 
 //@@CHECKS@@

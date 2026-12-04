@@ -161,11 +161,11 @@ BD.recoEngine = {
    * within its quota (bandit). Constraints relax only when nothing else fits.
    * `cands` are { track, generator, score, discovery }, any order.
    */
-  arrange(cands, { n = 50, target = 0.3, quotas = null, perArtist = 2, early = 10 } = {}) {
-    const pool = cands.slice().sort((a, b) => b.score - a.score);
-    const out = [];
-    const used = {};
-    let discoveries = 0;
+  arrange(cands, { n = 50, target = 0.3, quotas = null, perArtist = 2, early = 10, first = null } = {}) {
+    const pool = cands.filter((c) => c !== first).sort((a, b) => b.score - a.score);
+    const out = first ? [first] : []; // `first`: forced opener (an artist mix starts with the artist)
+    const used = first ? { [first.generator]: 1 } : {};
+    let discoveries = first?.discovery ? 1 : 0;
     const fits = (c, level) => {
       const pos = out.length;
       const last = out[pos - 1];
