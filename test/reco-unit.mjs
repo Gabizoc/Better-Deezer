@@ -131,6 +131,24 @@ const isDiverse = (tracks) => {
   check("logged out: no Flow or playlist request", !r2.candidates.some((c) => c.generator === "flow" || c.generator === "pl"));
 }
 
+// ---------- moods and weekly discoveries ----------
+{
+  const { BD } = kit();
+  const E = BD.recoEngine;
+  const p = E.profile(log, NOW);
+  const disliked = [...p.artists.values()].filter((a) => a.aff < 0).map((a) => a.id);
+  for (const mood of ["chill", "focus", "energy", "party", "night"]) {
+    const r = await BD.recoMix.compute({ kind: "mood", seed: { mood }, records: log, now: NOW });
+    const ok = r.tracks.length >= 30 && r.tracks.every((t) => t.reasons.some((x) => x.t === "mood")) && !r.tracks.some((t) => disliked.includes(t.artistId)) && !isDiverse(r.tracks);
+    check(`mood ${mood}: Deezer's mood radios, diverse, no disliked artist`, ok, `${r.tracks.length} tracks from ${[...new Set(r.tracks.map((t) => t.reasons[0].radio))].join(", ")}`);
+  }
+  const w1 = await BD.recoMix.weekly({ records: log, now: NOW });
+  const w2 = await BD.recoMix.weekly({ records: log, now: NOW + 2 * 86400000 });
+  const w3 = await BD.recoMix.weekly({ records: log, now: NOW + 7 * 86400000 });
+  check("weekly: 30 discoveries, the same all week", w1?.tracks.length === 30 && w2.week === w1.week && w2.tracks.map((t) => t.id).join() === w1.tracks.map((t) => t.id).join() && w1.played === false);
+  check("weekly: renewed the next Monday", w3.week !== w1.week && BD.recoMix.weekOf(Date.parse("2026-12-07T08:00:00")) === "2026-12-07" && BD.recoMix.weekOf(Date.parse("2026-12-06T22:00:00")) === "2026-11-30");
+}
+
 // ---------- filters from settings ----------
 {
   const { BD } = kit({ "reco:blocklist": ["daft punk"], "pages:hideExplicit": true });

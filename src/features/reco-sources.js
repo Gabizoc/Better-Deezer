@@ -73,6 +73,15 @@ BD.recoSources = {
       const r = await BD.net.json(`${this.api}/playlist/${playlistId}/tracks?limit=${limit}`, { ttl: BD.net.TTL.radio });
       return (r?.data || []).map((t) => BD.recoSources.track(t));
     },
+    /** Deezer's public radios (genres and moods): [{ id, title, picture }]. */
+    async radios() {
+      const r = await BD.net.json(`${this.api}/radio?limit=100`, { ttl: 7 * BD.net.DAY });
+      return (r?.data || []).map((x) => ({ id: String(x.id), title: String(x.title || "").trim(), picture: String(x.picture_medium || "") }));
+    },
+    async radioTracks(radioId, limit = 50) {
+      const r = await BD.net.json(`${this.api}/radio/${radioId}/tracks?limit=${limit}`, { ttl: BD.net.TTL.radio });
+      return (r?.data || []).map((t) => BD.recoSources.track(t));
+    },
     async searchArtist(q, limit = 6) {
       const r = await BD.net.json(`${this.api}/search/artist?q=${encodeURIComponent(q)}&limit=${limit}`, { ttl: BD.net.TTL.search });
       return (r?.data || []).map((a) => ({ id: String(a.id), name: String(a.name || ""), picture: String(a.picture_small || ""), fans: Number(a.nb_fan) || 0 }));
@@ -219,6 +228,35 @@ BD.recoSources = {
   },
 
   topArtistsIds: (profile) => BD.recoEngine.topArtists(profile, 20).map((a) => a.id),
+
+  /**
+   * Moods: Deezer's public radios whose title fits the mood (no fixed ids: the
+   * list changes by country and over time). Order = preference.
+   */
+  MOODS: {
+    chill: [/chill|acoustic|cosy|lounge|relax|summer afternoon|bossa/i],
+    focus: [/focus|piano|classical|minimal|film score|ambient/i],
+    energy: [/workout|edm|hard rock|techno|dance|electronic|rock/i],
+    party: [/party|happy hour|disco|hits|funk|reggaeton|dance/i],
+    night: [/night|sad|jazz|soul|lo-?fi|r&b|r’n’b|blues/i]
+  },
+
+  async moodRadios(mood, n = 2) {
+    const all = await this.deezer.radios();
+    const re = this.MOODS[mood]?.[0];
+    if (!re) return [];
+    const seen = new Set();
+    // Event and test radios ("Hair Fashion Night 2017", "test forro") are not moods.
+    const junk = /fashion|festival|\btest\b|\b(19|20)\d\d\b|sound city|institut/i;
+    return all.filter((r) => re.test(r.title) && !junk.test(r.title) && !seen.has(r.title.toLowerCase()) && seen.add(r.title.toLowerCase())).slice(0, n);
+  },
+
+  /** Candidates of a mood mix: its radios' tracks. */
+  async mood(mood) {
+    const radios = await this.moodRadios(mood, 2);
+    const lists = await this.pool(radios, 2, (r) => this.deezer.radioTracks(r.id, 50));
+    return lists.flatMap((list, i) => (list || []).map((track) => ({ track, generator: "mood", reasons: [{ t: "mood", mood, radio: radios[i].title, source: "deezer" }] })));
+  },
 
   /** G3 — artist radios chosen by Deezer. */
   async g3(seeds, { radios = 4, limit = 25 } = {}) {

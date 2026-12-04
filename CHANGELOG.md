@@ -13,6 +13,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 - Le moteur apprend de vos réactions (régression logistique en ligne) et dose ses sources selon ce qui vous plaît (échantillonnage de Thompson, par moment de la journée).
 - *Réglages › Recommandations* : curseur Familier ↔ Découverte, sources, **tableau de bord** (titres passés dans vos mix et dans le Flow, découvertes aimées, artistes du moment), export / import / effacement des données.
 - **ListenBrainz** en option (coupé par défaut) : artistes proches, radios et tags des données libres de MetaBrainz. Une question unique sur la carte d'accueil, un interrupteur dans les réglages ; coupé, aucune requête vers MetaBrainz.
+- Le mix réagit à la session : deux titres d'un artiste passés vite, et il disparaît des lots suivants. Dans la vue En écoute, **Moins comme ça** (passe le titre ; l'artiste sort des mix pour 30 jours) et **Plus comme ça** (5 titres proches juste après).
+- **Mix du jour** : vos artistes regroupés par familles de goût, une tuile par famille sur l'accueil, refaits chaque jour.
+- **Découvertes de la semaine** : 30 titres renouvelés chaque lundi, avec un badge *Nouveau* jusqu'à la première écoute.
+- **Selon l'ambiance** : Chill, Concentration, Énergie, Fête, Nuit, à partir des radios d'ambiance de Deezer, triées selon vos goûts.
+- Connecté : votre Flow et vos playlists rejoignent les candidats, et les artistes qui partagent vos playlists avec vos favoris remontent.
+- Le « Mix inspiré par ce titre » de Deezer nourrit les mix depuis un titre et *Pour toi*.
 - `npm run reco:eval` : évaluation hors ligne d'un journal exporté (recall@50, NDCG@50, face à un classement par popularité).
 
 ### Modifié

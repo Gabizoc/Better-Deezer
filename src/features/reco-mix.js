@@ -91,7 +91,7 @@ BD.recoMix = {
     // finish in the background and are cached for the next mix). G1 waits for them
     // to favor artists both sources suggest.
     const budget = (p, fallback, ms = this.LB_BUDGET) => Promise.race([p.catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), ms))]);
-    const lbOn = Boolean(BD.recoLB?.enabled()) && kind !== "rediscover" && kind !== "cluster" && (top.length || seed);
+    const lbOn = Boolean(BD.recoLB?.enabled()) && !["rediscover", "cluster", "mood"].includes(kind) && (top.length || seed);
     const lbSeeds = kind === "artist" ? [{ id: String(seed.id), name: seed.name, weight: 1 }] : kind === "track" ? [{ id: String(seed.artistId), name: seed.artist, weight: 1 }] : top;
     const lbSimilarFull = lbOn ? BD.recoLB.similarArtists(lbSeeds, profile) : null;
     const lbSimilar = lbOn ? budget(lbSimilarFull, new Map(), this.LB_BOOST_WAIT) : null;
@@ -103,11 +103,22 @@ BD.recoMix = {
       discovery = 0;
       jobs.push(Promise.resolve(S.g6(profile, { now, min: n })));
     } else {
-      if (!top.length) return { tracks: [], cold: true, reason: "cold" };
+      if (!top.length && kind !== "mood") return { tracks: [], cold: true, reason: "cold" };
       if (kind === "discovery") {
         discovery = Math.max(0.7, discovery);
         const known = new Set([...profile.artists.values()].filter((a) => a.pos > 0).map((a) => a.id));
         jobs.push(S.g1(top, { relatedOf: 8, artists: 14, perArtist: 4, exclude: known, convergence: ctx.convergence, boost: lbSimilar }), S.g2(top, { exclude: known }), S.g3(top.slice(0, 3), { radios: 2 }), S.g7(top, { now, artists: 3 }));
+      } else if (kind === "mood") {
+        // A mood: Deezer's mood radios, reranked by your taste (known and related artists
+        // first, disliked ones out), plus close artists' top tracks that fit the radios' artists.
+        jobs.push(
+          (async () => {
+            const cands = await S.mood(seed.mood);
+            const rel = await S.pool(top.slice(0, 4), 4, (a) => S.deezer.related(a.id));
+            ctx.near = new Set(rel.flat().filter(Boolean).map((a) => a.id));
+            return cands;
+          })()
+        );
       } else if (kind === "cluster") {
         const favs = S.fav(profile, { now, max: 200 }).filter((c) => ctx.only.has(c.track.artistId));
         jobs.push(S.g1(top, { relatedOf: 6, artists: 10, perArtist: 4, convergence: ctx.convergence }), S.g3(top.slice(0, 3), { radios: 3 }), Promise.resolve(favs));
@@ -202,6 +213,11 @@ BD.recoMix = {
       c.f = E.features(c, profile, ctx);
       c.score = E.score(c.f, w, model);
       if (this.clusterSkipped(c.reasons)) c.score -= 1;
+      if (kind === "mood") {
+        const a = profile.artists.get(c.track.artistId);
+        if (a && a.aff < 0) c.score -= 3;
+        if (ctx.near?.has(c.track.artistId) || (a && a.aff > 0)) c.score += 0.8;
+      }
       // A mix from a track: Deezer's own neighbours of that track are the closest source.
       if (kind === "track" && c.generator === "g4") c.score += 0.6;
       c.discovery = !E.isKnown(profile, c.track.artistId);
@@ -245,13 +261,14 @@ BD.recoMix = {
     BD.emit("reco:mix", { state: "building", kind });
     try {
       const state = await BD.dz.state();
-      const res = await this.compute({ kind, seed, upcoming: [], ...options });
+      // A fixed list (weekly discoveries) is played as it is, never recomputed.
+      const res = options.tracks ? { tracks: options.tracks, cold: false, reason: "" } : await this.compute({ kind, seed, upcoming: [], ...options });
       if (res.cold || !res.tracks.length) {
         BD.emit("reco:mix", { state: res.reason, kind });
         return { ok: false, reason: res.reason };
       }
       this.sessionStats = { artists: new Map(), seeds: new Map() };
-      this.session = { id: Date.now().toString(36), kind, seed, artists: options.artists || null, pool: res.tracks.slice(this.BATCH), used: new Set(res.tracks.map((t) => t.id)), startedAt: Date.now() };
+      this.session = { id: Date.now().toString(36), kind, seed, fixed: Boolean(options.tracks), artists: options.artists || null, pool: res.tracks.slice(this.BATCH), used: new Set(res.tracks.map((t) => t.id)), startedAt: Date.now() };
       const batch = res.tracks.slice(0, this.BATCH);
       this.remember(batch);
       const ok = state ? await BD.dz.play(batch.map((t) => t.id), 0) : false;
@@ -275,7 +292,7 @@ BD.recoMix = {
     if (state.count - state.index - 1 > 3) return;
     this.busy = true;
     try {
-      if (s.pool.length < this.BATCH) {
+      if (s.pool.length < this.BATCH && !s.fixed) {
         const res = await this.compute({ kind: s.kind, seed: s.seed, exclude: s.used, upcoming: state.upcoming, artists: s.artists });
         for (const t of res.tracks) {
           if (s.kind === "track" && t.generator === "seed" && t.id === String(s.seed.id)) continue;
@@ -321,6 +338,35 @@ BD.recoMix = {
     const mixes = clusters.map((c, i) => ({ id: `daily-${day}-${i + 1}`, artists: c.artists.map((a) => ({ id: a.id, name: a.name })), names: c.artists.slice(0, 3).map((a) => a.name) }));
     BD.idb.put("kv", { day, mixes }, "daily").catch(() => {});
     return mixes;
+  },
+
+  // ---------- weekly discoveries ----------
+  /** Monday of the week of `now`, as "YYYY-MM-DD" (local time). */
+  weekOf(now = Date.now()) {
+    const d = new Date(now);
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  },
+
+  /**
+   * 30 discoveries, made once on the first visit of the week (from Monday) and
+   * kept all week: { week, tracks, played }. `played` drives the "New" badge.
+   */
+  async weekly({ records = null, now = Date.now() } = {}) {
+    const week = this.weekOf(now);
+    const saved = await BD.idb.get("kv", "weekly").catch(() => null);
+    if (saved?.week === week && saved.tracks?.length) return saved;
+    const res = await this.compute({ kind: "discovery", n: 30, records, now });
+    if (!res.tracks.length) return null;
+    const out = { week, tracks: res.tracks.map(({ f, score, ...t }) => ({ ...t, f })), played: false };
+    BD.idb.put("kv", out, "weekly").catch(() => {});
+    return out;
+  },
+
+  async weeklyPlayed() {
+    const saved = await BD.idb.get("kv", "weekly").catch(() => null);
+    if (saved && !saved.played) BD.idb.put("kv", { ...saved, played: true }, "weekly").catch(() => {});
   },
 
   // ---------- this session, "less / more like this" ----------
@@ -459,6 +505,9 @@ BD.recoMix = {
         found.add(by(r.source));
       } else if (r.t === "similar-track") {
         parts.push(BD.t("Écouté par les mêmes personnes que « {title} »", "Played by the same people as “{title}”", { title: r.seed }));
+        found.add(by(r.source));
+      } else if (r.t === "mood") {
+        parts.push(BD.t("Ambiance {mood} · radio « {radio} »", "{mood} mood · “{radio}” radio", { mood: BD.recoUI?.moodName?.(r.mood) || r.mood, radio: r.radio }));
         found.add(by(r.source));
       } else if (r.t === "flow") {
         parts.push(BD.t("Dans votre Flow, choisi pour vous", "From your Flow, picked for you"));

@@ -93,6 +93,18 @@ Done when: a 50-track mix is produced in < 3 s with a warm cache and < 40 reques
 15. Dashboard in the Recommendations tab: skip rate of our mixes vs. other sources (Flow included, from `context`), liked discoveries, top artists now.
 16. `npm run reco:eval` (Node, no deps): replays an exported log (hold out the last 14 days), reports recall@50 and NDCG@50 against a popularity baseline. It may stub network with the recorded fixtures.
 
+### V2.5 — pushed further (maintainer request, 2026-12-04)
+
+All free and keyless, in this priority order:
+
+1. **Session reactivity**: two quick skips on an artist drop it from the session's next batches, two on the same seed artist push that cluster down. Now playing gets "Less like this" (skip, artist out of mixes for 30 days) and "More like this" (5 neighbours right after the playing track).
+2. **Daily mixes**: 3 to 6 taste clusters of the top 40 artists (related-artist graph, weighted label propagation), named after their top artists, cover mosaics, one-click tiles under the Mix card, cached for the day.
+3. **Deezer's own output reranked** (logged in): Flow and own playlists as candidate pools, playlist co-occurrence as a ranking feature (`cooc`). Public-playlist co-occurrence via `/search/playlist` was skipped: too many requests per mix for its value.
+4. **Moods**: Chill, Focus, Energy, Party, Night from Deezer's public mood radios (picked by title, not fixed ids), reranked by taste.
+5. **Weekly discoveries**: 30 tracks made on the first visit of the week, kept until Sunday, "New" badge until played.
+
+Every home block can be hidden (Settings › Home and › Recommendations).
+
 ### Wrap-up
 
 17. Docs: `docs/guide.md` section, README feature list (English README and README.fr.md), CHANGELOG `1.3.0`, bump `package.json`. Update "Findings" here.

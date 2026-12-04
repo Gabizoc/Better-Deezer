@@ -345,5 +345,20 @@
   "Daily mixes on the home page": "Mix del día en el inicio",
   "One mix per family of your artists, remade every day.": "Un mix por familia de tus artistas, rehecho cada día.",
   "From your Flow, picked for you": "De tu Flow, elegido para ti",
-  "From your playlist “{name}”": "De tu playlist «{name}»"
+  "From your playlist “{name}”": "De tu playlist «{name}»",
+  "Weekly discoveries": "Descubrimientos de la semana",
+  "30 tracks, since {date}": "30 temas, desde el {date}",
+  "New": "Nuevo",
+  "Chill": "Chill",
+  "Focus": "Concentración",
+  "Energy": "Energía",
+  "Party": "Fiesta",
+  "Night": "Noche",
+  "By mood": "Según el ambiente",
+  "From {radio}, to your taste": "A partir de {radio}, a tu gusto",
+  "Better Deezer Mix card": "Tarjeta Better Deezer Mix",
+  "30 discoveries for you, the same all week, renewed on Monday.": "30 descubrimientos para ti, los mismos toda la semana, renovados el lunes.",
+  "Chill, Focus, Energy, Party, Night.": "Chill, Concentración, Energía, Fiesta, Noche.",
+  "Mood": "Ambiente",
+  "{mood} mood · “{radio}” radio": "Ambiente {mood} · radio «{radio}»"
 }

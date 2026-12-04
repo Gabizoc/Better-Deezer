@@ -512,6 +512,7 @@ BD.feature({
         BD.t("Sections de l'accueil", "Home sections"),
         this.featureToggle("home"),
         BD.h("p", { class: "bd-set-hint" }, BD.t("Masquez les carrousels qui ne vous servent pas. « Reprendre l'écoute » reste en haut.", "Hide the carousels you don't use. “Recently played” stays on top.")),
+        ...(BD.recoUI?.homeRows?.(this) || []),
         ...rows,
         hidden.size
           ? BD.h(

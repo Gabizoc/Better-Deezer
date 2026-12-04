@@ -5,7 +5,7 @@
 // 2. Runs every mix kind with the real engine against api.deezer.com and saves
 //    every answer it got to deezer.json ({ url: json }), so the smoke test and
 //    reco:eval replay exactly the same requests offline.
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadReco } from "./reco-kit.mjs";
@@ -96,6 +96,11 @@ for (const [kind, seedArg] of [["foryou"], ["discovery"], ["rediscover"], ["arti
   if (kind === "foryou") await BD.recoMix.compute({ kind, records, now: NOW, exclude: new Set(res.tracks.map((t) => t.id)) });
   console.log(kind, res.tracks.length, "tracks", JSON.stringify(BD.recoMix.lastMix));
 }
+// Mood mixes: Deezer's radio list and the mood radios' tracks.
+for (const mood of ["chill", "focus", "energy", "party", "night"]) {
+  const res = await BD.recoMix.compute({ kind: "mood", seed: { mood }, records, now: NOW });
+  console.log("mood", mood, res.tracks.length, "tracks", JSON.stringify(BD.recoMix.lastMix?.requests));
+}
 // Cold start: the artist search of the "pick 3 artists" card.
 await d.searchArtist("daft", 6);
 await d.searchArtist("stromae", 6);
@@ -110,8 +115,11 @@ for (const kind of ["foryou", "discovery"]) {
 }
 const isMeta = (u) => /brainz\.org/.test(u);
 const split = (pred) => Object.fromEntries(Object.entries(recorded).filter(([u]) => pred(u)));
-writeFileSync(join(dir, "deezer.json"), JSON.stringify({ ...deezerOnly, ...split((u) => !isMeta(u)) }) + "\n");
-writeFileSync(join(dir, "metabrainz.json"), JSON.stringify(split(isMeta)) + "\n");
+// Merge into the existing files: a host that refused this time (MusicBrainz is often
+// busy) keeps its earlier answers instead of being emptied.
+const previous = (f) => (existsSync(join(dir, f)) ? JSON.parse(readFileSync(join(dir, f), "utf8")) : {});
+writeFileSync(join(dir, "deezer.json"), JSON.stringify({ ...previous("deezer.json"), ...deezerOnly, ...split((u) => !isMeta(u)) }) + "\n");
+writeFileSync(join(dir, "metabrainz.json"), JSON.stringify({ ...previous("metabrainz.json"), ...split(isMeta) }) + "\n");
 console.log(`${Object.keys(recorded).length} answers, recorded ${new Date().toISOString().slice(0, 10)}, now = ${new Date(NOW).toISOString()}`);
 
 function localStorage_set(BD, key, value) {

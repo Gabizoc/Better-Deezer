@@ -345,5 +345,20 @@
   "Daily mixes on the home page": "Dagmixen op de startpagina",
   "One mix per family of your artists, remade every day.": "Eén mix per familie van je artiesten, elke dag opnieuw.",
   "From your Flow, picked for you": "Uit je Flow, voor jou gekozen",
-  "From your playlist “{name}”": "Uit je playlist ‘{name}’"
+  "From your playlist “{name}”": "Uit je playlist ‘{name}’",
+  "Weekly discoveries": "Ontdekkingen van de week",
+  "30 tracks, since {date}": "30 tracks, sinds {date}",
+  "New": "Nieuw",
+  "Chill": "Chill",
+  "Focus": "Focus",
+  "Energy": "Energie",
+  "Party": "Feest",
+  "Night": "Nacht",
+  "By mood": "Op sfeer",
+  "From {radio}, to your taste": "Uit {radio}, naar jouw smaak",
+  "Better Deezer Mix card": "Better Deezer Mix-kaart",
+  "30 discoveries for you, the same all week, renewed on Monday.": "30 ontdekkingen voor jou, de hele week dezelfde, op maandag vernieuwd.",
+  "Chill, Focus, Energy, Party, Night.": "Chill, Focus, Energie, Feest, Nacht.",
+  "Mood": "Sfeer",
+  "{mood} mood · “{radio}” radio": "Sfeer {mood} · radio ‘{radio}’"
 }
