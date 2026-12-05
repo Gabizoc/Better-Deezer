@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 - Mix en un clic : la carte mène par un gros bouton lecture, les mix sont préparés à l'avance et partent aussitôt ; un seul carrousel *Vos mix Better Deezer* avec filtres ; la tuile en cours montre un égaliseur et met en pause d'un clic ; « En lecture : … · 14/20 » sur la carte, *Arrêter après ce lot*, *Reprendre votre mix* après un rechargement.
 - Dans la barre de lecture, *Moins comme ça* / *Plus comme ça* pour les titres de mix (`Maj −` / `Maj +`), et « Pourquoi ce titre ? » au survol du titre.
 - « Mix Better Deezer depuis cet album / cette playlist » dans les menus des cartes ; premiers pas avec les artistes du top Deezer à toucher.
+- **Page de mix** : un clic sur une tuile ouvre le mix comme une playlist Deezer, dans l'application (pochette, « Avec … », durée, Lecture, Aléatoire, Renouveler, recherche, tableau des titres avec cœur, artiste, album, durée, popularité, menu par titre et « Pourquoi ce mix ? »). Retour la ferme, Avancer la rouvre, Échap la ferme. Le bouton rond de la tuile (ou Espace) lance toujours la lecture directement.
+- Le cœur de la page de mix ajoute le titre à vos coups de cœur Deezer : la seule écriture sur votre compte, uniquement à votre clic.
 
 ### Corrigé
 - Les coups de cœur Deezer n'étaient pas importés dans l'application Windows : l'import attend désormais avant de proposer de choisir des artistes, réessaie au prochain lancement en cas d'échec et indique son état dans *Réglages › Recommandations*.

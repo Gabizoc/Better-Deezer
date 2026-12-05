@@ -8,7 +8,7 @@ Companion to the study [`recommandation.md`](recommandation.md) (French; sources
 | --- | --- |
 | ListenBrainz + MusicBrainz | **Off by default.** One-time opt-in card in the Mix UI and a toggle in *Settings › Recommendations*. When off, the engine runs on Deezer alone. |
 | Last.fm | **Never.** Everything stays free and keyless. Track-level similarity comes from ListenBrainz `similar-recordings` (opt-in) and Deezer's own track mix (`song.getSearchTrackMix`, read-only gw-light). |
-| Writing to the Deezer account | **Never automatic.** A "Save as playlist" button may come later; not in this iteration. Playback uses the queue only. |
+| Writing to the Deezer account | **Never automatic.** Writes only on explicit click: the heart on the mix page (`song.addFavorites` / `song.removeFavorites`, Deezer's own heart calls), through a separate write allowlist (`BD.recoLog.GW_WRITE`) that refuses anything but a trusted user click. A "Save as playlist" button may come later. Playback uses the queue only. |
 | Storage | IndexedDB (`better-deezer-reco`), page origin. Nothing leaves the browser except the API calls listed in the study. |
 | Version | Ship as **1.3.0** (bump `package.json`, CHANGELOG). Do not create or push tags: the maintainer pushes tags. |
 
@@ -191,6 +191,16 @@ The < 300 ms target is out of reach through Deezer's player: its own pipeline (l
 What changed for the user: one big Play on the card (For you), Discovery / Rediscover as chips, the Familiar ↔ Discovery dial on the card; one carousel with filter chips instead of three sections; a click anywhere on a tile (or Enter) plays; the playing mix shows an equalizer, pause / resume, "Playing: Daily mix 2 · 14/20", "Stop after this batch", and "Resume your mix" after a reload; Less / More like this in the player bar (Shift + − / Shift + +) and "Why this track?" as the title's tooltip; real album mosaics or generated covers (never empty); chart avatars for the cold start; "Better Deezer Mix from this album / playlist / artist" in card menus.
 
 Not verified live: card menus in the Ctrl K search results (they use the same `context-menu-content` component as home cards, so the same code applies, but the logged-out search popover here had no "⋯"); the home itself on deezer.com (logged out, the home is a marketing page): covered by the smoke test, which runs the userscript build in the page world like the desktop app.
+
+### The mix page (maintainer request, 2026-12-05)
+
+`src/features/reco-page.js`. A click on a tile (or Enter) opens the mix as a Deezer-like playlist page; the tile's round button (or Space) still plays at once.
+
+- **Where:** a section inserted right after Deezer's content node (`BD.anchors.page()`), which is only hidden by an attribute (`data-bd-mixpage-hidden`), never moved; it takes the node's margins, so the rail, the top bar and the player stay. If Deezer re-renders, the page is put back.
+- **History:** opening pushes an entry with the **same URL** and Deezer's own `history.state` plus `{ bdMix }`, so neither router (path routing on the website, hash routing in the Windows app) navigates. `popstate` with `bdMix` reopens the page (Forward), without it closes it (Back); Escape closes and steps back; any route change (a native link) closes it. Our own artist / album links set `location.hash` in hash mode and `pushState` + a `popstate` event on the website, the way Deezer's router listens.
+- **Playback:** a row plays the whole list (up to 200 ids) from its index (`BD.recoMix.start(..., { tracks, index, all: true })` → `dzPlayer.play({ index })`), so Deezer's own previous / next work across the mix. The playing row is matched by track id every 2 s.
+- **Heart:** the state comes from `song.getFavoriteIds` (the read Deezer's Favorites page makes; added to the read allowlist). Toggling uses `song.addFavorites` / `song.removeFavorites` with `{ IDS: [id], CTXT }`, the calls of Deezer's own heart (bundle 2026-12-05), through `BD.recoLog.gwWrite`, which only accepts those two methods and only with a trusted `click` event. Logged out, the heart shows the log's likes and a click explains it needs a Deezer login.
+- **Verified** in the smoke test with the userscript build and through the extension bridge: open (Enter), header, table, play from row 3 (double-click) and row 5 (bridge), highlight, filter, row menu, remove, heart (refused without a trusted click, sent on a click), Back / Forward / Escape, a native link, and the same in hash routing. Screenshots: `reco-mixpage-dark.png`, `reco-mixpage-light.png`. Not verified live on deezer.com: the heart's write (needs a logged-in account).
 
 ### Deviations from the plan
 

@@ -322,7 +322,9 @@ BD.recoMix = {
         return { ok: false, reason: res.reason };
       }
       this.sessionStats = { artists: new Map(), seeds: new Map() };
-      const batch = res.tracks.slice(0, this.BATCH);
+      // options.all (the mix page): the whole list is in the queue, played from options.index.
+      const batch = res.tracks.slice(0, options.all ? 200 : this.BATCH);
+      const from = Math.max(0, Math.min(batch.length - 1, Number(options.index) || 0));
       this.session = {
         id: Date.now().toString(36),
         kind,
@@ -331,16 +333,16 @@ BD.recoMix = {
         label: options.label || "",
         fixed: Boolean(options.tracks),
         artists: options.artists || null,
-        pool: res.tracks.slice(this.BATCH),
+        pool: res.tracks.slice(batch.length),
         used: new Set(res.tracks.map((t) => t.id)),
         order: batch.map((t) => t.id),
-        index: 0,
+        index: from,
         stopAfter: false,
         startedAt: Date.now()
       };
       this.resumable = null;
       this.remember(batch);
-      const ok = state ? await BD.dz.play(batch.map((t) => t.id), 0) : false;
+      const ok = state ? await BD.dz.play(batch.map((t) => t.id), from) : false;
       if (ok) {
         this.saveSession();
         BD.settings.set("reco:mixesStarted", (Number(BD.settings.get("reco:mixesStarted", 0)) || 0) + 1);

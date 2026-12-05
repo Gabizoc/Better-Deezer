@@ -8,8 +8,9 @@
  *    preparing, ready, playing "Daily mix 2 · 14/20" (with Stop after this
  *    batch), or Resume your mix after a reload.
  *  - One carousel, "Your Better Deezer mixes", with filter chips (All, For you,
- *    Daily, Mood, Week): same-size tiles, a click anywhere plays (Enter too),
- *    the playing one shows an equalizer and toggles pause / resume.
+ *    Daily, Mood, Week): same-size tiles. A click (or Enter) opens the mix page
+ *    (reco-page.js); the round button on the cover plays at once (Space too);
+ *    the playing one shows an equalizer and its button toggles pause / resume.
  *  - Every mix is computed ahead, in idle time after the home loads, so a click
  *    plays at once (BD.recoMix.prepare). Covers are generated in the app's look
  *    from the theme's tokens (reco-art.js): never an empty square.
@@ -332,33 +333,35 @@ BD.recoHome = {
     const ready = Boolean(tracks);
     // Every cover is generated in the app's look, from the theme's tokens: never empty.
     const cover = BD.h("span", { class: "bd-tile-cover" }, BD.mixCover({ kind: d.kind, mood: d.mood, title: d.coverTitle || d.title, eyebrow: d.eyebrow, seed: `${key}|${d.coverSeed || new Date().toISOString().slice(0, 10)}`, avatars: d.avatars || [] }));
-    cover.append(
-      BD.h("span", { class: "bd-tile-play", "aria-hidden": "true" }, this.icon(this.GLYPHS.play)),
-      BD.h("span", { class: "bd-eq", "aria-hidden": "true" }, BD.h("i"), BD.h("i"), BD.h("i"))
-    );
+    cover.append(BD.h("span", { class: "bd-eq", "aria-hidden": "true" }, BD.h("i"), BD.h("i"), BD.h("i")));
     if (d.badge) cover.append(BD.h("span", { class: "bd-tile-badge" }, d.badge));
     const sub = d.tracks ? d.sub : ready ? `${d.sub ? `${d.sub} · ` : ""}${this.t("Prêt", "Ready")}` : `${d.sub ? `${d.sub} · ` : ""}${this.t("Préparation…", "Preparing…")}`;
     const label = d.label || d.title;
-    const btn = BD.h(
+    const seed = d.kind === "weekly" ? null : d.seed;
+    const options = { label, ...(d.tracks ? { tracks: d.tracks } : {}) };
+    const seen = () => {
+      if (d.kind !== "weekly") return;
+      BD.recoMix.weeklyPlayed();
+      if (this.weekly) this.weekly.played = true;
+      BD.q(".bd-tile-badge", cover)?.remove();
+    };
+    const play = () => (seen(), this.play(d.kind, seed, options));
+    const open = BD.h(
       "button",
-      {
-        type: "button",
-        class: "bd-tile-btn",
-        "aria-label": this.t("Écouter {name}", "Play {name}", { name: label }),
-        onclick: () => {
-          if (d.kind === "weekly") {
-            BD.recoMix.weeklyPlayed();
-            if (this.weekly) this.weekly.played = true;
-            BD.q(".bd-tile-badge", cover)?.remove();
-          }
-          this.play(d.kind, d.kind === "weekly" ? null : d.seed, { label, ...(d.tracks ? { tracks: d.tracks } : {}) });
-        }
-      },
+      { type: "button", class: "bd-tile-btn", "aria-label": this.t("Ouvrir {name}", "Open {name}", { name: label }), onclick: () => (seen(), BD.recoPage.open({ kind: d.kind, seed, label, tracks: d.tracks || null })) },
       cover,
       BD.h("span", { class: "bd-tile-title" }, d.title),
       BD.h("span", { class: "bd-tile-sub" }, sub)
     );
-    return BD.h("li", { class: "bd-tile", "data-key": key, "data-cat": d.cat, "data-ready": String(ready), "data-sig": this.sig(d, key) }, btn);
+    // Space plays, Enter opens (the button's own Enter).
+    open.addEventListener("keydown", (e) => {
+      if (e.key !== " ") return;
+      e.preventDefault();
+      play();
+    });
+    open.addEventListener("keyup", (e) => e.key === " " && e.preventDefault());
+    const playBtn = BD.h("button", { type: "button", class: "bd-tile-play", tabindex: "-1", "aria-label": this.t("Écouter {name}", "Play {name}", { name: label }), onclick: play }, this.icon(this.GLYPHS.play));
+    return BD.h("li", { class: "bd-tile", "data-key": key, "data-cat": d.cat, "data-ready": String(ready), "data-sig": this.sig(d, key) }, open, BD.h("span", { class: "bd-tile-playbox" }, playBtn));
   },
 
   applyFilter() {

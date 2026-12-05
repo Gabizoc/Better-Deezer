@@ -155,13 +155,33 @@ BD.recoLog = {
    *   deezer.getUserData     user id (0 when logged out) and the page's api_token
    *   favorite_song.getList  the favorite tracks (first-run seed)
    *   song.getSearchTrackMix Deezer's "Mix inspired by this track" (a Deezer-side G4)
+   *   song.getFavoriteIds    which tracks are favorites (the heart on the mix page)
    * The api_token (checkForm) is kept in memory only, at most 4 minutes like the
    * lyrics token: never stored, never logged, never sent anywhere but Deezer.
    */
-  GW_READ_ONLY: new Set(["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix"]),
+  GW_READ_ONLY: new Set(["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix", "song.getFavoriteIds"]),
 
-  async gw(method, params = {}, token = "") {
-    if (!this.GW_READ_ONLY.has(method)) throw new Error(`gw-light method not allowed: ${method}`);
+  /**
+   * The only writes, separate from the reads and never used automatically: the
+   * heart of the mix page, the same calls as Deezer's own heart. gwWrite() takes
+   * the click event and refuses anything but a trusted user click.
+   */
+  GW_WRITE: new Set(["song.addFavorites", "song.removeFavorites"]),
+
+  async gwWrite(method, params, event) {
+    if (!this.GW_WRITE.has(method)) throw new Error(`gw-light write not allowed: ${method}`);
+    if (!event?.isTrusted || event.type !== "click") throw new Error("gw-light write needs a user click");
+    let sess = await this.user();
+    if (!sess) {
+      this.sess = null; // logged in since the last check: ask again
+      sess = await this.user();
+    }
+    if (!sess) throw Object.assign(new Error("logged out"), { logout: true });
+    return this.gw(method, params, sess.token, true);
+  },
+
+  async gw(method, params = {}, token = "", write = false) {
+    if (!(write ? this.GW_WRITE : this.GW_READ_ONLY).has(method)) throw new Error(`gw-light method not allowed: ${method}`);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8000);
     try {

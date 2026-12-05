@@ -693,7 +693,18 @@ BD.feature({
       BD.recoUI.cachedProfile = null;
     };
     BD.on("reco:record", this.onRecord);
+    this.onPop = (e) => BD.recoPage.onPop(e);
+    addEventListener("popstate", this.onPop);
+    this.onEsc = (e) => {
+      if (e.key !== "Escape" || !BD.recoPage.isOpen() || e.defaultPrevented) return;
+      if (document.getElementById("bd-mp-menu")) return document.getElementById("bd-mp-menu").remove();
+      if (e.target.closest?.("input, textarea") && e.target.value) return;
+      e.preventDefault();
+      BD.recoPage.close({ back: true });
+    };
+    document.addEventListener("keydown", this.onEsc);
     this.timer = setInterval(() => {
+      BD.recoPage.highlight().catch(() => {});
       BD.recoMix.watch().catch(() => {});
       BD.recoUI.updateWhy().catch(() => {});
       BD.recoHome.refresh().catch(() => {});
@@ -709,11 +720,15 @@ BD.feature({
       if (i >= 0) list.splice(i, 1);
     }
     document.removeEventListener("keydown", this.onKey, true);
-    BD.qa(".bd-mix-home, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list, .bd-dock-reco").forEach((el) => el.remove());
+    document.removeEventListener("keydown", this.onEsc);
+    removeEventListener("popstate", this.onPop);
+    BD.recoPage.close();
+    BD.qa("#bd-mp-menu, .bd-mix-home, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list, .bd-dock-reco").forEach((el) => el.remove());
     BD.recoUI.card = null;
   },
 
   update() {
+    BD.recoPage.update();
     BD.recoHome.inject();
     BD.recoUI.injectArtistButton();
     BD.recoUI.injectMenuEntries();
@@ -757,6 +772,8 @@ BD.recoApi = {
   learning: async () => ({ model: await BD.idb.get("kv", "model").catch(() => null), bandit: await BD.idb.get("kv", "bandit").catch(() => null) }),
   /** gw-light through its read-only allowlist (anything else throws). */
   gw: (method, params) => BD.recoLog.gw(method, params),
+  /** The heart's write: refused unless `event` is a trusted user click (so never from here). */
+  gwWrite: (method, params, event) => BD.recoLog.gwWrite(method, params, event),
   remember: (tracks) => BD.recoMix.remember(tracks),
   export: () => BD.recoUI.exportData(),
   import: (data) => BD.recoUI.importData(data),

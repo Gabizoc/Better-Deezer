@@ -22,8 +22,10 @@ Better Deezer only makes the requests below, and only when you use the matching 
 | Same, on the first run, when you are logged in (and again only if you click *Import my favorites*) | `www.deezer.com` (`gw-light.php`, Deezer's own page API, with your session) and `api.deezer.com/user/{id}/tracks` | Your user id, to read your favorite tracks once (the same call as Deezer's Favorites page). |
 | You start a *For you* or *Discovery* mix while logged in | `api.deezer.com` (public API) | Your Deezer user id, to read your Flow and your playlists (the public `/user/{id}/flow`, `/user/{id}/playlists` and `/playlist/{id}/tracks`), used as extra candidates and to see which artists share your playlists. No cookie, no token. |
 | You start a mix from a track, or a *For you* mix after recent likes | `www.deezer.com` (`gw-light.php`) | The id of a track, for Deezer's own "Mix inspired by this track". |
+| You open a **mix page** while logged in | `www.deezer.com` (`gw-light.php`) | Nothing but your session: it reads which tracks are your favorites, to show the hearts. |
+| You click a **heart** on a mix page | `www.deezer.com` (`gw-light.php`) | The track's id, to add it to or remove it from your favorites: the same call as Deezer's own heart. This is the only change Better Deezer ever makes to your account, and only on that click. |
 
-gw-light is read-only by construction: the code only accepts `deezer.getUserData`, `favorite_song.getList` and `song.getSearchTrackMix` and refuses any other method before a request is made. The page token these calls need (`checkForm`) stays in memory for at most 4 minutes, is never stored or logged, and only goes to Deezer.
+gw-light reads are read-only by construction: the code only accepts `deezer.getUserData`, `favorite_song.getList`, `song.getSearchTrackMix` and `song.getFavoriteIds` and refuses any other method before a request is made. The heart's two writes (`song.addFavorites`, `song.removeFavorites`) sit in a separate list that is never used automatically: it refuses any call that does not come from a real click of yours. The page token these calls need (`checkForm`) stays in memory for at most 4 minutes, is never stored or logged, and only goes to Deezer.
 | Same, **only if you turn on ListenBrainz** (*Settings › Recommendations › Sources*, off by default) | `musicbrainz.org`, `api.listenbrainz.org`, `labs.api.listenbrainz.org` (MetaBrainz, open data) | Artist names, ISRCs (from tracks you played), MusicBrainz ids and track titles, to find similar artists, radios and tags. Nothing about you, no account, no listening history. Answers are cached. With the option off, not a single request goes to these hosts. |
 | You open the **Themes** tab | `raw.githubusercontent.com` | A plain download of `themes/index.json` (the theme Marketplace list), once per session. |
 | You install a theme **from a link** | the link you entered | A plain download of that file. |
@@ -33,7 +35,7 @@ Cover colors (header tint, accent from the cover) are read from Deezer's image C
 
 Turn off the *Now playing* and *Better Deezer Mix* modules and never open the Marketplace, and Better Deezer makes no request at all.
 
-Playing a mix goes through Deezer's own player: Better Deezer hands it a list of track ids, and Deezer loads them with your session exactly as when you press play on a track. Better Deezer never writes to your Deezer account (no playlist, no like, no follow).
+Playing a mix goes through Deezer's own player: Better Deezer hands it a list of track ids, and Deezer loads them with your session exactly as when you press play on a track. Better Deezer writes nothing to your Deezer account (no playlist, no follow), except a like when you click the heart on a mix page.
 
 ## What Better Deezer does not do
 
