@@ -73,11 +73,23 @@ BD.mixArt = {
         const r1 = 24 + r() * 12;
         const step = 11 + r() * 7;
         const n = 2 + Math.floor(r() * 2);
-        list = ring(cx, cy, Array.from({ length: n }, (_, i) => r1 + i * step));
+        // Rings stay clear of the text's safe area (bottom left: eyebrow, title, avatars).
+        const room = this.distToRect(cx, cy, this.SAFE) - 3;
+        list = ring(cx, cy, Array.from({ length: n }, (_, i) => r1 + i * step).filter((rad) => rad <= room));
+        if (!list.length) list = ring(cx, cy, [Math.max(8, room)]);
       }
     }
     const accent = dot ? -1 : Math.floor(r() * list.length);
     return { list, accent, dot };
+  },
+
+  /** Text safe area of a cover, in its 100×100 box: [x0, y0, x1, y1]. */
+  SAFE: [6, 44, 86, 96],
+
+  distToRect(x, y, [x0, y0, x1, y1]) {
+    const dx = Math.max(x0 - x, 0, x - x1);
+    const dy = Math.max(y0 - y, 0, y - y1);
+    return Math.hypot(dx, dy);
   },
 
   /** The Mix mark. Mask ids are unique per render; the arc is bolder at 16 px and below. */

@@ -1809,3 +1809,9 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
     margin-inline-start: 0;
   }
 }
+
+/* A surface-colored halo under the cover's text: an arc never runs through a letter */
+.bd-cover-eyebrow,
+.bd-cover-title {
+  text-shadow: 0 0 1px var(--bd-surface-2), 0 0 3px var(--bd-surface-2), 0 0 6px var(--bd-surface-2);
+}

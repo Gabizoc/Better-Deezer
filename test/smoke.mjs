@@ -913,6 +913,15 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   check("covers: every tile has a generated cover with the Mix mark and its name", covers.length === tiles.length && covers.every((c) => c.svgImages === 0 && c.mark && c.title.length > 1 && !c.clipped), JSON.stringify(covers.filter((c) => !(c.svgImages === 0 && c.mark && !c.clipped)).map((c) => [c.title, c.svgImages, c.mark, c.clipped])));
   check("covers: no image but the daily mixes' 3 artist avatars, one accent, colors from tokens only", covers.every((c) => c.otherImgs === 0 && c.accents === 1 && !c.inlineColors) && covers.filter((c) => c.cat === "daily").every((c) => c.avatars >= 1 && c.avatars <= 3) && covers.filter((c) => c.cat !== "daily").every((c) => c.avatars === 0), JSON.stringify(covers.map((c) => [c.title, c.otherImgs, c.accents, c.avatars, c.inlineColors])));
   check("covers: titles in the cover (Mix du jour 1, Découvertes, Chill…)", covers.some((c) => c.title === "Mix du jour 1") && covers.some((c) => c.title === "Découvertes") && covers.some((c) => c.title === "Chill"), covers.map((c) => c.title).join(", "));
+  const crossing = await P(() =>
+    [...document.querySelectorAll('.bd-carousel .bd-tile:not([data-cat="mood"]) .bd-cover')].flatMap((c) =>
+      [...c.querySelectorAll("circle.bd-cover-arc")]
+        .map((k) => [+k.getAttribute("cx"), +k.getAttribute("cy"), +k.getAttribute("r")])
+        .filter(([x, y, r]) => Math.hypot(Math.max(6 - x, 0, x - 86), Math.max(44 - y, 0, y - 96)) < r)
+        .map(() => c.querySelector(".bd-cover-title").textContent)
+    )
+  );
+  check("covers: no arc runs through the text area (eyebrow, title, avatars)", crossing.length === 0, crossing.join(", "));
   const fill = () => P(() => getComputedStyle(document.querySelector(".bd-cover-bg")).fill);
   const darkFill = await fill();
   await page.locator(".bd-mix-row").scrollIntoViewIfNeeded();
@@ -1091,7 +1100,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.waitForFunction(() => /semaine · 1/.test(document.querySelector(".bd-mix-status-text").textContent), null, { timeout: 6000 }).catch(() => {});
   await page.waitForFunction(() => document.querySelector(".bd-mix-card .bd-mix-link:not([hidden])")?.textContent === "Arrêter après ce lot", null, { timeout: 6000 }).catch(() => {});
   await page.click(".bd-mix-card .bd-mix-link");
-  await page.waitForTimeout(100);
+  await page.waitForFunction(() => document.querySelector(".bd-mix-card .bd-mix-link").textContent === "Continuer sans fin", null, { timeout: 3000 }).catch(() => {});
   check("“Stop after this batch” on the card while a mix plays", await P(() => document.querySelector(".bd-mix-card .bd-mix-link").textContent === "Continuer sans fin"));
   // Hiding a kind of tile (home settings).
   await P(() => localStorage.setItem("bd:home:dailymixes", "false"));
