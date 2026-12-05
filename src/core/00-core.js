@@ -113,9 +113,10 @@ BD.mark = (el, value, attr = "data-bd") => {
   if (el && el.getAttribute(attr) !== value) el.setAttribute(attr, value);
 };
 
+/** Remove a mark from every element but `keep`. Our own UI ([data-bd-own], e.g. the mix page) keeps its marks. */
 BD.unmarkAll = (value, keep, attr = "data-bd") => {
   document.querySelectorAll(`[${attr}="${value}"]`).forEach((el) => {
-    if (el !== keep) el.removeAttribute(attr);
+    if (el !== keep && !el.closest("[data-bd-own]")) el.removeAttribute(attr);
   });
 };
 

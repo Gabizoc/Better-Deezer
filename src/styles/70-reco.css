@@ -142,28 +142,31 @@
   list-style: none;
 }
 
+/* Our entries in Deezer's track menu: the same item as Deezer's own (40 px, 8 px padding,
+   16 px gap, 12 px radius, 16 px text, 24 px icon; measured, test/fixtures/native-playlist.json) */
 .bd-mix-menu-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   width: 100%;
   min-height: 40px;
-  padding: 8px 16px;
+  padding: 0 8px;
   border: 0;
+  border-radius: 12px;
   background: transparent;
   color: var(--bd-text);
-  font: 500 14px/1.2 var(--bd-font-ui);
+  font: 400 16px/1.25 var(--bd-font-ui);
   text-align: start;
   cursor: pointer;
 }
 
 .bd-mix-menu-btn:hover {
-  background: var(--bd-surface-3);
+  background: var(--bd-surface-2);
 }
 
 .bd-mix-menu-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   color: var(--bd-accent-text);
 }
 
@@ -1247,281 +1250,360 @@
   right: 8px;
 }
 
-/* ---------- The mix page: a Better Deezer mix shown like a Deezer playlist ---------- */
+/* ---------- The mix page: Deezer's playlist page, as our skin draws it ----------
+   The skin's own rules (30-content.css) style the header card, the cover, the
+   title, the rows (hover, playing), the hover-only heart / "⋯" / checkbox, the
+   duration and the popularity bar through the same hooks as on Deezer's page.
+   What Deezer's CSS adds there is matched here, from measurements of the live
+   page (test/fixtures/native-playlist.json, checked by the smoke test). */
 [data-bd-mixpage-hidden] {
   display: none !important;
 }
 
 .bd-mixpage {
-  --bd-mp-pad: 32px;
-  position: relative;
-  padding: 0 var(--bd-mp-pad) 48px;
+  display: block;
+  padding-bottom: 116px;
   color: var(--bd-text);
   font-family: var(--bd-font-ui);
-  container-type: inline-size;
 }
 
+.bd-mp-holder {
+  margin: 24px 0;
+  padding: 0 40px;
+}
+
+/* Header: the [data-bd="page-header"] card (radius, padding, gap, tint from the skin) */
 .bd-mp-head {
-  /* The same card as our album header (30-content.css): inset in the content
-     column, same radius and padding, flat ambient tint. The ambient source is
-     the mix cover's own colors (its surface and its accent arc), computed here
-     so a previous album's tint never leaks in. */
-  --bd-mp-ambient-src: color-mix(in srgb, var(--bd-accent) 30%, var(--bd-surface-2));
-  position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 32px;
-  padding: 32px;
-  border-radius: var(--bd-r-dock);
-  background: color-mix(in srgb, var(--bd-mp-ambient-src) var(--bd-ambient-mix), var(--bd-bg));
+  /* The cover's colors (its neutral face and its accent), with the skin's ambient recipe. */
+  --bd-mp-ambient-src: color-mix(in srgb, var(--bd-accent) 18%, var(--bd-text-3));
+  --bd-ambient: color-mix(in srgb, var(--bd-mp-ambient-src) var(--bd-ambient-mix), var(--bd-bg));
+}
+
+.bd-mp-coverbox {
+  flex: none;
 }
 
 .bd-mp-cover {
   position: relative;
-  flex: none;
-  width: clamp(160px, 22cqw, 232px);
-  aspect-ratio: 1;
-  border-radius: var(--bd-r-card);
-  overflow: hidden;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  display: flex;
+  width: 264px;
+  height: 264px;
+}
+
+@media (min-width: 1440px) {
+  .bd-mp-cover {
+    width: 280px;
+    height: 280px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .bd-mp-cover {
+    width: 320px;
+    height: 320px;
+  }
 }
 
 .bd-mp-cover .bd-cover {
-  width: 100%;
-  height: 100%;
+  border-radius: inherit;
 }
 
 .bd-mp-meta {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-.bd-mp-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
-  color: var(--bd-text-2);
-  font: 600 13px/1.2 var(--bd-font-ui);
-}
-
-.bd-mp-title {
-  margin: 0 0 14px;
+html[data-bd="on"] .bd-mp-title {
+  margin: -8px 0 8px;
   color: var(--bd-text);
-  font: 800 clamp(32px, 7cqw, 72px)/1.02 var(--bd-font-display);
-  letter-spacing: -0.03em;
+  font-family: var(--bd-font-display);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
-.bd-mp-with,
-.bd-mp-count {
-  margin: 0;
-  color: var(--bd-text-2);
-  font: 500 14px/1.5 var(--bd-font-ui);
-}
-
-.bd-mp-with {
+.bd-mp-sub {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   color: var(--bd-text);
+  font: 400 16px/1.333 var(--bd-font-ui);
 }
 
-.bd-mp-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
+.bd-mp-sub a {
+  font: 600 15px/1.5 var(--bd-font-ui);
+  text-decoration: none;
+}
+
+.bd-mp-sub a:hover {
+  text-decoration: underline;
+}
+
+.bd-mp-metalist {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 2px 0 0;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--bd-surface-3, var(--bd-surface-2));
-  color: var(--bd-text);
-  cursor: pointer;
+  list-style: none;
+  color: var(--bd-text-2);
 }
 
-.bd-mp-close svg,
-.bd-mp-tool svg,
-.bd-mp-searchbox svg,
-.bd-mp-more svg,
-.bd-mp-heart svg,
-.bd-mp-c-dur svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.bd-mp-metalist p {
+  margin: 0;
+  font: 450 13px/1.4286 var(--bd-font-ui);
+}
+
+.bd-mp-metalist li + li::before {
+  content: "•";
+  margin: 0 5px;
+  font: 450 13px/1.4286 var(--bd-font-ui);
+}
+
+.bd-mp-metalist li {
+  display: flex;
+}
+
+/* Actions: big Play and "⋯" (48 px, round), the explicit chip, the search field */
+.bd-mp-actions {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  margin: 24px 0 32px;
 }
 
 .bd-mp-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bd-mp-play,
+.bd-mp-tool {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 20px 0;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 256px;
+  cursor: pointer;
 }
 
 .bd-mp-play {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
   background: var(--bd-accent);
   color: var(--bd-on-accent);
-  cursor: pointer;
-  transition: transform var(--bd-t-fast) var(--bd-ease);
 }
 
 .bd-mp-play:hover {
-  transform: scale(1.05);
-}
-
-.bd-mp-play svg,
-.bd-mp-rowplay svg {
-  width: 26px;
-  height: 26px;
-  fill: currentColor;
+  background: var(--bd-accent-hover);
 }
 
 .bd-mp-tool {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
   background: transparent;
-  color: var(--bd-text-2);
-  cursor: pointer;
+  color: var(--bd-text);
 }
 
-.bd-mp-tool:hover,
-.bd-mp-close:hover {
-  color: var(--bd-text);
+.bd-mp-tool:hover {
   background: var(--bd-surface-2);
+}
+
+.bd-mp-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bd-mp-icon .bd-mp-dot {
+  stroke-width: 2.6;
+}
+
+.bd-mp-play .bd-mp-icon,
+.bd-mp-thumbplay .bd-mp-icon {
+  fill: currentColor;
+  stroke: none;
 }
 
 .bd-mp-searchbox {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
   margin-inline-start: auto;
-  padding: 0 12px;
-  height: 36px;
-  border-radius: var(--bd-r-pill);
-  background: var(--bd-surface-2);
-  color: var(--bd-text-2);
+  width: 375px;
+  height: 48px;
+  color: var(--bd-text);
+}
+
+.bd-mp-searchbox > .bd-mp-icon {
+  position: absolute;
+  left: 16px;
+  pointer-events: none;
 }
 
 .bd-mp-search {
-  width: 220px;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px 0 44px;
   border: 0;
-  background: transparent;
+  border-radius: 16px;
+  background: var(--bd-surface-2);
   color: var(--bd-text);
-  font: 500 14px/1 var(--bd-font-ui);
+  font: 450 15px/1.5 var(--bd-font-ui);
   outline: none;
 }
 
-.bd-mp-searchbox:focus-within {
+.bd-mp-search::placeholder {
+  color: var(--bd-text-3);
+}
+
+.bd-mp-search:focus-visible {
   box-shadow: 0 0 0 2px var(--bd-accent);
 }
 
-.bd-mp-row {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) 40px minmax(0, 2fr) minmax(0, 2fr) 56px 96px;
+/* Track grid: Deezer's columns (title flexes; artist and album 15 % of the row; 40 px
+   duration, popularity and checkbox; 32 px between columns; 8 px row padding). */
+.bd-mp-grid {
+  container-type: inline-size;
+}
+
+.bd-mp-headrow,
+.bd-mp-rowin {
+  display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 0 12px;
-  border-radius: 6px;
-  font: 500 14px/1.3 var(--bd-font-ui);
 }
 
 .bd-mp-headrow {
-  min-height: 36px;
+  height: 48px;
+  padding: 8px;
   border-bottom: 1px solid var(--bd-line);
-  border-radius: 0;
-  color: var(--bd-text-2);
-  font: 600 12px/1 var(--bd-font-ui);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
-.bd-mp-rows .bd-mp-row:hover,
-.bd-mp-rows .bd-mp-row:focus-within {
-  background: var(--bd-surface-2);
-}
-
-.bd-mp-rows .bd-mp-row:focus-visible {
-  outline: 2px solid var(--bd-accent);
-  outline-offset: -2px;
-}
-
-.bd-mp-row[data-playing] {
-  background: color-mix(in srgb, var(--bd-accent) 14%, transparent);
-}
-
-.bd-mp-row[data-playing] .bd-mp-name {
-  color: var(--bd-accent-text);
+.bd-mp-rowin {
+  height: 56px;
+  padding: 0 8px;
 }
 
 .bd-mp-c-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  flex: 1 1 0%;
   min-width: 0;
 }
 
-.bd-mp-num,
-.bd-mp-rowplay {
-  flex: none;
-  width: 24px;
-  text-align: center;
-  color: var(--bd-text-2);
-  font-variant-numeric: tabular-nums;
+.bd-mp-c-artist,
+.bd-mp-c-album {
+  flex: 0 1 auto;
+  width: calc((100cqw - 16px) * 0.15);
+  min-width: 0;
+  margin-left: 32px;
 }
 
-.bd-mp-rowplay {
-  display: none;
-  place-items: center;
-  height: 24px;
+.bd-mp-c-dur,
+.bd-mp-c-pop,
+.bd-mp-c-check {
+  flex: 0 1 auto;
+  width: 40px;
+  min-width: 0;
+  margin-left: 32px;
+}
+
+.bd-mp-c-check {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+
+@container (max-width: 1000px) {
+  .bd-mp-c-pop {
+    display: none;
+  }
+}
+
+@container (max-width: 860px) {
+  .bd-mp-c-album {
+    display: none;
+  }
+}
+
+.bd-mp-col button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--bd-text);
+  color: var(--bd-text-3);
+  font: 500 12px/1 var(--bd-font-ui);
+  text-transform: uppercase;
   cursor: pointer;
 }
 
-.bd-mp-rowplay svg {
-  width: 18px;
-  height: 18px;
+.bd-mp-col button:hover {
+  color: var(--bd-text);
 }
 
-.bd-mp-rows .bd-mp-row:hover .bd-mp-num,
-.bd-mp-rows .bd-mp-row:focus-within .bd-mp-num {
-  display: none;
+.bd-mp-col button > .bd-mp-icon {
+  width: 20px;
+  height: 20px;
 }
 
-.bd-mp-rows .bd-mp-row:hover .bd-mp-rowplay,
-.bd-mp-rows .bd-mp-row:focus-within .bd-mp-rowplay {
-  display: grid;
+.bd-mp-sorticon {
+  display: inline-flex;
+  visibility: hidden;
+}
+
+.bd-mp-sorticon .bd-mp-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.bd-mp-sorticon[data-dir] {
+  visibility: visible;
+}
+
+.bd-mp-sorticon[data-dir="desc"] {
+  transform: rotate(180deg);
+}
+
+.bd-mp-row {
+  position: relative;
+  outline: none;
+}
+
+.bd-mp-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--bd-accent);
+}
+
+.bd-mp-row[aria-selected="true"] {
+  background-color: var(--bd-surface-2);
+}
+
+.bd-mp-cell {
+  display: flex;
+  align-items: center;
+}
+
+/* Title cell: 40 px cover with its play button, title, heart and "⋯" */
+.bd-mp-thumbbox {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
 }
 
 .bd-mp-thumb {
-  flex: none;
-  display: grid;
-  place-items: center;
+  display: flex;
   width: 40px;
   height: 40px;
-  border-radius: 4px;
-  background: var(--bd-surface-2);
-  color: var(--bd-text-2);
+  border-radius: 8px;
   overflow: hidden;
+  background: var(--bd-surface-3);
 }
 
 .bd-mp-thumb img {
@@ -1530,193 +1612,290 @@
   object-fit: cover;
 }
 
-.bd-mp-name {
+.bd-mp-thumb-gen {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  color: var(--bd-text-3);
+}
+
+.bd-mp-thumbplay {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  opacity: 0;
+}
+
+.bd-mp-row:is(:hover, :focus-within) .bd-mp-thumbplay,
+.bd-mp-row[data-bd-state] .bd-mp-thumbplay {
+  opacity: 1;
+}
+
+.bd-mp-thumbplay button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 256px;
+  background: var(--bd-accent);
+  color: var(--bd-on-accent);
+  cursor: pointer;
+}
+
+.bd-mp-thumbplay [data-bd-icon="pause"],
+.bd-mp-thumbplay .bd-eq {
+  display: none;
+}
+
+/* The playing row: an equalizer; on hover, pause */
+.bd-mp-row[data-bd-state="playing"] .bd-mp-thumbplay [data-bd-icon="play"] {
+  display: none;
+}
+
+.bd-mp-row[data-bd-state="playing"] .bd-mp-thumbplay .bd-eq {
+  position: static;
+  display: flex;
+  height: 12px;
+  padding: 0;
+  background: none;
+}
+
+.bd-mp-row[data-bd-state="playing"]:is(:hover, :has(.bd-mp-thumbplay button:focus-visible)) .bd-mp-thumbplay .bd-eq {
+  display: none;
+}
+
+.bd-mp-row[data-bd-state="playing"]:is(:hover, :has(.bd-mp-thumbplay button:focus-visible)) .bd-mp-thumbplay [data-bd-icon="pause"] {
+  display: block;
+}
+
+.bd-mp-row[data-bd-state="paused"] .bd-mp-thumbplay .bd-eq {
+  display: none;
+}
+
+.bd-mp-titlebox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 0%;
   min-width: 0;
-  color: var(--bd-text);
+  margin-left: 16px;
+}
+
+.bd-mp-name {
+  margin: 0;
+  min-width: 0;
   overflow: hidden;
+  color: var(--bd-text);
+  font: 550 15px/1.25 var(--bd-font-ui);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.bd-mp-explicit-badge {
+.bd-mp-explicit {
   flex: none;
   display: inline-grid;
   place-items: center;
   width: 16px;
   height: 16px;
-  border-radius: 3px;
-  background: var(--bd-text-2);
-  color: var(--bd-surface-1);
   font: 700 10px/1 var(--bd-font-ui);
 }
 
-.bd-mp-c-artist,
-.bd-mp-c-album {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--bd-text-2);
-}
-
-.bd-mp-link {
-  color: inherit;
-  text-decoration: none;
-}
-
-.bd-mp-link:hover,
-.bd-mp-link:focus-visible {
-  color: var(--bd-text);
-  text-decoration: underline;
-}
-
-.bd-mp-c-dur {
-  color: var(--bd-text-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.bd-mp-c-pop {
+.bd-mp-rowactions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.bd-mp-pop {
-  position: relative;
-  width: 48px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--bd-line-strong, var(--bd-line));
-  overflow: hidden;
-}
-
-.bd-mp-pop::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--pop);
-  background: var(--bd-text-2);
+  flex: none;
+  margin-left: 8px;
 }
 
 .bd-mp-heart,
-.bd-mp-more {
-  display: grid;
-  place-items: center;
+.bd-mp-more,
+.bd-mp-bulk {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 256px;
   background: none;
-  color: var(--bd-text-2);
+  color: var(--bd-text);
   cursor: pointer;
 }
 
 .bd-mp-more {
-  opacity: 0;
-}
-
-.bd-mp-row:hover .bd-mp-more,
-.bd-mp-row:focus-within .bd-mp-more,
-.bd-mp-more:focus-visible {
-  opacity: 1;
+  margin-left: 8px;
 }
 
 .bd-mp-heart:hover,
-.bd-mp-more:hover {
-  color: var(--bd-text);
+.bd-mp-more:hover,
+.bd-mp-bulk:hover {
+  background: var(--bd-surface-3);
 }
 
-.bd-mp-heart[aria-pressed="true"] {
-  color: var(--bd-accent-text);
-}
-
-.bd-mp-heart[aria-pressed="true"] svg {
+.bd-mp-heart [data-testid="HeartFilledIcon"] {
   fill: currentColor;
 }
 
+.bd-mp-bulk {
+  position: absolute;
+  right: 28px;
+}
+
+.bd-mp-c-artist a,
+.bd-mp-c-album a,
+.bd-mp-c-artist span,
+.bd-mp-c-album span {
+  display: block;
+  overflow: hidden;
+  color: var(--bd-text-2);
+  font: 400 14px/1.333 var(--bd-font-ui);
+  text-decoration: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bd-mp-c-artist > div,
+.bd-mp-c-album > div {
+  min-width: 0;
+}
+
+.bd-mp-c-artist a:hover,
+.bd-mp-c-album a:hover {
+  color: var(--bd-text);
+  text-decoration: underline;
+}
+
+.bd-mp-row[data-bd-playing="true"] :is(.bd-mp-c-artist, .bd-mp-c-album) :is(a, span) {
+  color: var(--bd-accent-text);
+}
+
+.bd-mp-c-dur span {
+  font: 400 14px/1.333 var(--bd-font-ui);
+}
+
+[data-testid="popularity"][data-bd-pop].bd-mp-pop,
+.bd-mp-c-pop [data-testid="popularity"] {
+  margin-top: 2px;
+}
+
+/* Checkbox: Deezer's 20 px box (shown on hover or with a selection, by the skin) */
+.bd-mp-check {
+  position: relative;
+  display: flex;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.bd-mp-checkinput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip: rect(0 0 0 0);
+  overflow: hidden;
+}
+
+.bd-mp-check > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--bd-line);
+  border-radius: 4px;
+  color: transparent;
+}
+
+.bd-mp-check > span .bd-mp-icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
+}
+
+.bd-mp-check:is([aria-checked="true"], [aria-checked="mixed"]) > span {
+  border-color: var(--bd-accent);
+  background: var(--bd-accent);
+  color: var(--bd-on-accent);
+}
+
+.bd-mp-checkinput:focus-visible + span {
+  box-shadow: 0 0 0 2px var(--bd-accent);
+}
+
 .bd-mp-empty {
-  padding: 24px 12px;
+  padding: 24px 8px;
   color: var(--bd-text-2);
 }
 
+/* The menu: Deezer's track menu (320 px, 6 px padding, 16 px radius, 40 px items,
+   24 px icons, 16 px text, 1 px separators) */
 .bd-mp-menu {
   position: fixed;
   z-index: 2147483000;
-  width: 240px;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-height: calc(100vh - 112px);
+  overflow: auto;
   padding: 6px;
   border: 1px solid var(--bd-line);
-  border-radius: var(--bd-r-card, 10px);
+  border-radius: 16px;
   background: var(--bd-surface-1);
-  box-shadow: var(--bd-shadow-dock);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
-.bd-mp-menu ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.bd-mp-menu .bd-mix-menu-btn {
-  width: 100%;
-  padding: 10px 12px;
+.bd-mp-menu-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  height: 40px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 12px;
   background: none;
   color: var(--bd-text);
-  font: 500 14px/1.2 var(--bd-font-ui);
+  font: 400 16px/1.25 var(--bd-font-ui);
   text-align: start;
   cursor: pointer;
 }
 
-.bd-mp-menu .bd-mix-menu-btn:hover,
-.bd-mp-menu .bd-mix-menu-btn:focus-visible {
+.bd-mp-menu-item > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bd-mp-menu-item:is(:hover, :focus-visible):not([disabled]) {
   background: var(--bd-surface-2);
   outline: none;
 }
 
-.bd-mp-foot {
-  margin-top: 40px;
-  padding: 20px 12px 0;
-  border-top: 1px solid var(--bd-line);
-  color: var(--bd-text-2);
+.bd-mp-menu-item[disabled] {
+  color: var(--bd-text-3);
+  cursor: default;
 }
 
-.bd-mp-foot h2 {
-  margin: 0 0 8px;
-  color: var(--bd-text);
-  font: 700 18px/1.2 var(--bd-font-display);
+.bd-mp-menu-item .bd-mixmark {
+  color: var(--bd-accent-text);
 }
 
-.bd-mp-foot p {
-  max-width: 70ch;
-  margin: 0;
-  font: 500 14px/1.6 var(--bd-font-ui);
-}
-
-@container (max-width: 760px) {
-  .bd-mp-row {
-    grid-template-columns: minmax(0, 1fr) 40px 56px 40px;
-  }
-
-  .bd-mp-c-artist,
-  .bd-mp-c-album,
-  .bd-mp-pop {
-    display: none;
-  }
-
-  .bd-mp-head {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .bd-mp-searchbox {
-    margin-inline-start: 0;
-  }
+.bd-mp-menu-sep {
+  flex: none;
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--bd-line);
 }
 
 /* A surface-colored halo under the cover's text: an arc never runs through a letter */
@@ -1797,4 +1976,9 @@ html[data-bd="on"] .bd-home-sec[data-bd-hidden="true"] {
 .bd-home-sec .bd-mix-empty {
   margin: 0;
   color: var(--bd-text-2);
+}
+
+/* Deezer's track menu items keep a 12 px radius (the skin's generic menuitem rule is for other menus) */
+html[data-bd="on"] #bd-mp-menu .bd-mp-menu-item {
+  border-radius: 12px !important;
 }

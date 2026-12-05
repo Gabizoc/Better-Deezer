@@ -11,6 +11,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 - **Page de mix** : un clic sur une tuile ouvre le mix comme une playlist Deezer, dans l'application (pochette, « Avec … », durée, Lecture, Aléatoire, Renouveler, recherche, tableau des titres avec cœur, artiste, album, durée, popularité, menu par titre et « Pourquoi ce mix ? »). Retour la ferme, Avancer la rouvre, Échap la ferme. Le bouton rond de la tuile (ou Espace) lance toujours la lecture directement.
 - Les pochettes des *Mix du jour* mettent en avant les photos des artistes, en grand, et prennent la couleur de l'artiste principal : chaque mix a la sienne.
 - Chaque pochette d'ambiance retrouve son icône (feuille, cible, éclair, cotillons, lune), comme *Pour toi*, *Découverte*, *Redécouverte* et *Semaine* ; un seul corps de titre dans le carrousel, les mots longs se coupent (« Concen-tration ») au lieu de rapetisser.
+- La page d'un mix est la même que la page playlist de Deezer : même en-tête, mêmes boutons, mêmes colonnes, même menu, mesurés sur la vraie page. Tout y marche comme chez Deezer : double-clic ou Entrée, lecture depuis la pochette, pause, tri des colonnes, titres explicites masqués aussi dans ce qui joue, cases à cocher et actions groupées, chaque entrée du menu (écouter juste après, file d'attente, favoris, ajouter à une playlist, partager, album, artiste).
 - Le cœur de la page de mix ajoute le titre à vos coups de cœur Deezer : la seule écriture sur votre compte, uniquement à votre clic.
 
 ### Corrigé

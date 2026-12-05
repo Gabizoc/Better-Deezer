@@ -1,0 +1,468 @@
+{
+ "url": "https://www.deezer.com/fr/playlist/908622995",
+ "recorded": "2026-12-05",
+ "dark": {
+  "viewport": 1440,
+  "header": {
+   "radius": 22,
+   "padding": [
+    32,
+    32,
+    32,
+    32
+   ],
+   "gap": 32,
+   "align": "flow-end",
+   "holderPadding": [
+    40,
+    40
+   ],
+   "holderMarginTop": 24
+  },
+  "cover": {
+   "w": 280,
+   "radius": 14,
+   "shadow": "rgba(0, 0, 0, 0.35) 0px 18px 48px 0px"
+  },
+  "title": {
+   "size": 74.88,
+   "weight": "700",
+   "line": 71.14,
+   "color": "rgb(244, 242, 246)",
+   "letter": -2.62,
+   "family": "\"Space Grotesk\", \"Segoe UI Variable Display\", system-ui, sans-serif",
+   "mt": -8,
+   "mb": 8
+  },
+  "subtitle": {
+   "size": 16,
+   "weight": "400",
+   "line": 21.33,
+   "color": "rgb(244, 242, 246)",
+   "gap": 8,
+   "link": {
+    "size": 15,
+    "weight": "600",
+    "line": 22.5,
+    "color": "rgb(244, 242, 246)"
+   }
+  },
+  "meta": {
+   "mt": 2,
+   "item": {
+    "size": 13,
+    "weight": "450",
+    "line": 18.57,
+    "color": "rgb(180, 174, 187)"
+   },
+   "sep": "\"•\"",
+   "sepMargin": "0px 5px"
+  },
+  "toolbar": {
+   "mt": 24,
+   "mb": 32,
+   "h": 48,
+   "gap": 4
+  },
+  "play": {
+   "w": 48,
+   "radius": 256,
+   "bg": "rgb(162, 56, 255)",
+   "icon": 24
+  },
+  "tool": {
+   "w": 48,
+   "radius": 256,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(244, 242, 246)",
+   "icon": 24
+  },
+  "search": {
+   "w": 375,
+   "h": 48,
+   "padLeft": 44,
+   "size": 15,
+   "weight": "450",
+   "bg": "rgb(28, 26, 31)",
+   "radius": 16,
+   "icon": 24,
+   "iconX": 16
+  },
+  "headRow": {
+   "h": 48,
+   "padding": 8,
+   "border": "1px solid rgb(42, 39, 48)",
+   "label": {
+    "size": 12,
+    "weight": "500",
+    "line": null,
+    "color": "rgb(158, 152, 166)"
+   }
+  },
+  "columns": {
+   "content": 1091,
+   "list": [
+    {
+     "label": "TITRE",
+     "x": 8,
+     "w": 351.72,
+     "ml": 0
+    },
+    {
+     "label": "ARTISTE",
+     "x": 391.72,
+     "w": 163.64,
+     "ml": 32
+    },
+    {
+     "label": "ALBUM",
+     "x": 587.36,
+     "w": 163.64,
+     "ml": 32
+    },
+    {
+     "label": "AJOUTÉ",
+     "x": 783,
+     "w": 100,
+     "ml": 32
+    },
+    {
+     "label": "",
+     "x": 915,
+     "w": 40,
+     "ml": 32
+    },
+    {
+     "label": "POP.",
+     "x": 987,
+     "w": 40,
+     "ml": 32
+    },
+    {
+     "label": "",
+     "x": 1059,
+     "w": 40,
+     "ml": 32
+    }
+   ]
+  },
+  "row": {
+   "h": 56,
+   "radius": 10,
+   "padX": 8,
+   "title": {
+    "size": 15,
+    "weight": "550",
+    "line": 18.75,
+    "color": "rgb(244, 242, 246)"
+   },
+   "artist": {
+    "size": 14,
+    "weight": "400",
+    "line": 18.66,
+    "color": "rgb(180, 174, 187)"
+   },
+   "duration": {
+    "size": 14,
+    "weight": "400",
+    "line": 18.66,
+    "color": "rgb(158, 152, 166)"
+   }
+  },
+  "thumb": {
+   "w": 40,
+   "radius": 8
+  },
+  "heart": {
+   "w": 32,
+   "icon": 24,
+   "opacity": "0"
+  },
+  "check": {
+   "w": 20,
+   "radius": 4,
+   "border": "1px",
+   "opacity": "0"
+  },
+  "playing": {
+   "bg": "rgb(28, 26, 31)",
+   "title": "rgb(198, 139, 255)",
+   "artist": "rgb(198, 139, 255)",
+   "thumbPlay": "1"
+  },
+  "hover": {
+   "rowBg": "rgb(28, 26, 31)",
+   "thumbPlay": {
+    "w": 32,
+    "bg": "rgb(162, 56, 255)",
+    "radius": 256
+   },
+   "heartOpacity": "1"
+  },
+  "menu": {
+   "w": 320,
+   "padding": 6,
+   "radius": 16,
+   "bg": "rgb(20, 19, 22)",
+   "border": "1px rgb(42, 39, 48)",
+   "shadow": "rgba(0, 0, 0, 0.5) 0px 24px 64px 0px, rgba(0, 0, 0, 0.3) 0px 2px 8px 0px",
+   "item": {
+    "h": 40,
+    "padLeft": 8,
+    "size": 16,
+    "weight": "400",
+    "gap": 16,
+    "radius": 12,
+    "color": "rgb(244, 242, 246)",
+    "icon": 24
+   },
+   "sep": null,
+   "labels": [
+    "Écouter juste après",
+    "Ajouter à la file d'attente",
+    "Mix inspiré par ce titre",
+    "Ajouter à mes favoris",
+    "Ne pas me recommander ce titre",
+    "Ajouter à une playlist...",
+    "Partager",
+    "Voir les crédits",
+    "Signaler un problème",
+    "Retour",
+    "Nouvelle playlist",
+    "Retour"
+   ]
+  }
+ },
+ "light": {
+  "viewport": 1440,
+  "header": {
+   "radius": 22,
+   "padding": [
+    32,
+    32,
+    32,
+    32
+   ],
+   "gap": 32,
+   "align": "flow-end",
+   "holderPadding": [
+    40,
+    40
+   ],
+   "holderMarginTop": 24
+  },
+  "cover": {
+   "w": 280,
+   "radius": 14,
+   "shadow": "rgba(0, 0, 0, 0.35) 0px 18px 48px 0px"
+  },
+  "title": {
+   "size": 74.88,
+   "weight": "700",
+   "line": 71.14,
+   "color": "rgb(21, 19, 23)",
+   "letter": -2.62,
+   "family": "\"Space Grotesk\", \"Segoe UI Variable Display\", system-ui, sans-serif",
+   "mt": -8,
+   "mb": 8
+  },
+  "subtitle": {
+   "size": 16,
+   "weight": "400",
+   "line": 21.33,
+   "color": "rgb(21, 19, 23)",
+   "gap": 8,
+   "link": {
+    "size": 15,
+    "weight": "600",
+    "line": 22.5,
+    "color": "rgb(21, 19, 23)"
+   }
+  },
+  "meta": {
+   "mt": 2,
+   "item": {
+    "size": 13,
+    "weight": "450",
+    "line": 18.57,
+    "color": "rgb(74, 69, 80)"
+   },
+   "sep": "\"•\"",
+   "sepMargin": "0px 5px"
+  },
+  "toolbar": {
+   "mt": 24,
+   "mb": 32,
+   "h": 48,
+   "gap": 4
+  },
+  "play": {
+   "w": 48,
+   "radius": 256,
+   "bg": "rgb(138, 31, 232)",
+   "icon": 24
+  },
+  "tool": {
+   "w": 48,
+   "radius": 256,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(21, 19, 23)",
+   "icon": 24
+  },
+  "search": {
+   "w": 375,
+   "h": 48,
+   "padLeft": 44,
+   "size": 15,
+   "weight": "450",
+   "bg": "rgb(236, 233, 229)",
+   "radius": 16,
+   "icon": 24,
+   "iconX": 16
+  },
+  "headRow": {
+   "h": 48,
+   "padding": 8,
+   "border": "1px solid rgb(221, 216, 210)",
+   "label": {
+    "size": 12,
+    "weight": "500",
+    "line": null,
+    "color": "rgb(107, 101, 112)"
+   }
+  },
+  "columns": {
+   "content": 1091,
+   "list": [
+    {
+     "label": "TITRE",
+     "x": 8,
+     "w": 351.72,
+     "ml": 0
+    },
+    {
+     "label": "ARTISTE",
+     "x": 391.72,
+     "w": 163.64,
+     "ml": 32
+    },
+    {
+     "label": "ALBUM",
+     "x": 587.36,
+     "w": 163.64,
+     "ml": 32
+    },
+    {
+     "label": "AJOUTÉ",
+     "x": 783,
+     "w": 100,
+     "ml": 32
+    },
+    {
+     "label": "",
+     "x": 915,
+     "w": 40,
+     "ml": 32
+    },
+    {
+     "label": "POP.",
+     "x": 987,
+     "w": 40,
+     "ml": 32
+    },
+    {
+     "label": "",
+     "x": 1059,
+     "w": 40,
+     "ml": 32
+    }
+   ]
+  },
+  "row": {
+   "h": 56,
+   "radius": 10,
+   "padX": 8,
+   "title": {
+    "size": 15,
+    "weight": "550",
+    "line": 18.75,
+    "color": "rgb(21, 19, 23)"
+   },
+   "artist": {
+    "size": 14,
+    "weight": "400",
+    "line": 18.66,
+    "color": "rgb(74, 69, 80)"
+   },
+   "duration": {
+    "size": 14,
+    "weight": "400",
+    "line": 18.66,
+    "color": "rgb(107, 101, 112)"
+   }
+  },
+  "thumb": {
+   "w": 40,
+   "radius": 8
+  },
+  "heart": {
+   "w": 32,
+   "icon": 24,
+   "opacity": "0"
+  },
+  "check": {
+   "w": 20,
+   "radius": 4,
+   "border": "1px",
+   "opacity": "0"
+  },
+  "playing": {
+   "bg": "rgb(236, 233, 229)",
+   "title": "rgb(122, 20, 214)",
+   "artist": "rgb(122, 20, 214)",
+   "thumbPlay": "1"
+  },
+  "hover": {
+   "rowBg": "rgb(236, 233, 229)",
+   "thumbPlay": {
+    "w": 32,
+    "bg": "rgb(138, 31, 232)",
+    "radius": 256
+   },
+   "heartOpacity": "1"
+  },
+  "menu": {
+   "w": 320,
+   "padding": 6,
+   "radius": 16,
+   "bg": "rgb(252, 251, 249)",
+   "border": "1px rgb(221, 216, 210)",
+   "shadow": "rgba(40, 30, 60, 0.16) 0px 24px 64px 0px, rgba(40, 30, 60, 0.08) 0px 2px 8px 0px",
+   "item": {
+    "h": 40,
+    "padLeft": 8,
+    "size": 16,
+    "weight": "400",
+    "gap": 16,
+    "radius": 12,
+    "color": "rgb(21, 19, 23)",
+    "icon": 24
+   },
+   "sep": null,
+   "labels": [
+    "Écouter juste après",
+    "Ajouter à la file d'attente",
+    "Mix inspiré par ce titre",
+    "Ajouter à mes favoris",
+    "Ne pas me recommander ce titre",
+    "Ajouter à une playlist...",
+    "Partager",
+    "Voir les crédits",
+    "Signaler un problème",
+    "Retour",
+    "Nouvelle playlist",
+    "Retour"
+   ]
+  }
+ }
+}

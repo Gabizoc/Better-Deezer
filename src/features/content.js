@@ -41,6 +41,7 @@ BD.feature({
     const dock = document.querySelector('[data-bd="dock"]');
     const current = dock?.querySelector('[data-testid="item_title"], [data-testid="title"]')?.textContent?.trim();
     document.querySelectorAll('[data-bd-role="track-row"]').forEach((row) => {
+      if (row.closest("[data-bd-own]")) return; // the mix page highlights by track id
       const title = row.querySelector('[data-testid="title"]')?.textContent?.trim();
       const playing = Boolean(current && title && title === current);
       BD.mark(row, String(playing), "data-bd-playing");

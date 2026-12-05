@@ -82,17 +82,20 @@ await context.route("https://api.deezer.com/**", (route) => {
     const colors = ["#c0392b", "#2e86c1", "#28b463", "#d4ac0d", "#8e44ad", "#e67e22", "#16a085"];
     return route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="${colors[id % colors.length]}"/></svg>` });
   }
+  // The logged-in test user's playlists (one of theirs, one they only follow).
+  if (/\/user\/4242\/playlists/.test(url)) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify({ data: [{ id: 9001, title: "Ma playlist", creator: { id: 4242 } }, { id: 9002, title: "Suivie", creator: { id: 7 } }] }) });
   const body = url in recoFixtures ? recoFixtures[url] : { error: { type: "DataException", message: "no data", code: 800 } };
   route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify(body) });
 });
 // gw-light.php (Deezer's page API): logged-out getUserData and a synthetic track mix. Every method asked is recorded, to check the allowlist.
 const gwCalls = [];
 // A logged-in user for the favorites import test (0 = logged out); favorite_song.getList can be slowed down.
-const gw = { user: 0, favDelay: 0 };
+const gw = { user: 0, favDelay: 0, failWrites: false };
 await context.route("https://www.deezer.com/ajax/gw-light.php**", async (route) => {
   const method = new URL(route.request().url()).searchParams.get("method");
   gwCalls.push(method);
   if (method === "favorite_song.getList" && gw.favDelay) await new Promise((r) => setTimeout(r, gw.favDelay));
+  if (gw.failWrites && /addFavorites|removeFavorites|addSongs/.test(method)) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ error: { DATA_ERROR: "test failure" }, results: {} }) });
   const favs = recoLog.filter((r, i, all) => all.findIndex((x) => x.trackId === r.trackId) === i).slice(0, 40);
   const results =
     method === "deezer.getUserData"
@@ -848,6 +851,9 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   const cardEntry = await P(() => [...document.querySelectorAll("#popover-content-_r_c_ .bd-mix-menu:not(.bd-mix-menu-sep)")].map((e) => e.textContent));
   check("album card menu: one Mix entry", cardEntry.join("|") === "Mix depuis l'album", cardEntry.join(" | "));
   check("Mix mark on the menu entries", await P(() => [...document.querySelectorAll(".bd-mix-menu-btn")].every((b) => b.querySelector("svg[data-bd-mixmark] mask[id^='bd-mixmark-']"))));
+  const nativeItem = JSON.parse(readFileSync(join(root, "test/fixtures/native-playlist.json"), "utf8")).dark.menu.item;
+  const ourItem = await P(() => { const it = document.querySelector(".bd-mix-menu-btn"); const c = getComputedStyle(it); return { h: Math.round(it.getBoundingClientRect().height), padLeft: parseFloat(c.paddingLeft), size: parseFloat(c.fontSize), weight: c.fontWeight, gap: parseFloat(c.gap), radius: parseFloat(c.borderTopLeftRadius), icon: Math.round(it.querySelector("svg").getBoundingClientRect().width) }; });
+  check("our entries in Deezer's track menu look like its own items (40 px, 8 px padding, 16 px text, 24 px icon)", ["h", "padLeft", "size", "weight", "gap", "radius", "icon"].every((k) => String(ourItem[k]) === String(nativeItem[k])), JSON.stringify({ ourItem, nativeItem }));
   // Every label of our menu entries fits on one line in every language, at Deezer's menu width.
   const labels = [["Mix depuis ce titre", "Mix from this track"], ["Mix depuis l'artiste", "Mix from the artist"], ["Mix depuis l'album", "Mix from the album"], ["Mix depuis la playlist", "Mix from the playlist"]];
   const tables = Object.fromEntries(["de", "es", "it", "nl", "pt"].map((l) => [l, JSON.parse(readFileSync(join(root, `src/i18n/${l}.json`), "utf8"))]));
@@ -1046,116 +1052,344 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   const wk = await P(() => ({ n: __player.calls.find((c) => !c.addQueue)?.id.length, badge: !!document.querySelector('.bd-carousel .bd-tile[data-cat="weekly"] .bd-tile-badge'), status: document.querySelector('.bd-home-sec .bd-tile[data-cat="weekly"] .bd-tile-sub').textContent, page: !!document.getElementById("bd-mixpage") }));
   check("Space on a focused tile plays it; the weekly badge goes; “En lecture · 1/20” under it", wk.n === 20 && !wk.badge && !wk.page && wk.status === "En lecture · 1/20", JSON.stringify(wk));
 
-  // The mix page: Enter (or a click) on a tile opens it inside Deezer's shell.
+  // ---------- The mix page: Deezer's playlist page, as our skin draws it ----------
+  // Native reference: test/fixtures/native-playlist.json (test/record-native-metrics.mjs, live page).
+  const nativeRef = JSON.parse(readFileSync(join(root, "test/fixtures/native-playlist.json"), "utf8"));
+  /** Same measures as the recorder, on the mix page. */
+  const measureMix = () => {
+    const cs = (el) => getComputedStyle(el);
+    const rect = (el) => el.getBoundingClientRect();
+    const q = (s, r = document) => r.querySelector(s);
+    const px = (v) => Math.round(parseFloat(v) * 100) / 100;
+    const font = (el) => ({ size: px(cs(el).fontSize), weight: cs(el).fontWeight, line: px(cs(el).lineHeight), color: cs(el).color });
+    const root = q("#bd-mixpage");
+    const head = q('[data-bd="page-header"]', root);
+    const holder = head.parentElement;
+    const cover = q('[data-bd-role="page-cover"]', root);
+    const title = q('[data-bd-role="page-title"]', root);
+    const sub = q('[data-testid="masthead-subtitle"]', root);
+    const meta = sub.nextElementSibling;
+    const tb = q(".bd-mp-toolbar", root);
+    const play = q(".bd-mp-play", root);
+    const tool = q(".bd-mp-tool", root);
+    const search = q(".bd-mp-search", root);
+    const grid = q('[data-bd-role="track-grid"]', root);
+    const hdr = q(".bd-mp-headrow", grid);
+    const row = grid.querySelectorAll('[data-bd-role="track-row"]')[1];
+    const g = rect(grid);
+    const content = g.width - px(cs(row.firstElementChild).paddingLeft) - px(cs(row.firstElementChild).paddingRight);
+    const cols = [...hdr.querySelectorAll('[role="columnheader"]')].map((c) => ({ label: c.textContent.trim(), x: px(rect(c).left - g.left), w: px(rect(c).width), ml: px(cs(c).marginLeft) }));
+    const thumb = q('[data-testid="cover"]', row);
+    const heart = q(".bd-mp-heart", row);
+    const check = q('[data-testid="select_button"]', row);
+    return {
+      header: { radius: px(cs(head).borderTopLeftRadius), padding: [cs(head).paddingTop, cs(head).paddingRight, cs(head).paddingBottom, cs(head).paddingLeft].map(px), gap: px(cs(head).gap), holderPadding: [px(cs(holder).paddingLeft), px(cs(holder).paddingRight)], holderMarginTop: px(cs(holder).marginTop) },
+      cover: { w: px(rect(cover).width), radius: px(cs(cover).borderTopLeftRadius), shadow: cs(cover).boxShadow },
+      title: { ...font(title), letter: px(cs(title).letterSpacing), family: cs(title).fontFamily, mt: px(cs(title).marginTop), mb: px(cs(title).marginBottom) },
+      subtitle: { ...font(sub), gap: px(cs(sub).gap), link: font(q("a", sub)) },
+      meta: { mt: px(cs(meta).marginTop), item: font(q("p", meta)), sep: getComputedStyle(meta.children[1], "::before").content, sepMargin: getComputedStyle(meta.children[1], "::before").margin },
+      toolbar: { mt: px(cs(tb.parentElement).marginTop), mb: px(cs(tb.parentElement).marginBottom), h: px(rect(tb).height), gap: px(cs(tb).gap) },
+      play: { w: px(rect(play).width), radius: px(cs(play).borderTopLeftRadius), bg: cs(play).backgroundColor, icon: px(rect(q("svg", play)).width) },
+      tool: { w: px(rect(tool).width), radius: px(cs(tool).borderTopLeftRadius), bg: cs(tool).backgroundColor, color: cs(tool).color, icon: px(rect(q("svg", tool)).width) },
+      search: { w: px(rect(search).width), h: px(rect(search).height), padLeft: px(cs(search).paddingLeft), size: px(cs(search).fontSize), weight: cs(search).fontWeight, bg: cs(search).backgroundColor, radius: px(cs(search).borderTopLeftRadius), icon: px(rect(q(".bd-mp-searchbox > svg", root)).width), iconX: px(rect(q(".bd-mp-searchbox > svg", root)).left - rect(search).left) },
+      headRow: { h: px(rect(hdr).height), padding: px(cs(hdr).paddingLeft), border: `${cs(hdr).borderBottomWidth} ${cs(hdr).borderBottomStyle} ${cs(hdr).borderBottomColor}`, label: font(q("button", hdr)) },
+      columns: { content: px(content), list: cols },
+      row: { h: px(rect(row).height), radius: px(cs(row).borderTopLeftRadius), padX: px(cs(row.firstElementChild).paddingLeft), title: font(q('[data-testid="title"]', row)), artist: font(q('[data-testid="artist"]', row)), duration: font(q('[data-testid="duration"]', row)) },
+      thumb: { w: px(rect(thumb).width), radius: px(cs(thumb).borderTopLeftRadius) },
+      heart: { w: px(rect(heart).width), icon: px(rect(q("svg", heart)).width), opacity: cs(heart).opacity },
+      check: { w: px(rect(check).width), radius: px(cs(q("span", check)).borderTopLeftRadius), border: cs(q("span", check)).borderTopWidth, opacity: cs(check).opacity }
+    };
+  };
+  /** Differences between our measures and the native ones for `keys` (0.5 px tolerance on numbers). */
+  const diff = (ours, native, keys) => {
+    const out = [];
+    const walk = (a, b, path) => {
+      if (typeof b === "number") return Math.abs((a ?? NaN) - b) > 0.5 && out.push(`${path}: ${a} ≠ ${b}`);
+      if (b && typeof b === "object" && !Array.isArray(b)) return Object.keys(b).forEach((k) => walk(a?.[k], b[k], `${path}.${k}`));
+      if (Array.isArray(b)) return b.forEach((v, i) => walk(a?.[i], v, `${path}[${i}]`));
+      if (b !== null && a !== b) out.push(`${path}: ${a} ≠ ${b}`);
+    };
+    for (const k of keys) walk(ours[k], native[k], k);
+    return out;
+  };
   const histBefore = await P(() => history.length);
   await page.locator('.bd-carousel .bd-tile[data-key="foryou"] .bd-tile-btn').focus();
   await page.keyboard.press("Enter");
-  await page.waitForSelector("#bd-mixpage .bd-mp-row[data-index]", { timeout: 6000 }).catch(() => {});
+  await page.waitForSelector('#bd-mixpage [data-bd-role="track-row"]', { timeout: 6000 }).catch(() => {});
+  await page.mouse.move(5, 300);
   const mp = await P(() => {
     const el = document.getElementById("bd-mixpage");
     if (!el) return null;
-    const r = el.getBoundingClientRect();
     return {
-      title: el.querySelector(".bd-mp-title").textContent,
-      cover: !!el.querySelector(".bd-mp-cover .bd-cover svg"),
-      withLine: el.querySelector(".bd-mp-with").textContent,
-      count: el.querySelector(".bd-mp-count").textContent,
-      rows: el.querySelectorAll(".bd-mp-rows .bd-mp-row").length,
-      heads: [...el.querySelectorAll(".bd-mp-headrow [role=columnheader]")].map((h) => h.textContent || h.getAttribute("aria-label")),
+      title: el.querySelector('[data-bd-role="page-title"]').textContent,
+      cover: !!el.querySelector('[data-bd-role="page-cover"] .bd-cover svg'),
+      withLine: el.querySelector('[data-testid="masthead-subtitle"]').textContent,
+      withLinks: el.querySelectorAll('[data-testid="masthead-subtitle"] a').length,
+      meta: [...el.querySelectorAll(".bd-mp-metalist p")].map((p) => p.textContent),
+      noClose: !el.querySelector(".bd-mp-close, .bd-mp-eyebrow, .bd-mp-foot"),
+      rows: el.querySelectorAll('[data-bd-role="track-row"]').length,
+      heads: [...el.querySelectorAll('.bd-mp-headrow [role="columnheader"]')].map((h) => h.textContent.trim() || h.querySelector("[aria-label]")?.getAttribute("aria-label") || ""),
       deezerHidden: getComputedStyle(document.getElementById("page_content")).display === "none",
       rail: getComputedStyle(document.querySelector(".css-side")).display !== "none",
-      left: Math.round(el.querySelector(".bd-mp-head").getBoundingClientRect().left),
-      railRight: Math.round(document.querySelector(".css-side").getBoundingClientRect().right),
-      card: (() => {
-        const h = el.querySelector(".bd-mp-head").getBoundingClientRect();
-        const t = el.querySelector(".bd-mp-table").getBoundingClientRect();
-        const c = el.querySelector(".bd-mp-close").getBoundingClientRect();
-        const probe = document.createElement("div");
-        probe.style.borderRadius = "var(--bd-r-dock)";
-        el.append(probe);
-        const want = getComputedStyle(probe).borderTopLeftRadius;
-        probe.remove();
-        return { edges: Math.abs(h.left - t.left) < 1 && Math.abs(h.right - t.right) < 1, radius: getComputedStyle(el.querySelector(".bd-mp-head")).borderTopLeftRadius === want && want !== "0px", closeInside: c.top >= h.top && c.right <= h.right && c.left >= h.left };
-      })(),
-      actions: [...el.querySelectorAll(".bd-mp-toolbar button")].map((b) => b.getAttribute("aria-label") || b.textContent),
+      toolbar: [...el.querySelectorAll(".bd-mp-toolbar button")].map((b) => b.getAttribute("aria-label")),
+      chip: el.querySelector(".bd-mp-actions .bd-chip.bd-explicit-toggle")?.textContent,
       search: el.querySelector(".bd-mp-search")?.placeholder,
-      why: el.querySelector(".bd-mp-foot h2")?.textContent,
-      artistLink: el.querySelector(".bd-mp-c-artist a")?.getAttribute("href"),
+      artistLink: el.querySelector('.bd-mp-c-artist a[data-testid="artist"]')?.getAttribute("href"),
+      albumLink: el.querySelector('.bd-mp-c-album a[data-testid="album"]')?.getAttribute("href"),
+      noNumbers: !el.querySelector(".bd-mp-num"),
       state: history.state?.bdMix?.kind,
       hist: history.length,
       url: location.href
     };
   });
-  check("mix page: opens on Enter, in Deezer's content area (rail kept, Deezer's content hidden)", mp && mp.deezerHidden && mp.rail && mp.left >= mp.railRight, JSON.stringify(mp && { left: mp.left, rail: mp.railRight, hidden: mp.deezerHidden }));
-  check("mix page: header with the cover, the title, “Avec …” and “N titres • duration”", mp && mp.cover && mp.title === "Pour toi" && /^Avec .+/.test(mp.withLine) && /^\d+ titres • (\d+ h )?\d+ minutes$/.test(mp.count), JSON.stringify(mp && [mp.title, mp.withLine, mp.count]));
-  check("mix page: the header is a card like our album header (table's edges, album radius, close button inside)", mp && mp.card.edges && mp.card.radius && mp.card.closeInside, JSON.stringify(mp?.card));
-  check("mix page: Play, Shuffle, Refresh, the explicit chip and the search field", mp && ["Lecture", "Lecture aléatoire", "Renouveler le mix", "Masquer les titres explicites"].every((a) => mp.actions.includes(a)) && mp.search === "Rechercher parmi les titres", JSON.stringify(mp?.actions));
-  check("mix page: the track table (Titre, heart, Artiste, Album, duration, Pop.) and “Pourquoi ce mix ?”", mp && mp.rows >= 20 && mp.heads.join("|") === "Titre|Coup de cœur|Artiste|Album|Durée|Pop." && mp.why === "Pourquoi ce mix ?", JSON.stringify(mp && [mp.rows, mp.heads, mp.why]));
+  check("mix page: opens on Enter in Deezer's content area (rail kept, Deezer's page hidden)", mp && mp.deezerHidden && mp.rail, JSON.stringify(mp && { hidden: mp.deezerHidden, rail: mp.rail }));
+  check("mix page: native header: cover, title, “Avec …” (links) and “N titres • duration”; no close button, no kicker, no footer", mp && mp.cover && mp.title === "Pour toi" && /^Avec .+/.test(mp.withLine) && mp.withLinks >= 1 && /^\d+ titres$/.test(mp.meta[0]) && /^(\d+ h )?\d+ minutes$/.test(mp.meta[1]) && mp.noClose, JSON.stringify(mp && [mp.title, mp.withLine, mp.meta, mp.noClose]));
+  check("mix page: native action bar: Play, “⋯”, the filled explicit pill, the search field", mp && mp.toolbar.join("|") === "Écouter|Afficher le menu" && mp.chip === "Masquer les titres explicites" && mp.search === "Rechercher parmi les titres", JSON.stringify(mp && [mp.toolbar, mp.chip, mp.search]));
+  check("mix page: native columns, no number column (Titre, Artiste, Album, duration, Pop., checkbox)", mp && mp.rows >= 20 && mp.noNumbers && mp.heads.join("|") === "Titre|Artiste|Album|Durée|Pop.|Tout sélectionner", JSON.stringify(mp && [mp.rows, mp.heads]));
   check("mix page: a history entry with the same URL (Deezer's router untouched)", mp && mp.state === "foryou" && mp.hist === histBefore + 1 && mp.url === "https://www.deezer.com/fr/", JSON.stringify(mp && [mp.state, mp.hist, histBefore, mp.url]));
-  check("mix page: artist names link to Deezer's own pages", mp && /^\/fr\/artist\/\d+$/.test(mp.artistLink || ""), mp?.artistLink);
-  await page.waitForFunction(() => [...document.querySelectorAll("#bd-mixpage .bd-mp-thumb img")].slice(0, 8).every((i) => i.complete), null, { timeout: 4000 }).catch(() => {});
-  await shot("reco-mixpage-dark");
-  await P(() => __betterDeezer.theme("light"));
-  await page.waitForTimeout(150);
-  await shot("reco-mixpage-light");
+  check("mix page: artist and album names link to Deezer's own pages", mp && /^\/fr\/artist\/\d+$/.test(mp.artistLink || "") && /^\/fr\/album\/\d+$/.test(mp.albumLink || ""), `${mp?.artistLink} ${mp?.albumLink}`);
+  // Same computed styles as the native page (dark, then light).
+  for (const theme of ["dark", "light"]) {
+    await P((t) => __betterDeezer.theme(t), theme);
+    await page.mouse.move(5, 300);
+    await page.waitForTimeout(200);
+    const ours = await P(measureMix);
+    // align-items: Deezer reports "flow-end", our card "flex-end": both put the text at the bottom.
+    const ref = { ...nativeRef[theme], header: { ...nativeRef[theme].header, align: null } };
+    const blocks = { header: ["header", "cover", "title", "subtitle", "meta"], "action bar": ["toolbar", "play", "tool"], search: ["search"], "column headers": ["headRow"], rows: ["row", "thumb", "heart", "check"] };
+    for (const [name, keys] of Object.entries(blocks)) {
+      const d = diff(ours, ref, keys);
+      check(`mix page = native playlist page (${theme}): ${name}`, d.length === 0, d.slice(0, 6).join(" | "));
+    }
+    // Columns: Deezer's rules at our width (artist and album 15 % of the row, 40 px columns, 32 px apart).
+    const c = ours.columns;
+    const byLabel = (l) => c.list.find((x) => x.label === l);
+    const colOk = byLabel("Titre").x === 8 && Math.abs(byLabel("Artiste").w - 0.15 * c.content) <= 0.6 && Math.abs(byLabel("Album").w - 0.15 * c.content) <= 0.6 && c.list.slice(1).every((x) => x.ml === 32) && c.list.slice(3).every((x) => x.w === 40) && nativeRef[theme].columns.list.slice(1).every((x) => x.ml === 32);
+    check(`mix page = native playlist page (${theme}): column positions follow Deezer's rules`, colOk, JSON.stringify(c.list.map((x) => [x.label, x.x, x.w, x.ml])));
+    await shot(`reco-mixpage-${theme}`);
+    // Side by side with the native page as recorded (test/fixtures/native-playlist-<theme>.jpg).
+    const mine = (await page.screenshot()).toString("base64");
+    const native = readFileSync(join(root, `test/fixtures/native-playlist-${theme}.jpg`)).toString("base64");
+    const sbs = await context.newPage();
+    await sbs.setViewportSize({ width: 1440, height: 500 });
+    await sbs.setContent(`<body style="margin:0;background:#111;color:#eee;font:600 14px system-ui;display:flex;gap:8px;padding:8px"><figure style="margin:0;flex:1"><figcaption>Mix page (fixture)</figcaption><img style="width:100%" src="data:image/png;base64,${mine}"></figure><figure style="margin:0;flex:1"><figcaption>Deezer playlist page, skinned (live, recorded)</figcaption><img style="width:100%" src="data:image/jpeg;base64,${native}"></figure></body>`);
+    await sbs.screenshot({ path: join(out, `mixpage-vs-native-${theme}.png`), fullPage: true });
+    await sbs.close();
+  }
   await P(() => __betterDeezer.theme("dark"));
-  // Play from row 3 (double-click): the whole list, from that index.
+  // Hover: Deezer's row hover, the cover's play button, heart and "⋯" shown.
+  await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(2).hover();
+  await page.waitForTimeout(250);
+  const hover = await P(() => {
+    const row = document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]')[2];
+    const btn = row.querySelector(".bd-mp-thumbplay button");
+    const r = btn.getBoundingClientRect();
+    return { rowBg: getComputedStyle(row).backgroundColor, thumbPlay: { w: Math.round(r.width), bg: getComputedStyle(btn).backgroundColor, radius: parseFloat(getComputedStyle(btn).borderTopLeftRadius) }, heartOpacity: getComputedStyle(row.querySelector(".bd-mp-heart")).opacity, playVisible: getComputedStyle(row.querySelector(".bd-mp-thumbplay")).opacity };
+  });
+  const hd = diff(hover, nativeRef.dark.hover, ["rowBg", "thumbPlay", "heartOpacity"]);
+  check("mix page = native playlist page: row hover (background, the cover's play button, heart)", hd.length === 0 && hover.playVisible === "1", hd.join(" | "));
+  // Play from row 3 (double-click): the whole list from that index, the row lit like Deezer's, with the equalizer.
   await P(() => (__player.calls.length = 0));
-  const row3 = await P(() => document.querySelectorAll("#bd-mixpage .bd-mp-rows .bd-mp-row")[2].dataset.id);
-  await page.locator("#bd-mixpage .bd-mp-rows .bd-mp-row").nth(2).locator(".bd-mp-c-dur").dblclick();
-  await page.waitForFunction((id) => __player.calls.some((c) => !c.addQueue) && document.querySelector(`#bd-mixpage .bd-mp-row[data-id="${id}"][data-playing]`), row3, { timeout: 6000 }).catch(() => {});
-  const fromRow = await P((id) => ({ call: __player.calls.find((c) => !c.addQueue), cur: dzPlayer.getCurrentSong()?.SNG_ID, rows: document.querySelectorAll("#bd-mixpage .bd-mp-rows .bd-mp-row").length, lit: [...document.querySelectorAll("#bd-mixpage .bd-mp-row[data-playing]")].map((r) => r.dataset.id), id }), row3);
+  const row3 = await P(() => document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]')[2].dataset.id);
+  await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(2).locator('[data-testid="duration"]').dblclick();
+  await page.waitForFunction((id) => __player.calls.some((c) => !c.addQueue) && document.querySelector(`#bd-mixpage [data-bd-role="track-row"][data-id="${id}"][data-bd-playing="true"]`), row3, { timeout: 6000 }).catch(() => {});
+  await page.mouse.move(5, 300);
+  await page.waitForFunction((id) => document.querySelector(`#bd-mixpage [data-bd-role="track-row"][data-id="${id}"][data-bd-state="playing"]`), row3, { timeout: 4000 }).catch(() => {});
+  await page.waitForTimeout(400); // colors ease in
+  const fromRow = await P((id) => {
+    const lit = [...document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"][data-bd-playing="true"]')];
+    const r = lit[0];
+    return { call: __player.calls.find((c) => !c.addQueue), cur: dzPlayer.getCurrentSong()?.SNG_ID, rows: document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]').length, lit: lit.map((x) => x.dataset.id), id, playing: r && { bg: getComputedStyle(r).backgroundColor, title: getComputedStyle(r.querySelector('[data-testid="title"]')).color, artist: getComputedStyle(r.querySelector('[data-testid="artist"]')).color, thumbPlay: getComputedStyle(r.querySelector(".bd-mp-thumbplay")).opacity, eq: getComputedStyle(r.querySelector(".bd-mp-thumbplay .bd-eq")).display } };
+  }, row3);
   check("mix page: double-click on row 3 plays the mix from that row (dzPlayer.play index 2)", fromRow.call?.index === 2 && fromRow.call.id.length === fromRow.rows && fromRow.cur === row3, JSON.stringify({ index: fromRow.call?.index, n: fromRow.call?.id.length, rows: fromRow.rows, cur: fromRow.cur, row3 }));
-  check("mix page: the playing row is highlighted", fromRow.lit.length === 1 && fromRow.lit[0] === row3, JSON.stringify(fromRow.lit));
-  // The same through the extension's page bridge: the row play button, row 5.
+  const pd = fromRow.playing ? diff(fromRow.playing, nativeRef.dark.playing, ["bg", "title", "artist", "thumbPlay"]) : ["no playing row"];
+  check("mix page = native playlist page: the playing row (background, accent title and artist), with the equalizer", fromRow.lit.length === 1 && fromRow.lit[0] === row3 && pd.length === 0 && fromRow.playing.eq === "flex", JSON.stringify({ lit: fromRow.lit, pd, eq: fromRow.playing?.eq }));
+  // The cover's play button on the playing row pauses / resumes (Deezer's play button); the big Play too.
+  await P(() => (window.__plays = 0));
+  await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(2).hover();
+  await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(2).locator(".bd-mp-thumbplay button").click();
+  await page.waitForTimeout(250);
+  await page.locator("#bd-mixpage .bd-mp-play").click();
+  await page.waitForTimeout(250);
+  check("mix page: on the playing mix, the row's play button and the big Play pause / resume (Deezer's own button)", (await P(() => window.__plays)) === 2 && (await P(() => __player.calls.filter((c) => !c.addQueue).length)) === 1);
+  // The cover's play button of another row (extension bridge): plays from that row.
   await P(() => localStorage.setItem("bd:dz:bridge", "1"));
   await page.addScriptTag({ path: join(root, "extension/page-bridge.js") });
   await P(() => (__player.calls.length = 0));
-  await page.locator("#bd-mixpage .bd-mp-rows .bd-mp-row").nth(4).hover();
-  await page.locator("#bd-mixpage .bd-mp-rows .bd-mp-row").nth(4).locator(".bd-mp-rowplay").click();
+  await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(4).hover();
+  await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(4).locator(".bd-mp-thumbplay button").click();
   await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 6000 }).catch(() => {});
-  check("mix page (extension bridge): the row's play button plays from row 5", (await P(() => __player.calls.find((c) => !c.addQueue)?.index)) === 4);
+  check("mix page (extension bridge): a row's cover play button plays from that row", (await P(() => __player.calls.find((c) => !c.addQueue)?.index)) === 4);
   await P(() => localStorage.removeItem("bd:dz:bridge"));
-  // Filter.
-  const firstArtist = await P(() => document.querySelector("#bd-mixpage .bd-mp-rows .bd-mp-c-artist").textContent);
+  // Enter on a focused row plays it.
+  await P(() => (__player.calls.length = 0));
+  await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(6).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 6000 }).catch(() => {});
+  check("mix page: Enter on a focused row plays from it", (await P(() => __player.calls.find((c) => !c.addQueue)?.index)) === 6);
+  // "Hide explicit tracks": the rows and what plays.
+  const expl = await P(() => ({ total: document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]').length, explicit: document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"][data-explicit="true"]').length, badge: !!document.querySelector('#bd-mixpage [data-explicit="true"] [data-testid="ExplicitIcon"]') }));
+  await page.click("#bd-mixpage .bd-explicit-toggle");
+  await P(() => (__player.calls.length = 0));
+  await page.locator('#bd-mixpage [data-bd-role="track-row"]').first().locator('[data-testid="duration"]').dblclick();
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 6000 }).catch(() => {});
+  const hidden = await P(() => ({ rows: document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]').length, explicitLeft: document.querySelectorAll('#bd-mixpage [data-explicit="true"]').length, queued: __player.calls.find((c) => !c.addQueue)?.id.length, pressed: document.querySelector("#bd-mixpage .bd-explicit-toggle").getAttribute("aria-pressed") }));
+  check("mix page: “Hide explicit tracks” takes them out of the rows and of what plays", expl.explicit > 0 && expl.badge && hidden.pressed === "true" && hidden.explicitLeft === 0 && hidden.rows === expl.total - expl.explicit && hidden.queued === hidden.rows, JSON.stringify({ expl, hidden }));
+  await page.click("#bd-mixpage .bd-explicit-toggle");
+  // Search: rows filter live.
+  const firstArtist = await P(() => document.querySelector('#bd-mixpage [data-bd-role="track-row"] [data-testid="artist"]').textContent);
   await page.fill("#bd-mixpage .bd-mp-search", firstArtist);
-  const filtered = await P((a) => [...document.querySelectorAll("#bd-mixpage .bd-mp-rows .bd-mp-row")].map((r) => r.querySelector(".bd-mp-c-artist").textContent + " " + r.querySelector(".bd-mp-name").textContent + " " + r.querySelector(".bd-mp-c-album").textContent), firstArtist);
-  check("mix page: the search field filters the rows", filtered.length >= 1 && filtered.length < mp.rows && filtered.every((t) => t.toLowerCase().includes(firstArtist.toLowerCase())), `${filtered.length}/${mp.rows}`);
+  const filtered = await P(() => [...document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]')].map((r) => r.textContent));
+  check("mix page: the search field filters the rows as you type", filtered.length >= 1 && filtered.length < mp.rows && filtered.every((t) => t.toLowerCase().includes(firstArtist.toLowerCase())), `${filtered.length}/${mp.rows}`);
   await page.fill("#bd-mixpage .bd-mp-search", "");
-  // Row menu.
-  await page.locator("#bd-mixpage .bd-mp-rows .bd-mp-row").first().hover();
-  await page.locator("#bd-mixpage .bd-mp-rows .bd-mp-row").first().locator(".bd-mp-more").click();
-  const menu = await P(() => [...document.querySelectorAll("#bd-mp-menu .bd-mix-menu-label")].map((l) => l.textContent));
-  check("mix page: the row menu (Plus / Moins comme ça, Retirer du mix, Pourquoi ce titre ?, album, artiste)", ["Plus comme ça", "Moins comme ça", "Retirer du mix", "Pourquoi ce titre ?", "Aller à l'artiste"].every((l) => menu.includes(l)), menu.join(" | "));
-  const removedId = await P(() => document.querySelector("#bd-mixpage .bd-mp-rows .bd-mp-row").dataset.id);
-  await page.locator("#bd-mp-menu .bd-mix-menu-btn", { hasText: "Retirer du mix" }).click();
-  check("mix page: “Retirer du mix” removes the row", await P((id) => !document.querySelector(`#bd-mixpage .bd-mp-rows .bd-mp-row[data-id="${id}"]`) && !document.getElementById("bd-mp-menu"), removedId));
-  // Heart: the real state (read-only list), a write only from a real click, logged in.
+  // Sort like Deezer's headers: A→Z, Z→A, then the mix's own order.
+  const titles = () => P(() => [...document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"] [data-testid="title"]')].map((t) => t.textContent));
+  const original = await titles();
+  const coll = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
+  await page.locator("#bd-mixpage .bd-mp-headrow button", { hasText: "Titre" }).click();
+  const asc = await titles();
+  await page.locator("#bd-mixpage .bd-mp-headrow button", { hasText: "Titre" }).click();
+  const desc = await titles();
+  const ariaDesc = await P(() => document.querySelector("#bd-mixpage .bd-mp-c-title[role=columnheader]").getAttribute("aria-sort"));
+  await page.locator("#bd-mixpage .bd-mp-headrow button", { hasText: "Titre" }).click();
+  const back = await titles();
+  check("mix page: the Title header sorts A→Z, then Z→A, then back to the mix order (like Deezer's)", JSON.stringify(asc) === JSON.stringify([...original].sort(coll.compare)) && JSON.stringify(desc) === JSON.stringify([...original].sort(coll.compare).reverse()) && ariaDesc === "descending" && JSON.stringify(back) === JSON.stringify(original), `${asc.slice(0, 2)} / ${desc.slice(0, 2)} / ${ariaDesc}`);
+  await page.locator("#bd-mixpage .bd-mp-headrow button", { hasText: "Durée" }).click().catch(() => page.locator('#bd-mixpage .bd-mp-headrow button[aria-label="Durée"]').click());
+  const durs = await P(() => [...document.querySelectorAll('#bd-mixpage [data-testid="duration"]')].map((d) => d.textContent));
+  check("mix page: the duration header sorts too", durs.every((d, i) => !i || d >= durs[i - 1]), durs.slice(0, 4).join(","));
+  await page.locator('#bd-mixpage .bd-mp-headrow button[aria-label="Durée"]').click();
+  await page.locator('#bd-mixpage .bd-mp-headrow button[aria-label="Durée"]').click();
+  // Checkboxes: select two rows, the header's "⋯" offers the bulk actions; "Add to queue" queues both.
+  for (const n of [1, 3]) {
+    await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(n).hover();
+    await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(n).locator('[data-testid="select_button"]').click();
+  }
+  const sel = await P(() => ({ ids: [...document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"][aria-selected="true"]')].map((r) => r.dataset.id), bulk: !!document.querySelector("#bd-mixpage .bd-mp-headrow .bd-mp-bulk"), head: document.querySelector('#bd-mixpage .bd-mp-headrow [data-testid="select_button"]').getAttribute("aria-checked") }));
+  await page.click("#bd-mixpage .bd-mp-headrow .bd-mp-bulk");
+  const bulkLabels = await P(() => [...document.querySelectorAll("#bd-mp-menu .bd-mp-menu-item")].map((b) => b.textContent));
+  await P(() => (__player.calls.length = 0));
+  await page.locator("#bd-mp-menu .bd-mp-menu-item", { hasText: "Ajouter à la file d'attente" }).click();
+  await page.waitForFunction(() => __player.calls.some((c) => c.addQueue), null, { timeout: 6000 }).catch(() => {});
+  const bulkCall = await P(() => __player.calls.find((c) => c.addQueue));
+  check("mix page: checkboxes select rows; the header “⋯” has the bulk actions; Add to queue queues the selection", sel.ids.length === 2 && sel.bulk && sel.head === "mixed" && ["Écouter juste après", "Ajouter à la file d'attente", "Ajouter à mes favoris", "Ajouter à une playlist...", "Retirer du mix"].every((l) => bulkLabels.includes(l)) && bulkCall?.id.join() === sel.ids.join(), JSON.stringify({ sel, bulkLabels, ids: bulkCall?.id }));
+  await page.locator('#bd-mixpage .bd-mp-headrow [data-testid="select_button"]').click(); // clears the selection
+  // The track menu: Deezer's menu look and order, every item does its job.
+  const openMenu = async (n) => {
+    await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(n).hover();
+    await page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(n).locator(".bd-mp-more").click();
+    await page.waitForSelector("#bd-mp-menu .bd-mp-menu-item", { timeout: 3000 }).catch(() => {});
+  };
+  await openMenu(0);
+  const menu = await P(() => {
+    const m = document.getElementById("bd-mp-menu");
+    const cs = getComputedStyle(m);
+    const it = m.querySelector(".bd-mp-menu-item");
+    const sep = m.querySelector(".bd-mp-menu-sep");
+    const groups = [];
+    let cur = [];
+    for (const el of m.children) {
+      if (el.matches(".bd-mp-menu-sep")) (groups.push(cur), (cur = []));
+      else cur.push(el.textContent);
+    }
+    groups.push(cur);
+    return {
+      groups,
+      m: { w: Math.round(m.getBoundingClientRect().width), padding: parseFloat(cs.paddingTop), radius: parseFloat(cs.borderTopLeftRadius), bg: cs.backgroundColor, border: `${cs.borderTopWidth} ${cs.borderTopColor}`, shadow: cs.boxShadow, item: { h: Math.round(it.getBoundingClientRect().height), padLeft: parseFloat(getComputedStyle(it).paddingLeft), size: parseFloat(getComputedStyle(it).fontSize), weight: getComputedStyle(it).fontWeight, gap: parseFloat(getComputedStyle(it).gap), radius: parseFloat(getComputedStyle(it).borderTopLeftRadius), color: getComputedStyle(it).color, icon: Math.round(it.querySelector("svg").getBoundingClientRect().width) } },
+      sep: { h: Math.round(sep.getBoundingClientRect().height), margin: getComputedStyle(sep).marginTop }
+    };
+  });
+  const md = diff(menu.m, nativeRef.dark.menu, ["w", "padding", "radius", "bg", "border", "shadow", "item"]);
+  check("mix page = native track menu: size, padding, radius, 40 px items, 24 px icons, 16 px text, 1 px separators", md.length === 0 && menu.sep.h === 1 && menu.sep.margin === "4px", md.slice(0, 6).join(" | ") + JSON.stringify(menu.sep));
+  check("mix page: track menu groups in order (mix from…; Deezer's own actions; ours)", JSON.stringify(menu.groups) === JSON.stringify([["Mix depuis ce titre", "Mix depuis l'artiste"], ["Écouter juste après", "Ajouter à la file d'attente", "Ajouter à mes favoris", "Ajouter à une playlist...", "Partager", "Aller à l'album", "Aller à l'artiste"], ["Plus comme ça", "Moins comme ça", "Retirer du mix", "Pourquoi ce titre ?"]]), JSON.stringify(menu.groups));
+  await page.screenshot({ path: join(out, "reco-mixpage-menu.png") });
+  const item = async (n, label) => {
+    await openMenu(n);
+    await page.locator("#bd-mp-menu .bd-mp-menu-item", { hasText: label }).first().click();
+  };
+  await P(() => (__player.calls.length = 0));
+  await item(0, "Écouter juste après");
+  await page.waitForFunction(() => __player.calls.some((c) => c.addQueue), null, { timeout: 6000 }).catch(() => {});
+  check("track menu: Play next inserts right after the playing track", await P(() => { const c = __player.calls.find((x) => x.addQueue); return c && c.insertIndex === undefined && c.id.length === 1; }));
+  await P(() => (__player.calls.length = 0));
+  await item(0, "Ajouter à la file d'attente");
+  await page.waitForFunction(() => __player.calls.some((c) => c.addQueue), null, { timeout: 6000 }).catch(() => {});
+  check("track menu: Add to queue appends at the end", await P(() => { const c = __player.calls.find((x) => x.addQueue); return c && c.insertIndex !== undefined && c.id.length === 1; }));
+  await P(() => { window.__copied = null; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => (window.__copied = t) } }); });
+  await item(0, "Partager");
+  await page.waitForTimeout(150);
+  check("track menu: Share copies the track's link", await P(() => /^https:\/\/www\.deezer\.com\/track\/\d+$/.test(window.__copied || "")));
+  await item(0, "Pourquoi ce titre ?");
+  await page.waitForTimeout(200);
+  check("track menu: Why this track? explains it", await P(() => (document.querySelector(".bd-reco-toast")?.textContent || "").length > 10));
+  const rowsBefore = await P(() => document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]').length);
+  const removedId = await P(() => document.querySelector('#bd-mixpage [data-bd-role="track-row"]').dataset.id);
+  await item(0, "Retirer du mix");
+  check("track menu: Remove from the mix removes the row", await P((a) => !document.querySelector(`#bd-mixpage [data-bd-role="track-row"][data-id="${a.id}"]`) && document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]').length === a.n - 1, { id: removedId, n: rowsBefore }));
+  const lessArtist = await P(() => document.querySelector('#bd-mixpage [data-bd-role="track-row"] [data-testid="artist"]').textContent);
+  await item(0, "Moins comme ça");
+  check("track menu: Less like this takes the artist out of the page and the mixes", await P((a) => ![...document.querySelectorAll('#bd-mixpage [data-testid="artist"]')].some((x) => x.textContent === a) && Object.values(JSON.parse(localStorage.getItem("bd:reco:less") || "{}")).some((t) => t > Date.now()), lessArtist));
+  await P(() => (__player.calls.length = 0));
+  await item(0, "Plus comme ça");
+  await page.waitForFunction(() => /proches|Rien de proche/.test(document.querySelector(".bd-reco-toast")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
+  check("track menu: More like this answers (close tracks next, or nothing close)", await P(() => /proches|Rien de proche/.test(document.querySelector(".bd-reco-toast")?.textContent || "")));
+  // Favorites and playlists: writes only from a real click, logged in, optimistic with a revert on failure.
   const writesBefore = gwCalls.filter((m) => m === "song.addFavorites" || m === "song.removeFavorites").length;
   const synthetic = await P(() => __betterDeezer.reco.gwWrite("song.addFavorites", { IDS: ["3135556"] }, new MouseEvent("click")).then(() => "sent", (e) => e.message));
   check("heart: a write without a trusted click is refused before any request", /user click/.test(synthetic) && gwCalls.filter((m) => m === "song.addFavorites").length === writesBefore, synthetic);
   gw.user = 4242;
-  await page.locator("#bd-mixpage .bd-mp-rows .bd-mp-row").nth(1).locator(".bd-mp-heart").click();
-  await page.waitForFunction(() => document.querySelectorAll("#bd-mixpage .bd-mp-heart[aria-pressed=true]").length >= 1, null, { timeout: 3000 }).catch(() => {});
-  await page.waitForTimeout(300);
-  const heart = await P(() => document.querySelectorAll("#bd-mixpage .bd-mp-rows .bd-mp-row")[1].querySelector(".bd-mp-heart").getAttribute("aria-pressed"));
-  check("heart: a user click adds the favorite with Deezer's own call (song.addFavorites)", heart === "true" && gwCalls.filter((m) => m === "song.addFavorites").length === writesBefore + 1, `${heart} ${gwCalls.slice(-3).join(",")}`);
+  // A row that is not a favorite yet (the log's liked tracks show a full heart).
+  const hn = await P(() => [...document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]')].findIndex((r) => r.querySelector(".bd-mp-heart").getAttribute("aria-pressed") === "false"));
+  const heartRow = () => page.locator('#bd-mixpage [data-bd-role="track-row"]').nth(hn);
+  await heartRow().hover();
+  await P(() => { window.__toasts = []; new MutationObserver(() => { const t = document.querySelector(".bd-reco-toast")?.textContent; if (t && window.__toasts[window.__toasts.length - 1] !== t) window.__toasts.push(t); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+  await heartRow().locator(".bd-mp-heart").click();
+  await page.waitForTimeout(400);
+  const heart = await P((n) => { const b = document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]')[n].querySelector(".bd-mp-heart"); return { toasts: window.__toasts, pressed: b.getAttribute("aria-pressed"), icon: b.querySelector("svg").dataset.testid, color: getComputedStyle(b.querySelector("svg")).color, accent: getComputedStyle(document.documentElement).getPropertyValue("--bd-accent").trim(), visible: getComputedStyle(b).opacity }; }, hn);
+  check("heart: a click adds the favorite with Deezer's own call; the heart fills in the accent", heart.pressed === "true" && heart.icon === "HeartFilledIcon" && heart.color === "rgb(162, 56, 255)" && gwCalls.filter((m) => m === "song.addFavorites").length === writesBefore + 1, JSON.stringify(heart));
+  gw.failWrites = true;
+  await heartRow().hover();
+  await heartRow().locator(".bd-mp-heart").click();
+  await page.waitForTimeout(500);
+  check("heart: when Deezer refuses, the heart goes back and a message says so", await P((n) => document.querySelectorAll('#bd-mixpage [data-bd-role="track-row"]')[n].querySelector(".bd-mp-heart").getAttribute("aria-pressed") === "true" && window.__toasts.some((t) => /non enregistré/.test(t)), hn));
+  gw.failWrites = false;
+  await openMenu(hn);
+  check("track menu: a favorite offers “Retirer de mes favoris”", await P(() => [...document.querySelectorAll("#bd-mp-menu .bd-mp-menu-item")].some((b) => b.textContent === "Retirer de mes favoris")));
+  await page.keyboard.press("Escape");
+  await item(2, "Ajouter à une playlist...");
+  await page.waitForSelector("#bd-mp-menu .bd-mp-menu-back", { timeout: 4000 }).catch(() => {});
+  const lists = await P(() => [...document.querySelectorAll("#bd-mp-menu .bd-mp-menu-item")].map((b) => b.textContent));
+  await page.locator("#bd-mp-menu .bd-mp-menu-item", { hasText: "Ma playlist" }).click();
+  await page.waitForTimeout(400);
+  check("track menu: Add to playlist lists your own playlists (Back first) and adds with Deezer's playlist.addSongs", lists.join("|") === "Retour|Ma playlist" && gwCalls.filter((m) => m === "playlist.addSongs").length === 1 && /Ajouté à Ma playlist/.test(await P(() => document.querySelector(".bd-reco-toast")?.textContent || "")), JSON.stringify({ lists, calls: gwCalls.slice(-3) }));
   gw.user = 0;
+  // Mix from this track: a new mix starts.
+  await P(() => (__player.calls.length = 0));
+  await item(3, "Mix depuis ce titre");
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 8000 }).catch(() => {});
+  check("track menu: Mix from this track starts a mix", await P(() => __player.calls.some((c) => !c.addQueue && c.id.length >= 10)));
   // Back closes, Forward reopens, Escape closes.
   await page.goBack();
   await page.waitForTimeout(200);
   const afterBack = await P(() => ({ page: !!document.getElementById("bd-mixpage"), shown: getComputedStyle(document.getElementById("page_content")).display !== "none", url: location.href }));
   check("mix page: Back closes it and shows Deezer's page again", !afterBack.page && afterBack.shown && afterBack.url === "https://www.deezer.com/fr/", JSON.stringify(afterBack));
   await page.goForward();
-  await page.waitForSelector("#bd-mixpage .bd-mp-row[data-index]", { timeout: 4000 }).catch(() => {});
-  check("mix page: Forward reopens it", await P(() => !!document.getElementById("bd-mixpage") && document.querySelector(".bd-mp-title").textContent === "Pour toi"));
+  await page.waitForSelector('#bd-mixpage [data-bd-role="track-row"]', { timeout: 4000 }).catch(() => {});
+  check("mix page: Forward reopens it", await P(() => !!document.getElementById("bd-mixpage") && document.querySelector('#bd-mixpage [data-bd-role="page-title"]').textContent === "Pour toi"));
   await page.locator("#bd-mixpage .bd-mp-play").focus();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
   check("mix page: Escape closes it (and leaves its history entry)", await P((n) => !document.getElementById("bd-mixpage") && !history.state?.bdMix && history.length === n + 1, histBefore));
-  // A native link leaves the page cleanly.
+  // The track menu's "Go to artist", and a native link: both leave the page cleanly.
   await page.locator('.bd-carousel .bd-tile[data-key="foryou"] .bd-tile-btn').click();
-  await page.waitForSelector("#bd-mixpage .bd-mp-c-artist a", { timeout: 4000 }).catch(() => {});
+  await page.waitForSelector('#bd-mixpage [data-bd-role="track-row"]', { timeout: 4000 }).catch(() => {});
+  const goArtist = await P(() => document.querySelector('#bd-mixpage [data-bd-role="track-row"] [data-testid="artist"]').getAttribute("href"));
+  await item(0, "Aller à l'artiste");
+  await page.waitForTimeout(200);
+  check("track menu: Go to artist closes the page and opens Deezer's artist page", await P((h) => !document.getElementById("bd-mixpage") && location.pathname === h, goArtist));
+  await page.goto("https://www.deezer.com/fr/");
+  await page.waitForSelector('.bd-carousel .bd-tile[data-key="foryou"]', { timeout: 8000 }).catch(() => {});
+  await page.locator('.bd-carousel .bd-tile[data-key="foryou"] .bd-tile-btn').click();
+  await page.waitForSelector('#bd-mixpage .bd-mp-c-artist a', { timeout: 6000 }).catch(() => {});
   const artistHref = await P(() => document.querySelector("#bd-mixpage .bd-mp-c-artist a").getAttribute("href"));
   await page.locator("#bd-mixpage .bd-mp-c-artist a").first().click();
   await page.waitForTimeout(200);
@@ -1164,7 +1398,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.goto("https://www.deezer.com/#/fr/");
   await page.waitForSelector('.bd-carousel .bd-tile[data-key="foryou"]', { timeout: 8000 }).catch(() => {});
   await page.locator('.bd-carousel .bd-tile[data-key="foryou"] .bd-tile-btn').click();
-  await page.waitForSelector("#bd-mixpage .bd-mp-row[data-index]", { timeout: 8000 }).catch(() => {});
+  await page.waitForSelector('#bd-mixpage [data-bd-role="track-row"]', { timeout: 8000 }).catch(() => {});
   const hashOpen = await P(() => ({ page: !!document.getElementById("bd-mixpage"), hash: location.hash, link: document.querySelector("#bd-mixpage .bd-mp-c-artist a")?.getAttribute("href") }));
   check("hash routing: the page opens, the URL keeps its hash, links are #/fr/artist/…", hashOpen.page && hashOpen.hash === "#/fr/" && /^#\/fr\/artist\/\d+$/.test(hashOpen.link || ""), JSON.stringify(hashOpen));
   await page.goBack();
@@ -1250,7 +1484,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   // gw-light is read-only by construction.
   const refused = await P(() => __betterDeezer.reco.gw("song.addFavorites").then(() => "sent", (e) => e.message));
   check("gw-light: a write method is refused before any request", /not allowed/.test(refused) && gwCalls.filter((m) => m === "song.addFavorites").length === 1 /* the heart click only */, refused);
-  check("gw-light: only allowlisted reads were ever called, plus the one heart write from a click", gwCalls.every((m) => ["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix", "song.getFavoriteIds"].includes(m) || m === "song.addFavorites") && gwCalls.filter((m) => m === "song.addFavorites").length === 1, [...new Set(gwCalls)].join(","));
+  check("gw-light: only allowlisted reads, plus the writes of our clicks (heart ×2 incl. the refused one, one playlist add)", gwCalls.every((m) => ["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix", "song.getFavoriteIds", "song.addFavorites", "song.removeFavorites", "playlist.addSongs"].includes(m)) && gwCalls.filter((m) => /Favorites$/.test(m)).length === 2 && gwCalls.filter((m) => m === "playlist.addSongs").length === 1, [...new Set(gwCalls)].join(","));
   const tm = await P(async () => {
     const r = await __betterDeezer.reco.mix("track", { id: "3135556", title: "One More Time", artistId: "27", artist: "Daft Punk" });
     const t = r.tracks.find((x) => x.generator === "g4");

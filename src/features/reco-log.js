@@ -163,10 +163,11 @@ BD.recoLog = {
 
   /**
    * The only writes, separate from the reads and never used automatically: the
-   * heart of the mix page, the same calls as Deezer's own heart. gwWrite() takes
+   * mix page's heart and "Add to favorites" (Deezer's own heart calls) and "Add
+   * to a playlist" (Deezer's own playlist.addSongs). gwWrite() takes
    * the click event and refuses anything but a trusted user click.
    */
-  GW_WRITE: new Set(["song.addFavorites", "song.removeFavorites"]),
+  GW_WRITE: new Set(["song.addFavorites", "song.removeFavorites", "playlist.addSongs"]),
 
   async gwWrite(method, params, event) {
     if (!this.GW_WRITE.has(method)) throw new Error(`gw-light write not allowed: ${method}`);
