@@ -195,13 +195,13 @@ BD.feature({
     });
     this.order(sections);
 
-    const first = sections[0]?.el;
+    const first = sections.find((s) => !s.el.closest("[data-bd-own]"))?.el;
     if (!first) return;
     const name = (BD.q('[data-testid="topbar-profile"] img')?.getAttribute("alt") || "").trim();
     const text = name ? `${this.greeting()}, ${name}` : this.greeting();
     let greeting = old;
-    // Better Deezer Mix blocks (features/reco.js) may sit between the greeting and the first section.
-    const after = first.previousElementSibling?.matches(".bd-mix-home") ? first.previousElementSibling : first;
+    // The greeting goes before the first section (our own Better Deezer Mix sections come after it).
+    const after = first;
     if (!greeting || greeting.nextElementSibling !== after) {
       old?.remove();
       const date = new Date().toLocaleDateString(BD.locale(), { weekday: "long", day: "numeric", month: "long" });

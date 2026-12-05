@@ -99,7 +99,7 @@ Everything is set in the **Better Deezer settings**: `Ctrl ,` (`⌘ ,` on Mac), 
 - `Q` opens the queue
 
 ### 🎧 Better Deezer Mix
-- **Mixes made on your device**, from what you play, skip and like: *For you*, *Discovery* and *Rediscover* on the home page, "Better Deezer Mix from this track / artist" in track menus, a button on artist pages
+- **Mixes made on your device**, from what you play, skip and like: home sections that look like Deezer's own (*For you*, *Your daily mixes*, *By mood*), a page for each mix, "Better Deezer Mix from this track / artist" in track menus, a button on artist pages
 - Played in batches of 20 through Deezer's queue; the next batch comes as you listen and takes your last skips and likes into account
 - **"Why this track?"** in the Now playing view: "Close to Niska and Dadju, which you often play in the evening · found by Deezer", with **Less like this** / **More like this**
 - **Daily mixes** (your artists grouped by taste), **Weekly discoveries** (30 new tracks every Monday) and **mood** tiles (Chill, Focus, Energy, Party, Night) on the home page; the mix also reacts to your skips within the session

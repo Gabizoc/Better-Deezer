@@ -7,8 +7,9 @@
  *                        a mix cover in the app's look (store/social-preview.png):
  *                        a surface, 2–4 thin concentric arcs placed from a seed (so
  *                        each cover differs but stays calm), the mix name large in
- *                        the display font, and for daily mixes a row of 3 artist
- *                        avatars. Moods and the main kinds carry their own line
+ *                        the display font. Daily mixes show their 3 artists' photos
+ *                        large, top right, and take their color from the lead
+ *                        artist's photo (BD.mixArt.tint). Moods and the main kinds carry their own line
  *                        icon top left, in the accent (then the arcs stay neutral);
  *                        the others carry the mark there.
  *  BD.mixArt.icon(name)  those icons: 24 grid, stroke 1.75, round caps, currentColor.
@@ -46,12 +47,14 @@ BD.mixArt = {
    * Arcs of a cover, in a 100×100 box: [{ cx, cy, r }] plus which one is the
    * accent, and an optional dot. Moods have their own composition.
    */
-  arcs(kind, mood, seed, neutral = false) {
+  arcs(kind, mood, seed, neutral = false, photos = false) {
     const r = this.rng(`${kind}|${mood || ""}|${seed}`);
     const jitter = (v, d) => v + (r() - 0.5) * d;
     const ring = (cx, cy, radii) => radii.map((rad) => ({ cx, cy, r: rad }));
     let list;
     let dot = null;
+    // Daily mixes: the photos bring the color; two quiet rings from the top right corner behind them.
+    if (photos) return { list: ring(jitter(97, 2), jitter(3, 2), [29, 37]), accent: -1, dot: null };
     switch (mood) {
       case "chill": // wide, soft
         list = ring(jitter(55, 20), jitter(120, 10), [44, 62, 80]);
@@ -215,16 +218,76 @@ BD.mixArt = {
     return 7;
   },
 
+  /** Dominant colors of artist photos, by artist id (this page load). */
+  tints: new Map(),
+
+  /**
+   * The dominant color of an artist's photo, "rgb(r, g, b)", or null. Read on a
+   * small canvas from Deezer's image (its CDN allows deezer.com to read it); a
+   * photo that cannot be read (tainted, failed) gives null: the neutral surface.
+   * Colorful pixels count more than greys, so a portrait on white gives its color.
+   */
+  tint(id) {
+    id = String(id || "");
+    if (!id) return Promise.resolve(null);
+    if (!this.tints.has(id))
+      this.tints.set(
+        id,
+        new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.decoding = "async";
+          const done = (v) => resolve(v);
+          img.onerror = () => done(null);
+          img.onload = () => {
+            try {
+              const c = document.createElement("canvas");
+              c.width = c.height = 16;
+              const ctx = c.getContext("2d", { willReadFrequently: true });
+              ctx.drawImage(img, 0, 0, 16, 16);
+              const px = ctx.getImageData(0, 0, 16, 16).data;
+              let r = 0, g = 0, b = 0, w = 0;
+              for (let i = 0; i < px.length; i += 4) {
+                const max = Math.max(px[i], px[i + 1], px[i + 2]);
+                const min = Math.min(px[i], px[i + 1], px[i + 2]);
+                const weight = 0.08 + (max ? (max - min) / max : 0) * (max > 24 ? 1 : 0.2);
+                r += px[i] * weight;
+                g += px[i + 1] * weight;
+                b += px[i + 2] * weight;
+                w += weight;
+              }
+              done(w ? `rgb(${Math.round(r / w)}, ${Math.round(g / w)}, ${Math.round(b / w)})` : null);
+            } catch {
+              done(null); // tainted canvas: no color, the neutral surface stays
+            }
+          };
+          img.src = `https://api.deezer.com/artist/${id}/image?size=small`;
+        })
+      );
+    return this.tints.get(id);
+  },
+
+  /** An artist's photo for a cover (Deezer's big size for the lead), or initials on a token disc. */
+  photo(a, lead) {
+    const initial = BD.h("span", { class: "bd-cover-initial" }, (a.name || "?").trim().slice(0, 1).toUpperCase());
+    const src = a.id ? `https://api.deezer.com/artist/${a.id}/image?size=${lead ? "big" : "medium"}` : a.picture;
+    if (!src) return initial;
+    const img = BD.h("img", { src, alt: "", loading: "lazy", decoding: "async", class: "bd-cover-avatar" });
+    img.addEventListener("error", () => img.replaceWith(initial));
+    return img;
+  },
+
   cover({ kind = "foryou", mood = "", title = "", eyebrow = "", seed = "", avatars = [], titleSize = 0 } = {}) {
-    const iconName = avatars.length ? "" : this.iconFor(kind, mood);
-    const { list, accent, dot } = this.arcs(kind, mood, seed || title, Boolean(iconName));
+    const photos = avatars.length > 0;
+    const iconName = photos ? "" : this.iconFor(kind, mood);
+    const { list, accent, dot } = this.arcs(kind, mood, seed || title, Boolean(iconName), photos);
     const svg = this.el("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "xMidYMid slice", class: "bd-cover-art", "aria-hidden": "true" });
     svg.append(this.el("rect", { width: 100, height: 100, class: "bd-cover-bg" }));
     list.forEach((c, i) => svg.append(this.el("circle", { cx: c.cx.toFixed(1), cy: c.cy.toFixed(1), r: c.r.toFixed(1), class: i === accent ? "bd-cover-arc bd-cover-accent" : "bd-cover-arc" })));
     if (dot) svg.append(this.el("circle", { cx: dot.cx.toFixed(1), cy: dot.cy.toFixed(1), r: dot.r, class: "bd-cover-dot bd-cover-accent" }));
     // A row passes one size for all its tiles (long words break); alone, the largest that fits.
-    // With avatars below, a smaller title keeps the mark and the eyebrow clear.
-    const size = titleSize || Math.min(this.titleSize(title), avatars.length ? 11.5 : 17);
+    // With photos above, a smaller title keeps them clear.
+    const size = titleSize || Math.min(this.titleSize(title), photos ? 13 : 17);
     const text = titleSize ? this.hyphenate(title, size) : title;
     // Top left: the cover's icon in the accent (its one accent element), else the mark.
     // With an icon, the mark moves, small and quiet, before the eyebrow.
@@ -239,23 +302,29 @@ BD.mixArt = {
         "span",
         { class: "bd-cover-text" },
         eyebrow ? BD.h("span", { class: "bd-cover-eyebrow" }, iconName ? BD.h("span", { class: "bd-cover-eyemark" }, this.mark({ size: 0 })) : null, eyebrow) : null,
-        BD.h("span", { class: "bd-cover-title", style: `--bd-cover-title: ${size}cqw` }, text),
-        avatars.length
-          ? BD.h(
-              "span",
-              { class: "bd-cover-avatars" },
-              avatars.slice(0, 3).map((a) => {
-                const initial = BD.h("span", { class: "bd-cover-initial" }, (a.name || "?").trim().slice(0, 1).toUpperCase());
-                if (!a.picture) return initial;
-                const img = BD.h("img", { src: a.picture, alt: "", loading: "lazy", decoding: "async", class: "bd-cover-avatar" });
-                img.addEventListener("error", () => img.replaceWith(initial));
-                return img;
-              })
-            )
-          : null
+        BD.h("span", { class: "bd-cover-title", style: `--bd-cover-title: ${size}cqw` }, text)
       )
     );
-    return BD.h("span", { class: "bd-cover", "data-kind": kind, "data-mood": mood || null, "data-icon": iconName || null }, svg, face);
+    // The artists' photos, large and top right (lead in front), each cut out by a ring of the surface.
+    const cluster = photos
+      ? BD.h(
+          "span",
+          { class: "bd-cover-photos", "aria-hidden": "true" },
+          avatars
+            .slice(0, 3)
+            .map((a, i) => BD.h("span", { class: `bd-cover-photo bd-cover-photo-${i + 1}` }, this.photo(a, i === 0)))
+            .reverse() // the lead last, so it sits in front
+        )
+      : null;
+    const el = BD.h("span", { class: "bd-cover", "data-kind": kind, "data-mood": mood || null, "data-icon": iconName || null, "data-photos": photos ? String(Math.min(3, avatars.length)) : null }, svg, cluster, face);
+    // Each daily mix its own color: the lead artist's photo, with the album header's ambient recipe.
+    if (photos && avatars[0]?.id)
+      this.tint(avatars[0].id).then((rgb) => {
+        if (!rgb) return;
+        el.style.setProperty("--bd-cover-tint", rgb);
+        el.setAttribute("data-tint", "");
+      });
+    return el;
   }
 };
 

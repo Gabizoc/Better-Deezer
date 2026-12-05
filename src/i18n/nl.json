@@ -444,5 +444,12 @@
   "{n} from your Flow": "{n} uit je Flow",
   "{n} from your playlists": "{n} uit je playlists",
   "{n} from Deezer's mood radios, sorted to your taste": "{n} uit Deezers sfeerradio's, gesorteerd op je smaak",
-  "{n} by the artist it started from": "{n} van de artiest waarmee het begon"
+  "{n} by the artist it started from": "{n} van de artiest waarmee het begon",
+  "Mix settings": "Mixinstellingen",
+  "All settings": "Alle instellingen",
+  "Your mixes are on their way.": "Je mixen komen eraan.",
+  "Resume {name}": "{name} hervatten",
+  "Playing · {i}/{n}": "Speelt nu · {i}/{n}",
+  "The “For you” section of the home page (with Resume your mix).": "De sectie ‘Voor jou’ op de startpagina (met Mix hervatten).",
+  "30 discoveries for you, the same all week, renewed on Monday (in “For you”).": "30 ontdekkingen voor jou, de hele week dezelfde, vernieuwd op maandag (in ‘Voor jou’)."
 }

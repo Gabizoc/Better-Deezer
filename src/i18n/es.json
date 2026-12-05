@@ -444,5 +444,12 @@
   "{n} from your Flow": "{n} de tu Flow",
   "{n} from your playlists": "{n} de tus playlists",
   "{n} from Deezer's mood radios, sorted to your taste": "{n} de las radios de ambiente de Deezer, ordenadas a tu gusto",
-  "{n} by the artist it started from": "{n} del artista de partida"
+  "{n} by the artist it started from": "{n} del artista de partida",
+  "Mix settings": "Ajustes de los mixes",
+  "All settings": "Todos los ajustes",
+  "Your mixes are on their way.": "Tus mixes están en camino.",
+  "Resume {name}": "Reanudar {name}",
+  "Playing · {i}/{n}": "Sonando · {i}/{n}",
+  "The “For you” section of the home page (with Resume your mix).": "La sección «Para ti» de la página de inicio (con Reanudar tu mix).",
+  "30 discoveries for you, the same all week, renewed on Monday (in “For you”).": "30 descubrimientos para ti, los mismos toda la semana, renovados el lunes (en «Para ti»)."
 }

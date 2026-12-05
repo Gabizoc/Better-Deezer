@@ -1,51 +1,12 @@
 /* ---------- Better Deezer Mix (features/reco.js) ---------- */
 
 /* Home: our blocks (card, rows of tiles) in one container */
-.bd-mix-home {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bd-s-5);
-  margin: var(--bd-s-2) 0 var(--bd-s-5);
-}
 
 /* Home card: one surface, the accent only on the primary action. */
-.bd-mix-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--bd-s-4) var(--bd-s-5);
-  padding: var(--bd-s-4) var(--bd-s-5);
-  border: 1px solid var(--bd-line);
-  border-radius: var(--bd-r-card);
-  background: var(--bd-surface-1);
-  color: var(--bd-text);
-  font: 400 14px/1.45 var(--bd-font-ui);
-}
 
-html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
-  order: -99999; /* right after the greeting (-100000) when the home is reordered */
-}
 
-.bd-mix-head {
-  display: flex;
-  align-items: center;
-  gap: var(--bd-s-3);
-  flex: 1 1 280px;
-  min-width: 0;
-}
 
-.bd-mix-glyph {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--bd-r-cover);
-  background: var(--bd-accent-soft);
-  color: var(--bd-accent-text);
-}
 
-.bd-mix-glyph svg,
 .bd-mix-artist-btn svg,
 .bd-mix-menu-btn svg {
   width: 22px;
@@ -57,12 +18,6 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   stroke-linejoin: round;
 }
 
-.bd-mix-title {
-  margin: 0;
-  color: var(--bd-text);
-  font: 700 20px/1.15 var(--bd-font-display);
-  letter-spacing: -0.02em;
-}
 
 .bd-mix-sub {
   margin: 2px 0 0;
@@ -70,13 +25,7 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   font-size: 13px;
 }
 
-.bd-mix-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--bd-s-2);
-}
 
-.bd-mix-kind:focus-visible,
 .bd-mix-result:focus-visible,
 .bd-mix-artist-btn:focus-visible,
 .bd-mix-menu-btn:focus-visible,
@@ -85,14 +34,7 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   outline-offset: 2px;
 }
 
-.bd-mix-card[data-state="building"] .bd-mix-kind {
-  opacity: 0.6;
-  pointer-events: none;
-}
 
-.bd-mix-card[data-state="building"] .bd-mix-glyph {
-  animation: bd-mix-pulse 1.2s var(--bd-ease) infinite alternate;
-}
 
 @keyframes bd-mix-pulse {
   to { opacity: 0.45; }
@@ -539,28 +481,10 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   outline-offset: 2px;
 }
 
-.bd-mix-status {
-  margin: 4px 0 0;
-  color: var(--bd-accent-text);
-  font-size: 12px;
-  font-weight: 600;
-}
 
-.bd-mix-status[hidden] {
-  display: none;
-}
 
 /* Rows of play tiles (daily mixes, moods, weekly discoveries) */
-.bd-mix-row[hidden] {
-  display: none;
-}
 
-.bd-mix-row-title {
-  margin: 0 0 var(--bd-s-3);
-  color: var(--bd-text);
-  font: 700 22px/1.15 var(--bd-font-display);
-  letter-spacing: -0.02em;
-}
 
 .bd-tiles {
   display: grid;
@@ -695,57 +619,13 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
 }
 
 /* ---------- Home, effortless version (features/reco-home.js) ---------- */
-.bd-mix-card .bd-mix-head {
-  flex: 1 1 360px;
-}
 
 /* The one primary action: a big round Play */
-.bd-mix-play {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--bd-accent);
-  color: var(--bd-on-accent);
-  cursor: pointer;
-  transition: transform var(--bd-t-fast) var(--bd-ease), background var(--bd-t-fast) var(--bd-ease);
-}
 
-.bd-mix-play:hover {
-  background: var(--bd-accent-hover);
-  transform: scale(1.04);
-}
 
-.bd-mix-play-icon svg {
-  width: 26px;
-  height: 26px;
-  fill: currentColor;
-}
 
-.bd-mix-play .bd-eq {
-  display: none;
-}
 
-.bd-mix-card .bd-mix-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px var(--bd-s-2);
-  margin: 2px 0 0;
-  color: var(--bd-text-2);
-  font-size: 13px;
-  font-weight: 500;
-}
 
-.bd-mix-card[data-ready="true"] .bd-mix-status-text,
-.bd-mix-card[data-playing="true"] .bd-mix-status-text {
-  color: var(--bd-text);
-}
 
 .bd-mix-link {
   padding: 0;
@@ -762,14 +642,9 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   display: none;
 }
 
-.bd-mix-card .bd-mix-actions {
-  position: relative;
-  align-items: center;
-}
 
 /* Secondary actions: chips */
-.bd-mix-chip,
-.bd-mix-filter {
+.bd-mix-chip {
   height: 32px;
   padding: 0 14px;
   border: 1px solid var(--bd-line-strong);
@@ -780,8 +655,7 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   cursor: pointer;
 }
 
-.bd-mix-chip:hover,
-.bd-mix-filter:hover {
+.bd-mix-chip:hover {
   background: var(--bd-surface-2);
 }
 
@@ -790,26 +664,8 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   cursor: not-allowed;
 }
 
-.bd-mix-filter[aria-checked="true"] {
-  border-color: transparent;
-  background: var(--bd-text);
-  color: var(--bd-bg);
-}
 
-.bd-mix-tune {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--bd-line-strong);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--bd-text-2);
-  cursor: pointer;
-}
 
-.bd-mix-tune svg,
 .bd-carousel-btn svg {
   width: 18px;
   height: 18px;
@@ -820,10 +676,6 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   stroke-linejoin: round;
 }
 
-.bd-mix-tune[aria-expanded="true"] {
-  border-color: var(--bd-accent);
-  color: var(--bd-accent-text);
-}
 
 /* Familiar ↔ Discovery popover */
 .bd-mix-pop {
@@ -850,10 +702,7 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   font-weight: 600;
 }
 
-.bd-mix-play:focus-visible,
 .bd-mix-chip:focus-visible,
-.bd-mix-filter:focus-visible,
-.bd-mix-tune:focus-visible,
 .bd-mix-link:focus-visible,
 .bd-carousel-btn:focus-visible,
 .bd-avatar:focus-visible,
@@ -863,23 +712,8 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
 }
 
 /* One carousel row with filter chips */
-.bd-mix-row-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--bd-s-2) var(--bd-s-4);
-  margin-bottom: var(--bd-s-3);
-}
 
-.bd-mix-row-head .bd-mix-row-title {
-  margin: 0;
-}
 
-.bd-mix-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 
 .bd-carousel-nav {
   display: flex;
@@ -1192,8 +1026,18 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   height: 100%;
 }
 
+/* The cover's surface: neutral, or tinted from the lead artist's photo (daily mixes),
+   with the album header's flat ambient recipe. Rings and the text halo use it too. */
+.bd-cover {
+  --bd-cover-surface: var(--bd-surface-2);
+}
+
+.bd-cover[data-tint] {
+  --bd-cover-surface: color-mix(in srgb, var(--bd-cover-tint) var(--bd-ambient-mix), var(--bd-surface-2));
+}
+
 .bd-cover-bg {
-  fill: var(--bd-surface-2);
+  fill: var(--bd-cover-surface);
 }
 
 .bd-cover-arc {
@@ -1292,24 +1136,59 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   overflow-wrap: normal;
 }
 
-.bd-cover-avatars {
-  display: flex;
-  margin-top: 1.5cqw;
+/* Daily mixes: the artists' photos are the picture. Lead 40 % of the side, the two
+   others 30 %, overlapping top right above the text (which starts at 54 % of the
+   height), each cut out by a ring of the cover's surface. */
+.bd-cover-photos {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bd-cover-photo {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--bd-surface-4);
+  box-shadow: 0 0 0 0.9cqw var(--bd-cover-surface);
+}
+
+.bd-cover-photo-1 {
+  left: 54cqw;
+  top: 8cqw;
+  width: 40cqw;
+  height: 40cqw;
+}
+
+.bd-cover-photo-2 {
+  left: 26cqw;
+  top: 6cqw;
+  width: 30cqw;
+  height: 30cqw;
+}
+
+.bd-cover-photo-3 {
+  left: 40cqw;
+  top: 23cqw;
+  width: 30cqw;
+  height: 30cqw;
 }
 
 .bd-cover-avatar,
 .bd-cover-initial {
   display: grid;
   place-items: center;
-  width: 14cqw;
-  height: 14cqw;
-  margin-right: -3cqw;
-  border-radius: var(--bd-r-pill);
-  border: 1.2cqw solid var(--bd-surface-2);
-  background: var(--bd-surface-4);
-  color: var(--bd-text);
-  font: 700 6cqw/1 var(--bd-font-ui);
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+}
+
+/* No photo: the initial on a token disc, never an empty circle */
+.bd-cover-initial {
+  background: var(--bd-accent-soft);
+  color: var(--bd-accent-text);
+  font: 700 12cqw/1 var(--bd-font-display);
 }
 
 .bd-mixmark {
@@ -1317,7 +1196,6 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
 }
 
 /* The Mix mark next to our labels */
-.bd-mix-title,
 .bd-set-mixtitle,
 .bd-np-why-label {
   display: inline-flex;
@@ -1325,9 +1203,6 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   gap: 8px;
 }
 
-.bd-mix-title .bd-mixmark {
-  color: var(--bd-accent-text);
-}
 
 .bd-set-mixtitle .bd-mixmark,
 .bd-np-why-label .bd-mixmark,
@@ -1356,10 +1231,10 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   color: var(--bd-accent-text);
 }
 
-/* Inside generated covers, avatars keep their own size (not the tile's full-bleed images) */
+/* Inside generated covers, photos keep their own size (not the tile's full-bleed images) */
 .bd-tile-cover .bd-cover-avatar {
-  width: 14cqw;
-  height: 14cqw;
+  width: 100%;
+  height: 100%;
 }
 
 .bd-tile-btn:hover .bd-tile-cover .bd-cover-avatar {
@@ -1847,5 +1722,79 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
 /* A surface-colored halo under the cover's text: an arc never runs through a letter */
 .bd-cover-eyebrow,
 .bd-cover-title {
-  text-shadow: 0 0 1px var(--bd-surface-2), 0 0 3px var(--bd-surface-2), 0 0 6px var(--bd-surface-2);
+  text-shadow: 0 0 1px var(--bd-cover-surface), 0 0 3px var(--bd-cover-surface), 0 0 6px var(--bd-cover-surface);
+}
+
+/* ---------- Home: our sections, as Deezer's own (title, row of tiles, arrows) ----------
+   The title is a Deezer section title (data-testid="section_title", styled by the
+   skin); only the quiet Mix mark before it tells it is ours. */
+.bd-home-sec {
+  display: block;
+  margin: 24px 0;
+}
+
+.bd-home-sec[hidden],
+html[data-bd="on"] .bd-home-sec[data-bd-hidden="true"] {
+  display: none;
+}
+
+.bd-sec-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.bd-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  min-width: 0;
+  margin: 0;
+}
+
+.bd-sec-mark {
+  display: inline-flex;
+  flex: none;
+  width: 0.72em;
+  height: 0.72em;
+  color: var(--bd-text-3);
+  opacity: 0.85;
+}
+
+.bd-sec-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bd-sec-more[aria-expanded="true"] {
+  background: var(--bd-surface-3);
+  color: var(--bd-accent-text);
+}
+
+.bd-sec-head .bd-mix-pop {
+  top: calc(100% + 4px);
+}
+
+.bd-mix-pop .bd-mix-link {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+/* The ListenBrainz question: one quiet line under the "Pour toi" title */
+.bd-home-sec .bd-mix-optin {
+  margin: -8px 0 12px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.bd-home-sec .bd-mix-picker {
+  margin-bottom: 16px;
+}
+
+.bd-home-sec .bd-mix-empty {
+  margin: 0;
+  color: var(--bd-text-2);
 }

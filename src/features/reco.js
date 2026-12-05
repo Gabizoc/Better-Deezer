@@ -82,8 +82,9 @@ BD.recoUI = {
     const res = await BD.recoMix.start(kind, seed, { label: name, ...options });
     this.setCardState(res.reason || "playing");
     BD.recoHome.refresh();
-    // On the home page, the card says it inline ("Playing: … · 1/20"); elsewhere, a toast.
-    if (res.ok && BD.recoHome.home?.isConnected && BD.q(".bd-mix-card", BD.recoHome.home)) BD.q(".bd-reco-toast")?.remove();
+    // On the home page, the playing tile says it ("Playing · 1/20"); elsewhere, a toast.
+    const key = BD.recoMix.keyOf(kind, seed);
+    if (res.ok && BD.qa(".bd-home-sec .bd-tile").some((t) => t.dataset.key === key)) BD.q(".bd-reco-toast")?.remove();
     else if (res.ok) this.toast(BD.t("Mix « {name} » lancé · {n} titres, la suite arrive au fil de l'écoute", "“{name}” mix playing · {n} tracks, more come as you listen", { name, n: Math.min(BD.recoMix.BATCH, res.tracks.length) }));
     else if (res.reason === "cold") {
       // Logged in with favorites still being imported: wait for them, never ask for artists first.
@@ -105,7 +106,7 @@ BD.recoUI = {
     return res;
   },
 
-  // ---------- home card ----------
+  // ---------- home: the state of the "Pour toi" section (data-state) ----------
   card: null,
 
   setCardState(state) {
@@ -124,8 +125,9 @@ BD.recoUI = {
   homeRows: (ui) => BD.recoHome.homeRows(ui),
 
   /**
-   * One-time question, once a first mix has played: add ListenBrainz? Either
-   * answer is final (the toggle stays in Settings › Recommendations › Sources).
+   * One-time question, once 3 mixes have played: add ListenBrainz? One line
+   * under the "Pour toi" title; either answer is final (the toggle stays in
+   * Settings › Recommendations › Sources).
    */
   optIn() {
     const box = this.card && BD.q(".bd-mix-optin", this.card);
@@ -144,7 +146,7 @@ BD.recoUI = {
       "Données libres de MetaBrainz. Envoie des noms d'artistes et de titres, des ISRC et des identifiants MusicBrainz à musicbrainz.org et listenbrainz.org, rien sur vous.",
       "MetaBrainz open data. Sends artist and track names, ISRCs and MusicBrainz ids to musicbrainz.org and listenbrainz.org, nothing about you."
     );
-    this.card.append(
+    BD.q(".bd-sec-head", this.card)?.after(
       BD.h(
         "div",
         { class: "bd-mix-optin", role: "group", "aria-label": "ListenBrainz" },
@@ -723,7 +725,7 @@ BD.feature({
     document.removeEventListener("keydown", this.onEsc);
     removeEventListener("popstate", this.onPop);
     BD.recoPage.close();
-    BD.qa("#bd-mp-menu, .bd-mix-home, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list, .bd-dock-reco").forEach((el) => el.remove());
+    BD.qa("#bd-mp-menu, .bd-home-sec, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list, .bd-dock-reco").forEach((el) => el.remove());
     BD.recoUI.card = null;
   },
 

@@ -5,16 +5,17 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ## [Non publié]
 
 ### Ajouté
-- Mix en un clic : la carte mène par un gros bouton lecture, les mix sont préparés à l'avance et partent aussitôt ; un seul carrousel *Vos mix Better Deezer* avec filtres ; la tuile en cours montre un égaliseur et met en pause d'un clic ; « En lecture : … · 14/20 » sur la carte, *Arrêter après ce lot*, *Reprendre votre mix* après un rechargement.
+- Le Mix Better Deezer s'intègre à l'accueil de Deezer : plus de bannière, mais trois sections comme les siennes (*Pour toi*, *Tes mix du jour*, *Selon l'ambiance*), marquées du petit « b en orbite », à masquer ou ranger comme les autres. Les mix sont préparés à l'avance et partent aussitôt ; la tuile en cours montre un égaliseur et « En lecture · 14/20 » ; *Reprendre votre mix* est une tuile ; Familier ↔ Découverte et *Arrêter après ce lot* sont dans le `⋯` de *Pour toi*.
 - Dans la barre de lecture, *Moins comme ça* / *Plus comme ça* pour les titres de mix (`Maj −` / `Maj +`), et « Pourquoi ce titre ? » au survol du titre.
 - « Mix Better Deezer depuis cet album / cette playlist » dans les menus des cartes ; premiers pas avec les artistes du top Deezer à toucher.
 - **Page de mix** : un clic sur une tuile ouvre le mix comme une playlist Deezer, dans l'application (pochette, « Avec … », durée, Lecture, Aléatoire, Renouveler, recherche, tableau des titres avec cœur, artiste, album, durée, popularité, menu par titre et « Pourquoi ce mix ? »). Retour la ferme, Avancer la rouvre, Échap la ferme. Le bouton rond de la tuile (ou Espace) lance toujours la lecture directement.
+- Les pochettes des *Mix du jour* mettent en avant les photos des artistes, en grand, et prennent la couleur de l'artiste principal : chaque mix a la sienne.
 - Chaque pochette d'ambiance retrouve son icône (feuille, cible, éclair, cotillons, lune), comme *Pour toi*, *Découverte*, *Redécouverte* et *Semaine* ; un seul corps de titre dans le carrousel, les mots longs se coupent (« Concen-tration ») au lieu de rapetisser.
 - Le cœur de la page de mix ajoute le titre à vos coups de cœur Deezer : la seule écriture sur votre compte, uniquement à votre clic.
 
 ### Corrigé
 - Les coups de cœur Deezer n'étaient pas importés dans l'application Windows : l'import attend désormais avant de proposer de choisir des artistes, réessaie au prochain lancement en cas d'échec et indique son état dans *Réglages › Recommandations*.
-- La carte Better Deezer Mix s'aligne sur la colonne de contenu de l'accueil ; la proposition ListenBrainz tient sur une ligne et n'apparaît qu'après 3 mix.
+- Les sections Better Deezer Mix s'alignent sur celles de Deezer ; la proposition ListenBrainz tient sur une ligne sous *Pour toi* et n'apparaît qu'après 3 mix.
 
 ## [1.3.0] — 2026-12-04
 
