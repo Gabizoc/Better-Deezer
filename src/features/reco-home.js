@@ -11,8 +11,8 @@
  *    Daily, Mood, Week): same-size tiles, a click anywhere plays (Enter too),
  *    the playing one shows an equalizer and toggles pause / resume.
  *  - Every mix is computed ahead, in idle time after the home loads, so a click
- *    plays at once (BD.recoMix.prepare). Covers are real album mosaics from the
- *    prepared tracks, or our own generated cover: never an empty square.
+ *    plays at once (BD.recoMix.prepare). Covers are generated in the app's look
+ *    from the theme's tokens (reco-art.js): never an empty square.
  *  - Cold start: tap 3 artists from Deezer's chart (or search), never shown
  *    before the favorites import has finished.
  * The container sits right before Deezer's first section, in its content column.
@@ -30,18 +30,7 @@ BD.recoHome = {
     pause: "M7.5 5h2c.8 0 1.5.7 1.5 1.5v11c0 .8-.7 1.5-1.5 1.5h-2C6.7 19 6 18.3 6 17.5v-11C6 5.7 6.7 5 7.5 5zm7 0h2c.8 0 1.5.7 1.5 1.5v11c0 .8-.7 1.5-1.5 1.5h-2c-.8 0-1.5-.7-1.5-1.5v-11c0-.8.7-1.5 1.5-1.5z",
     tune: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4",
     prev: "M15 6l-6 6 6 6",
-    next: "M9 6l6 6-6 6",
-    // Generated covers: one stroke glyph per kind or mood.
-    foryou: "M4 12c2.5-6 5.5-6 8 0s5.5 6 8 0M4 6h3M17 18h3",
-    discovery: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm3.5 5.5-2 5-5 2 2-5z",
-    rediscover: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2",
-    weekly: "M5 6h14v13H5zM5 10h14M9 4v4M15 4v4",
-    cluster: "M7 7h10v10H7zM4 4h10M10 20h10",
-    chill: "M3 14c3-4 6-4 9 0s6 4 9 0M3 9c3-4 6-4 9 0s6 4 9 0",
-    focus: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
-    energy: "M13 3 5 14h6l-1 7 8-11h-6z",
-    party: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
-    night: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"
+    next: "M9 6l6 6-6 6"
   },
 
   isHome() {
@@ -119,7 +108,7 @@ BD.recoHome = {
         BD.h(
           "div",
           { class: "bd-mix-text" },
-          BD.h("h2", { id: "bd-mix-title", class: "bd-mix-title" }, "Better Deezer Mix"),
+          BD.h("h2", { id: "bd-mix-title", class: "bd-mix-title" }, BD.mixMark({ size: 20 }), "Better Deezer Mix"),
           BD.h("p", { class: "bd-mix-status", "aria-live": "polite" }, BD.h("span", { class: "bd-mix-status-text" }), BD.h("button", { type: "button", class: "bd-mix-link", hidden: true }))
         ),
         BD.h(
@@ -299,19 +288,23 @@ BD.recoHome = {
   tileDefs() {
     const defs = [];
     const show = (k) => BD.settings.get(k, true) !== false;
+    const mixEyebrow = "Better Deezer Mix";
     if (show("home:mixrow")) {
-      defs.push({ cat: "foryou", kind: "foryou", seed: null, title: this.t("Pour toi", "For you"), glyph: "foryou" });
-      defs.push({ cat: "foryou", kind: "discovery", seed: null, title: this.t("Découverte", "Discovery"), glyph: "discovery" });
-      defs.push({ cat: "foryou", kind: "rediscover", seed: null, title: this.t("Redécouverte", "Rediscover"), glyph: "rediscover" });
+      defs.push({ cat: "foryou", kind: "foryou", seed: null, title: this.t("Pour toi", "For you"), eyebrow: mixEyebrow });
+      defs.push({ cat: "foryou", kind: "discovery", seed: null, title: this.t("Découverte", "Discovery"), eyebrow: mixEyebrow });
+      defs.push({ cat: "foryou", kind: "rediscover", seed: null, title: this.t("Redécouverte", "Rediscover"), eyebrow: mixEyebrow });
     }
     if (show("home:dailymixes"))
-      (this.daily || []).forEach((m, i) =>
-        defs.push({ cat: "daily", kind: "cluster", seed: m, title: BD.recoMix.list(m.names), sub: this.t("Mix du jour {n}", "Daily mix {n}", { n: i + 1 }), glyph: "cluster", label: this.t("Mix du jour {n}", "Daily mix {n}", { n: i + 1 }) })
-      );
-    if (show("home:weekly") && this.weekly)
-      defs.push({ cat: "weekly", kind: "weekly", seed: null, title: this.t("Découvertes de la semaine", "Weekly discoveries"), glyph: "weekly", badge: this.weekly.played ? "" : this.t("Nouveau", "New"), tracks: this.weekly.tracks, sub: this.t("30 titres, renouvelés lundi", "30 tracks, new on Monday") });
+      (this.daily || []).forEach((m, i) => {
+        const name = this.t("Mix du jour {n}", "Daily mix {n}", { n: i + 1 });
+        defs.push({ cat: "daily", kind: "cluster", seed: m, title: BD.recoMix.list(m.names), coverTitle: name, eyebrow: mixEyebrow, sub: name, label: name, avatars: m.artists.slice(0, 3).map((a) => ({ name: a.name, picture: `https://api.deezer.com/artist/${a.id}/image?size=small` })) });
+      });
+    if (show("home:weekly") && this.weekly) {
+      const since = new Date(`${this.weekly.week}T12:00:00`).toLocaleDateString(BD.locale(), { day: "numeric", month: "short" });
+      defs.push({ cat: "weekly", kind: "weekly", seed: null, title: this.t("Découvertes de la semaine", "Weekly discoveries"), coverTitle: this.t("Découvertes", "Discoveries"), eyebrow: this.t("Semaine du {date}", "Week of {date}", { date: since }), coverSeed: this.weekly.week, badge: this.weekly.played ? "" : this.t("Nouveau", "New"), tracks: this.weekly.tracks, sub: this.t("30 titres, renouvelés lundi", "30 tracks, new on Monday") });
+    }
     if (show("home:moods"))
-      for (const mood of this.moods || []) defs.push({ cat: "mood", kind: "mood", seed: { mood }, title: BD.recoUI.moodName(mood), glyph: mood, generated: true });
+      for (const mood of this.moods || []) defs.push({ cat: "mood", kind: "mood", seed: { mood }, title: BD.recoUI.moodName(mood), eyebrow: this.t("Ambiance", "Mood"), mood });
     return defs;
   },
 
@@ -334,32 +327,11 @@ BD.recoHome = {
     return `${key}|${ready}|${d.badge || ""}|${d.title}`;
   },
 
-  /** Album covers of a prepared mix: 4 distinct for a mosaic, else 1, else none. */
-  coversOf(tracks) {
-    const seen = new Set();
-    for (const t of tracks || []) if (/^[0-9a-f]{32}$/.test(t.cover || "") && !seen.has(t.cover)) seen.add(t.cover);
-    const list = [...seen].map((md5) => `https://cdn-images.dzcdn.net/images/cover/${md5}/250x250-000000-80-0-0.jpg`);
-    return list.length >= 4 ? list.slice(0, 4) : list.slice(0, 1);
-  },
-
   tile(d, key) {
     const tracks = d.tracks || (BD.recoMix.isReady(d.kind, d.seed) ? BD.recoMix.ready.get(key).tracks : null);
     const ready = Boolean(tracks);
-    const covers = d.generated ? [] : this.coversOf(tracks);
-    const cover = BD.h("span", { class: "bd-tile-cover", "data-count": String(covers.length) });
-    const generated = () => BD.h("span", { class: "bd-gen-cover", "data-glyph": d.glyph }, this.icon(this.GLYPHS[d.glyph] || this.GLYPHS.foryou), BD.h("span", { class: "bd-gen-label" }, d.title));
-    if (covers.length) {
-      for (const src of covers) {
-        const img = BD.h("img", { src, alt: "", loading: "lazy", decoding: "async" });
-        // A cover that fails to load never leaves a hole: the generated cover takes over.
-        img.addEventListener("error", () => {
-          img.remove();
-          if (!cover.querySelector("img")) cover.replaceChildren(generated(), ...BD.qa(".bd-tile-play, .bd-eq, .bd-tile-badge", cover));
-          cover.dataset.count = String(cover.querySelectorAll("img").length);
-        });
-        cover.append(img);
-      }
-    } else cover.append(generated());
+    // Every cover is generated in the app's look, from the theme's tokens: never empty.
+    const cover = BD.h("span", { class: "bd-tile-cover" }, BD.mixCover({ kind: d.kind, mood: d.mood, title: d.coverTitle || d.title, eyebrow: d.eyebrow, seed: `${key}|${d.coverSeed || new Date().toISOString().slice(0, 10)}`, avatars: d.avatars || [] }));
     cover.append(
       BD.h("span", { class: "bd-tile-play", "aria-hidden": "true" }, this.icon(this.GLYPHS.play)),
       BD.h("span", { class: "bd-eq", "aria-hidden": "true" }, BD.h("i"), BD.h("i"), BD.h("i"))

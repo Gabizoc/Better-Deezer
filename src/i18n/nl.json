@@ -400,5 +400,11 @@
   "Mix: less like this (skips the track)": "Mix: minder zoals dit (slaat de track over)",
   "Mix: more like this (5 close tracks next)": "Mix: meer zoals dit (5 verwante tracks hierna)",
   "Daily": "Van de dag",
-  "Week": "Week"
+  "Week": "Week",
+  "Mix from this track": "Mix vanaf deze track",
+  "Mix from the artist": "Mix vanaf de artiest",
+  "Mix from the album": "Mix vanaf het album",
+  "Mix from the playlist": "Mix vanaf de playlist",
+  "Week of {date}": "Week van {date}",
+  "Discoveries": "Ontdekkingen"
 }

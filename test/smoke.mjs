@@ -709,6 +709,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   check("home: Mix card between the greeting and the first section", order.prev === "bd-greeting" && order.next === "section-renderer" && order.inHome, JSON.stringify(order));
   check("home: one big Play (For you), Discovery / Rediscover as chips, the dial on the card", order.play === "foryou" && order.chips.join("|") === "Découverte|Redécouverte" && order.tune, JSON.stringify(order));
   check("home: one carousel row, not a section per kind", order.rows === 1, String(order.rows));
+  check("Mix mark on the card's title", await P(() => !!document.querySelector(".bd-mix-title svg[data-bd-mixmark]")));
   const align = await P(() => {
     const card = document.querySelector(".bd-mix-card").getBoundingClientRect();
     const title = document.querySelector('[data-testid="section-renderer"] [data-testid="section_title"]').getBoundingClientRect();
@@ -786,6 +787,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.waitForSelector("#bd-np .bd-np-why", { timeout: 5000 }).catch(() => {});
   const why = await P(() => document.querySelector("#bd-np .bd-np-why")?.textContent || "");
   check("Now playing: “Why this track?” for a mix track", /Pourquoi ce titre \?/.test(why) && why.length > 30, why.slice(0, 120));
+  check("Mix mark on the Now playing “Why this track?” line", await P(() => !!document.querySelector("#bd-np .bd-np-why-label svg[data-bd-mixmark]")));
   await shot("reco-why");
   // "More like this": 5 neighbours right after the playing track (play next, not at the end).
   await P(() => (__player.calls.length = 0));
@@ -805,11 +807,11 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   // Track menu: "Better Deezer Mix from this artist".
   await page.click('[aria-controls="popover-content-_r_9_"]');
   await page.waitForSelector("#popover-content-_r_9_ .bd-mix-menu", { timeout: 3000 }).catch(() => {});
-  const entries = await P(() => [...document.querySelectorAll("#popover-content-_r_9_ .bd-mix-menu")].map((e) => e.textContent));
-  check("track menu: two Better Deezer Mix entries on top", entries.length === 2 && /ce titre/.test(entries[0]) && /cet artiste/.test(entries[1]), entries.join(" | "));
+  const entries = await P(() => [...document.querySelectorAll("#popover-content-_r_9_ .bd-mix-menu:not(.bd-mix-menu-sep)")].map((e) => e.textContent));
+  check("track menu: two short Mix entries on top, then a separator", entries.join("|") === "Mix depuis ce titre|Mix depuis l'artiste" && (await P(() => document.querySelector("#popover-content-_r_9_ .bd-mix-menu-sep")?.previousElementSibling?.classList.contains("bd-mix-menu"))), entries.join(" | "));
   await shot("reco-menu");
   await P(() => (__player.calls.length = 0));
-  await page.locator("#popover-content-_r_9_ .bd-mix-menu").nth(1).click();
+  await page.locator("#popover-content-_r_9_ .bd-mix-menu button").nth(1).click();
   await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 8000 }).catch(() => {});
   const artistOf = new Map(Object.values(recoFixtures).flatMap((r) => (Array.isArray(r?.data) ? r.data : [])).filter((t) => t?.artist?.id && t.type === "track").map((t) => [String(t.id), String(t.artist.id)]));
   const artistMix = await P(() => ({ call: __player.calls.find((c) => !c.addQueue), menu: document.getElementById("popover-content-_r_9_").style.visibility }));
@@ -820,8 +822,32 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   // An album card's "⋯" menu (home carousels, search results): "Better Deezer Mix from this album".
   await page.click('[aria-controls="popover-content-_r_c_"]');
   await page.waitForSelector("#popover-content-_r_c_ .bd-mix-menu", { timeout: 3000 }).catch(() => {});
-  const cardEntry = await P(() => [...document.querySelectorAll("#popover-content-_r_c_ .bd-mix-menu")].map((e) => e.textContent));
-  check("album card menu: one Better Deezer Mix entry", cardEntry.length === 1 && /cet album/.test(cardEntry[0]), cardEntry.join(" | "));
+  const cardEntry = await P(() => [...document.querySelectorAll("#popover-content-_r_c_ .bd-mix-menu:not(.bd-mix-menu-sep)")].map((e) => e.textContent));
+  check("album card menu: one Mix entry", cardEntry.join("|") === "Mix depuis l'album", cardEntry.join(" | "));
+  check("Mix mark on the menu entries", await P(() => [...document.querySelectorAll(".bd-mix-menu-btn")].every((b) => b.querySelector("svg[data-bd-mixmark] mask[id^='bd-mixmark-']"))));
+  // Every label of our menu entries fits on one line in every language, at Deezer's menu width.
+  const labels = [["Mix depuis ce titre", "Mix from this track"], ["Mix depuis l'artiste", "Mix from the artist"], ["Mix depuis l'album", "Mix from the album"], ["Mix depuis la playlist", "Mix from the playlist"]];
+  const tables = Object.fromEntries(["de", "es", "it", "nl", "pt"].map((l) => [l, JSON.parse(readFileSync(join(root, `src/i18n/${l}.json`), "utf8"))]));
+  const all = labels.flatMap(([fr, en]) => [fr, en, ...Object.values(tables).map((t) => t[en] || en)]);
+  const wrapped = await P((all) => {
+    const menu = document.createElement("section");
+    menu.setAttribute("data-testid", "context-menu-content");
+    menu.className = "css-pop";
+    menu.style.cssText = "position: fixed; top: 0; left: 0; width: 300px; visibility: hidden; padding: 0";
+    const ul = document.createElement("ul");
+    menu.append(ul);
+    document.body.append(menu);
+    const bad = [];
+    for (const text of all) {
+      ul.innerHTML = `<li class="bd-mix-menu"><button class="bd-mix-menu-btn"><svg width="20" height="20"></svg><span class="bd-mix-menu-label">${text}</span></button></li>`;
+      const btn = ul.querySelector("button");
+      const label = ul.querySelector("span");
+      if (btn.scrollWidth > btn.clientWidth + 1 || label.getClientRects().length !== 1 || btn.getBoundingClientRect().height > 41) bad.push(text);
+    }
+    menu.remove();
+    return bad;
+  }, all);
+  check("menu labels: one line in all 7 languages (no wrap, no overflow)", wrapped.length === 0, wrapped.join(" | "));
   await P(() => (__player.calls.length = 0));
   await page.locator("#popover-content-_r_c_ .bd-mix-menu button").click();
   await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue) && /En lecture : Discovery/.test(document.querySelector(".bd-mix-status-text")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
@@ -831,6 +857,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   // Artist page: a Better Deezer Mix button next to Deezer's own actions.
   await page.goto("https://www.deezer.com/fr/artist/27");
   await page.waitForSelector(".bd-mix-artist button", { timeout: 5000 }).catch(() => {});
+  check("Mix mark on the artist page button", await P(() => !!document.querySelector(".bd-mix-artist svg[data-bd-mixmark]")));
   check("artist page: Mix button added to Deezer's action group", await P(() => document.querySelector('[data-testid="artist-play-button"]')?.closest("ul").querySelector(".bd-mix-artist[data-artist='27']") !== null));
   check("artist page: no Mix card outside the home", await P(() => !document.querySelector(".bd-mix-card")));
 
@@ -852,7 +879,53 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   const tiles = await P(() => [...document.querySelectorAll(".bd-carousel .bd-tile")].map((t) => ({ cat: t.dataset.cat, ready: t.dataset.ready, title: t.querySelector(".bd-tile-title").textContent, imgs: t.querySelectorAll(".bd-tile-cover img").length, gen: !!t.querySelector(".bd-gen-cover") })));
   const cats = tiles.reduce((m, t) => ((m[t.cat] = (m[t.cat] || 0) + 1), m), {});
   check("carousel: For you ×3, 3+ daily mixes, the week, 5 moods, all prepared ahead", cats.foryou === 3 && cats.daily >= 3 && cats.weekly === 1 && cats.mood === 5 && tiles.every((t) => t.ready === "true"), JSON.stringify({ cats, notReady: tiles.filter((t) => t.ready !== "true").map((t) => t.title) }));
-  check("carousel: never an empty cover; moods get our generated covers", tiles.every((t) => t.imgs > 0 || t.gen) && tiles.filter((t) => t.cat === "mood").every((t) => t.gen && !t.imgs), JSON.stringify(tiles.map((t) => [t.title, t.imgs, t.gen])));
+  const covers = await P(() =>
+    [...document.querySelectorAll(".bd-carousel .bd-tile")].map((t) => {
+      const c = t.querySelector(".bd-cover");
+      const svg = c?.querySelector("svg.bd-cover-art");
+      return {
+        cat: t.dataset.cat,
+        title: c?.querySelector(".bd-cover-title")?.textContent || "",
+        svgImages: svg ? svg.querySelectorAll("image").length : -1,
+        otherImgs: c ? [...c.querySelectorAll("img")].filter((i) => !i.classList.contains("bd-cover-avatar")).length : -1,
+        avatars: c ? c.querySelectorAll(".bd-cover-avatar, .bd-cover-initial").length : 0,
+        mark: !!c?.querySelector("[data-bd-mixmark]"),
+        accents: svg ? svg.querySelectorAll(".bd-cover-accent").length : 0,
+        inlineColors: svg ? [...svg.querySelectorAll("*")].some((n) => /#|rgb/i.test(n.getAttribute("fill") || "") || /#|rgb/i.test(n.getAttribute("stroke") || "")) : true,
+        // At most 2 line boxes, every one inside the cover: never cut, never overflowing.
+        clipped: (() => {
+          const tt = c?.querySelector(".bd-cover-title");
+          if (!tt?.firstChild) return true;
+          const range = document.createRange();
+          range.selectNodeContents(tt);
+          const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+          const box = c.getBoundingClientRect();
+          const tops = new Set(rects.map((r) => Math.round(r.top)));
+          return tops.size > 2 || rects.some((r) => r.right > box.right - 2 || r.left < box.left || r.bottom > box.bottom);
+        })()
+      };
+    })
+  );
+  check("covers: every tile has a generated cover with the Mix mark and its name", covers.length === tiles.length && covers.every((c) => c.svgImages === 0 && c.mark && c.title.length > 1 && !c.clipped), JSON.stringify(covers.filter((c) => !(c.svgImages === 0 && c.mark && !c.clipped)).map((c) => [c.title, c.svgImages, c.mark, c.clipped])));
+  check("covers: no image but the daily mixes' 3 artist avatars, one accent, colors from tokens only", covers.every((c) => c.otherImgs === 0 && c.accents === 1 && !c.inlineColors) && covers.filter((c) => c.cat === "daily").every((c) => c.avatars >= 1 && c.avatars <= 3) && covers.filter((c) => c.cat !== "daily").every((c) => c.avatars === 0), JSON.stringify(covers.map((c) => [c.title, c.otherImgs, c.accents, c.avatars, c.inlineColors])));
+  check("covers: titles in the cover (Mix du jour 1, Découvertes, Chill…)", covers.some((c) => c.title === "Mix du jour 1") && covers.some((c) => c.title === "Découvertes") && covers.some((c) => c.title === "Chill"), covers.map((c) => c.title).join(", "));
+  const fill = () => P(() => getComputedStyle(document.querySelector(".bd-cover-bg")).fill);
+  const darkFill = await fill();
+  await page.locator(".bd-mix-row").scrollIntoViewIfNeeded();
+  await shot("reco-covers-dark");
+  await P(() => __betterDeezer.theme("light"));
+  await page.waitForTimeout(150);
+  const lightFill = await fill();
+  await shot("reco-covers-light");
+  check("covers follow the theme live (dark → light)", darkFill !== lightFill && darkFill === (await P(() => "rgb(28, 26, 31)")) && lightFill === "rgb(236, 233, 229)", `${darkFill} → ${lightFill}`);
+  await P(() => __betterDeezer.theme("dark"));
+  await P(async () => { const r = await fetch("https://raw.githubusercontent.com/Gabizoc/Better-Deezer/main/themes/index.json").then((x) => x.json()); __betterDeezer.themes.install(r.themes.find((t) => t.id === "aurora") || r.themes[0]); __betterDeezer.themes.activate((r.themes.find((t) => t.id === "aurora") || r.themes[0]).id); });
+  await page.waitForTimeout(200);
+  const auroraFill = await fill();
+  await shot("reco-covers-community");
+  check("covers follow a community theme too", auroraFill !== darkFill, `${darkFill} → ${auroraFill}`);
+  await P(() => __betterDeezer.themes.activate("graphite"));
+  await page.waitForTimeout(100);
   const resumeLine = await P(() => ({ text: document.querySelector(".bd-mix-status-text").textContent, link: document.querySelector(".bd-mix-card .bd-mix-link:not([hidden])")?.textContent || "" }));
   check("after a reload: “Resume your mix” on the card", /Mix en pause : Discovery/.test(resumeLine.text) && resumeLine.link === "Reprendre votre mix", JSON.stringify(resumeLine));
   await page.locator(".bd-mix-home").scrollIntoViewIfNeeded();
@@ -918,6 +991,21 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.locator("#bd-settings .bd-reco-dash").scrollIntoViewIfNeeded().catch(() => {});
   await shot("reco-dashboard");
   await shot("reco-settings");
+  const marks = await P(async () => {
+    const out = { reco: !!document.querySelector("#bd-settings .bd-set-mixtitle svg[data-bd-mixmark]") };
+    document.querySelector('#bd-settings [data-tab="shortcuts"]').click();
+    await new Promise((r) => setTimeout(r, 100));
+    out.shortcuts = document.querySelectorAll("#bd-settings .bd-shortcuts svg[data-bd-mixmark]").length === 2;
+    document.querySelector('#bd-settings [data-tab="modules"]').click();
+    await new Promise((r) => setTimeout(r, 100));
+    out.modules = !!document.querySelector("#bd-settings .bd-module-icon svg[data-bd-mixmark]");
+    document.querySelector('#bd-settings [data-tab="reco"]').click();
+    await new Promise((r) => setTimeout(r, 100));
+    const ids = [...document.querySelectorAll("mask[id^='bd-mixmark-']")].map((m) => m.id);
+    out.uniqueMasks = ids.length >= 2 && new Set(ids).size === ids.length;
+    return out;
+  });
+  check("Mix mark in Settings › Recommendations, Shortcuts and Modules; mask ids unique", marks.reco && marks.shortcuts && marks.modules && marks.uniqueMasks, JSON.stringify(marks));
   await page.keyboard.press("Escape");
 
   // gw-light is read-only by construction.

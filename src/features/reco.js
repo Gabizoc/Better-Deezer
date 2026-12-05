@@ -32,7 +32,8 @@ BD.feature({
 
 /** UI pieces of the Better Deezer Mix. */
 BD.recoUI = {
-  GLYPH: "M4 12c2.5-6 5.5-6 8 0s5.5 6 8 0M4 6h3M17 18h3",
+  /** Path fallback of the Mix mark (lists that only draw a path); BD.mixMark() is the real one. */
+  GLYPH: "M5 3.2v15.6M12.9 7.7A7.4 7.4 0 0 1 17.3 19.8M11.6 10.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2z",
 
   icon(d) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -219,7 +220,7 @@ BD.recoUI = {
       BD.h(
         "button",
         { type: "button", class: "bd-mix-artist-btn", "aria-label": BD.t("Better Deezer Mix à partir de cet artiste", "Better Deezer Mix from this artist"), "data-bd-tip": BD.t("Mix Better Deezer depuis cet artiste", "Better Deezer Mix from this artist"), onclick: async () => this.start("artist", { id, name: await this.artistName(id) }) },
-        this.icon(this.GLYPH)
+        BD.mixMark({ size: 20 })
       )
     );
     group.append(li);
@@ -251,18 +252,13 @@ BD.recoUI = {
     for (const menu of BD.anchors.openContextMenus()) {
       const list = BD.anchors.contextMenuList(menu);
       if (!list || BD.q(".bd-mix-menu", list)) continue;
-      const item = (fr, en, onclick) =>
-        BD.h(
-          "li",
-          { class: "bd-mix-menu" },
-          BD.h("button", { type: "button", role: "button", class: "bd-mix-menu-btn", onclick }, this.icon(this.GLYPH), BD.h("span", {}, BD.t(fr, en)))
-        );
+      const item = (fr, en, onclick) => this.menuItem(BD.t(fr, en), onclick);
       if (!BD.anchors.contextMenuRow(menu)) {
         this.cardMenuEntry(menu, list);
         continue;
       }
       const closeMenu = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      const fromTrack = item("Better Deezer Mix depuis ce titre", "Better Deezer Mix from this track", async () => {
+      const fromTrack = item("Mix depuis ce titre", "Mix from this track", async () => {
         const target = await this.menuTarget(menu);
         closeMenu();
         if (!target) return this.toast(BD.t("Titre introuvable.", "Track not found."));
@@ -270,12 +266,12 @@ BD.recoUI = {
         if (track) this.start("track", track);
         else this.start("artist", { id: target.artistId, name: target.artist });
       });
-      const fromArtist = item("Better Deezer Mix depuis cet artiste", "Better Deezer Mix from this artist", async () => {
+      const fromArtist = item("Mix depuis l'artiste", "Mix from the artist", async () => {
         const target = await this.menuTarget(menu);
         closeMenu();
         if (target) this.start("artist", { id: target.artistId, name: target.artist });
       });
-      list.prepend(fromTrack, fromArtist);
+      list.prepend(fromTrack, fromArtist, this.menuSeparator());
     }
   },
 
@@ -284,32 +280,28 @@ BD.recoUI = {
     const target = BD.anchors.contextMenuItem(menu);
     if (!target) return false;
     const text = {
-      album: ["Better Deezer Mix depuis cet album", "Better Deezer Mix from this album"],
-      playlist: ["Better Deezer Mix depuis cette playlist", "Better Deezer Mix from this playlist"],
-      artist: ["Better Deezer Mix depuis cet artiste", "Better Deezer Mix from this artist"]
+      album: ["Mix depuis l'album", "Mix from the album"],
+      playlist: ["Mix depuis la playlist", "Mix from the playlist"],
+      artist: ["Mix depuis l'artiste", "Mix from the artist"]
     }[target.type];
-    const li = BD.h(
-      "li",
-      { class: "bd-mix-menu", "data-target": `${target.type}:${target.id}` },
-      BD.h(
-        "button",
-        {
-          type: "button",
-          role: "button",
-          class: "bd-mix-menu-btn",
-          onclick: async () => {
-            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-            const s = await BD.recoMix.seedFrom(target.type, target.id).catch(() => null);
-            if (!s) return this.toast(BD.t("Impossible de préparer ce mix pour l'instant (Deezer ne répond pas).", "Can't build this mix right now (Deezer isn't answering)."));
-            this.start(s.kind, s.seed, { label: s.label });
-          }
-        },
-        this.icon(this.GLYPH),
-        BD.h("span", {}, BD.t(...text))
-      )
-    );
-    list.prepend(li);
+    const li = this.menuItem(BD.t(...text), async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const s = await BD.recoMix.seedFrom(target.type, target.id).catch(() => null);
+      if (!s) return this.toast(BD.t("Impossible de préparer ce mix pour l'instant (Deezer ne répond pas).", "Can't build this mix right now (Deezer isn't answering)."));
+      this.start(s.kind, s.seed, { label: s.label });
+    });
+    li.dataset.target = `${target.type}:${target.id}`;
+    list.prepend(li, this.menuSeparator());
     return true;
+  },
+
+  /** One of our menu entries: the Mix mark says it is ours; one line, always. */
+  menuItem(text, onclick) {
+    return BD.h("li", { class: "bd-mix-menu" }, BD.h("button", { type: "button", role: "button", class: "bd-mix-menu-btn", title: `Better Deezer · ${text}`, onclick }, BD.mixMark({ size: 20 }), BD.h("span", { class: "bd-mix-menu-label" }, text)));
+  },
+
+  menuSeparator() {
+    return BD.h("li", { class: "bd-mix-menu bd-mix-menu-sep", role: "separator", "aria-hidden": "true" });
   },
 
   // ---------- Now playing: "Why this track?" ----------
@@ -327,7 +319,7 @@ BD.recoUI = {
       box = BD.h(
         "div",
         { class: "bd-np-reco" },
-        BD.h("p", { class: "bd-np-why", hidden: true }, BD.h("span", { class: "bd-np-why-label" }, BD.t("Pourquoi ce titre ?", "Why this track?")), BD.h("span", { class: "bd-np-why-text" })),
+        BD.h("p", { class: "bd-np-why", hidden: true }, BD.h("span", { class: "bd-np-why-label" }, BD.mixMark({ size: 14 }), BD.t("Pourquoi ce titre ?", "Why this track?")), BD.h("span", { class: "bd-np-why-text" })),
         BD.h(
           "div",
           { class: "bd-np-reco-actions" },
@@ -613,7 +605,7 @@ BD.recoUI.settingsSections = function (ui) {
   const seedLine = BD.h("p", { class: "bd-set-hint bd-reco-seed" }, BD.recoUI.seedText(BD.recoLog.seedState));
   return [
     ui.section(
-      "Better Deezer Mix",
+      BD.h("span", { class: "bd-set-mixtitle" }, BD.mixMark({ size: 16 }), "Better Deezer Mix"),
       ui.featureToggle("reco-mix"),
       ui.row(BD.t("Familier ↔ Découverte", "Familiar ↔ Discovery"), BD.t("Part des titres d'artistes que vous n'avez jamais écoutés.", "Share of tracks by artists you have never played."), BD.h("div", { class: "bd-range-box" }, slider, value)),
       ui.row(BD.t("Masquer les titres explicites", "Hide explicit tracks"), BD.t("Le même filtre que sur les pages d'album et de playlist.", "The same filter as on album and playlist pages."), ui.toggle("pages:hideExplicit", false)),
@@ -673,6 +665,7 @@ BD.feature({
   module: true,
   live: true,
   glyph: BD.recoUI.GLYPH,
+  glyphElement: () => BD.mixMark({ size: 0 }),
   label: ["Better Deezer Mix", "Better Deezer Mix"],
   description: [
     "Des mix composés sur cet appareil d'après vos écoutes : carte sur l'accueil, menus des titres et pages d'artistes. Les sources sont l'API publique de Deezer (et ListenBrainz si vous l'activez).",

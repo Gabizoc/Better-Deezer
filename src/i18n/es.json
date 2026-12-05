@@ -400,5 +400,11 @@
   "Mix: less like this (skips the track)": "Mix: menos como esto (salta el tema)",
   "Mix: more like this (5 close tracks next)": "Mix: más como esto (5 temas parecidos después)",
   "Daily": "Del día",
-  "Week": "Semana"
+  "Week": "Semana",
+  "Mix from this track": "Mix desde este tema",
+  "Mix from the artist": "Mix desde el artista",
+  "Mix from the album": "Mix desde el álbum",
+  "Mix from the playlist": "Mix desde la playlist",
+  "Week of {date}": "Semana del {date}",
+  "Discoveries": "Descubrimientos"
 }

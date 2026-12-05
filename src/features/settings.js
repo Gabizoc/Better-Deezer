@@ -599,6 +599,8 @@ BD.feature({
     const mac = navigator.platform.startsWith("Mac");
     const mod = mac ? "⌘" : "Ctrl";
     const line = (keys, fr, en) => BD.h("li", {}, BD.h("span", { class: "bd-keys" }, keys.map((k) => BD.h("kbd", {}, k))), BD.h("span", {}, BD.t(fr, en)));
+    // Better Deezer Mix lines carry the Mix mark.
+    const mix = (li) => (BD.mixMark && li.lastChild.prepend(BD.mixMark({ size: 14 })), li);
     return [
       this.section(
         "Better Deezer",
@@ -609,8 +611,8 @@ BD.feature({
           line([mod, ","], "Réglages Better Deezer", "Better Deezer settings"),
           line(["F"], "Vue « En écoute » et paroles", "Now playing view and lyrics"),
           line(["Q"], "File d'attente", "Queue"),
-          line([BD.t("Maj", "Shift"), "−"], "Mix : moins comme ça (passe le titre)", "Mix: less like this (skips the track)"),
-          line([BD.t("Maj", "Shift"), "+"], "Mix : plus comme ça (5 titres proches ensuite)", "Mix: more like this (5 close tracks next)"),
+          mix(line([BD.t("Maj", "Shift"), "−"], "Mix : moins comme ça (passe le titre)", "Mix: less like this (skips the track)")),
+          mix(line([BD.t("Maj", "Shift"), "+"], "Mix : plus comme ça (5 titres proches ensuite)", "Mix: more like this (5 close tracks next)")),
           line([BD.t("Molette", "Wheel")], "Sur le volume : ±5 % · sur la pochette : ±5 s", "On volume: ±5% · on the cover: ±5 s"),
           line([BD.t("Maj", "Shift"), BD.t("Molette", "Wheel")], "Volume ±1 %", "Volume ±1%"),
           line(["Alt", BD.t("Clic", "Click")], "Sur le volume : muet", "On volume: mute")
