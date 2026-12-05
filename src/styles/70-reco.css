@@ -1357,14 +1357,18 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
 }
 
 .bd-mp-head {
+  /* The same card as our album header (30-content.css): inset in the content
+     column, same radius and padding, flat ambient tint. The ambient source is
+     the mix cover's own colors (its surface and its accent arc), computed here
+     so a previous album's tint never leaks in. */
+  --bd-mp-ambient-src: color-mix(in srgb, var(--bd-accent) 30%, var(--bd-surface-2));
   position: relative;
   display: flex;
   align-items: flex-end;
   gap: 32px;
-  margin: 0 calc(-1 * var(--bd-mp-pad));
-  padding: 40px var(--bd-mp-pad) 28px;
-  /* the header's tint follows the cover: the cover's own surface and accent */
-  background: color-mix(in srgb, var(--bd-accent) 14%, var(--bd-surface-1));
+  padding: 32px;
+  border-radius: var(--bd-r-dock);
+  background: color-mix(in srgb, var(--bd-mp-ambient-src) var(--bd-ambient-mix), var(--bd-bg));
 }
 
 .bd-mp-cover {
@@ -1372,9 +1376,9 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   flex: none;
   width: clamp(160px, 22cqw, 232px);
   aspect-ratio: 1;
-  border-radius: var(--bd-r-cover);
+  border-radius: var(--bd-r-card);
   overflow: hidden;
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
 }
 
 .bd-mp-cover .bd-cover {
@@ -1417,7 +1421,7 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
 .bd-mp-close {
   position: absolute;
   top: 16px;
-  right: var(--bd-mp-pad);
+  right: 16px;
   display: grid;
   place-items: center;
   width: 36px;

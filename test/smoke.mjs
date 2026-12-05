@@ -995,6 +995,17 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
       rail: getComputedStyle(document.querySelector(".css-side")).display !== "none",
       left: Math.round(el.querySelector(".bd-mp-head").getBoundingClientRect().left),
       railRight: Math.round(document.querySelector(".css-side").getBoundingClientRect().right),
+      card: (() => {
+        const h = el.querySelector(".bd-mp-head").getBoundingClientRect();
+        const t = el.querySelector(".bd-mp-table").getBoundingClientRect();
+        const c = el.querySelector(".bd-mp-close").getBoundingClientRect();
+        const probe = document.createElement("div");
+        probe.style.borderRadius = "var(--bd-r-dock)";
+        el.append(probe);
+        const want = getComputedStyle(probe).borderTopLeftRadius;
+        probe.remove();
+        return { edges: Math.abs(h.left - t.left) < 1 && Math.abs(h.right - t.right) < 1, radius: getComputedStyle(el.querySelector(".bd-mp-head")).borderTopLeftRadius === want && want !== "0px", closeInside: c.top >= h.top && c.right <= h.right && c.left >= h.left };
+      })(),
       actions: [...el.querySelectorAll(".bd-mp-toolbar button")].map((b) => b.getAttribute("aria-label") || b.textContent),
       search: el.querySelector(".bd-mp-search")?.placeholder,
       why: el.querySelector(".bd-mp-foot h2")?.textContent,
@@ -1006,6 +1017,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   });
   check("mix page: opens on Enter, in Deezer's content area (rail kept, Deezer's content hidden)", mp && mp.deezerHidden && mp.rail && mp.left >= mp.railRight, JSON.stringify(mp && { left: mp.left, rail: mp.railRight, hidden: mp.deezerHidden }));
   check("mix page: header with the cover, the title, “Avec …” and “N titres • duration”", mp && mp.cover && mp.title === "Pour toi" && /^Avec .+/.test(mp.withLine) && /^\d+ titres • (\d+ h )?\d+ minutes$/.test(mp.count), JSON.stringify(mp && [mp.title, mp.withLine, mp.count]));
+  check("mix page: the header is a card like our album header (table's edges, album radius, close button inside)", mp && mp.card.edges && mp.card.radius && mp.card.closeInside, JSON.stringify(mp?.card));
   check("mix page: Play, Shuffle, Refresh, the explicit chip and the search field", mp && ["Lecture", "Lecture aléatoire", "Renouveler le mix", "Masquer les titres explicites"].every((a) => mp.actions.includes(a)) && mp.search === "Rechercher parmi les titres", JSON.stringify(mp?.actions));
   check("mix page: the track table (Titre, heart, Artiste, Album, duration, Pop.) and “Pourquoi ce mix ?”", mp && mp.rows >= 20 && mp.heads.join("|") === "Titre|Coup de cœur|Artiste|Album|Durée|Pop." && mp.why === "Pourquoi ce mix ?", JSON.stringify(mp && [mp.rows, mp.heads, mp.why]));
   check("mix page: a history entry with the same URL (Deezer's router untouched)", mp && mp.state === "foryou" && mp.hist === histBefore + 1 && mp.url === "https://www.deezer.com/fr/", JSON.stringify(mp && [mp.state, mp.hist, histBefore, mp.url]));
