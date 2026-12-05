@@ -6,9 +6,12 @@
  *  BD.mixCover({ kind, mood, title, eyebrow, seed, avatars })
  *                        a mix cover in the app's look (store/social-preview.png):
  *                        a surface, 2–4 thin concentric arcs placed from a seed (so
- *                        each cover differs but stays calm), the mark small in a
- *                        corner, the mix name large in the display font, and for
- *                        daily mixes a row of 3 artist avatars.
+ *                        each cover differs but stays calm), the mix name large in
+ *                        the display font, and for daily mixes a row of 3 artist
+ *                        avatars. Moods and the main kinds carry their own line
+ *                        icon top left, in the accent (then the arcs stay neutral);
+ *                        the others carry the mark there.
+ *  BD.mixArt.icon(name)  those icons: 24 grid, stroke 1.75, round caps, currentColor.
  *
  * Colors only come from the live theme tokens (CSS classes in 70-reco.css read
  * --bd-surface-*, --bd-line-strong, --bd-text, --bd-text-2, --bd-accent): covers
@@ -43,7 +46,7 @@ BD.mixArt = {
    * Arcs of a cover, in a 100×100 box: [{ cx, cy, r }] plus which one is the
    * accent, and an optional dot. Moods have their own composition.
    */
-  arcs(kind, mood, seed) {
+  arcs(kind, mood, seed, neutral = false) {
     const r = this.rng(`${kind}|${mood || ""}|${seed}`);
     const jitter = (v, d) => v + (r() - 0.5) * d;
     const ring = (cx, cy, radii) => radii.map((rad) => ({ cx, cy, r: rad }));
@@ -56,15 +59,14 @@ BD.mixArt = {
       case "focus": // tight, centered rings
         list = ring(jitter(74, 6), jitter(28, 6), [9, 18, 27]);
         break;
-      case "energy": // many close arcs
-        list = ring(jitter(84, 6), jitter(18, 6), [10, 16, 22, 28]);
+      case "energy": // many tight arcs, like a charge
+        list = ring(jitter(84, 6), jitter(18, 6), [8, 12, 16, 20, 24]);
         break;
       case "party": // two small groups
-        list = [...ring(jitter(18, 6), jitter(14, 6), [10, 18]), ...ring(jitter(88, 6), jitter(64, 8), [12, 20])];
+        list = [...ring(jitter(62, 8), jitter(12, 4), [8, 15]), ...ring(jitter(90, 4), jitter(60, 8), [12, 20])]; // clear of the icon, top left
         break;
-      case "night": // arcs and a small moon
-        list = ring(jitter(80, 6), jitter(24, 6), [17, 29]);
-        dot = { cx: list[0].cx, cy: list[0].cy, r: 3.4 };
+      case "night": // wide, slow arcs around the moon (the icon)
+        list = ring(jitter(12, 6), jitter(14, 6), [30, 44]);
         break;
       default: {
         // like the social preview: rings from beyond the top right corner
@@ -79,8 +81,85 @@ BD.mixArt = {
         if (!list.length) list = ring(cx, cy, [Math.max(8, room)]);
       }
     }
-    const accent = dot ? -1 : Math.floor(r() * list.length);
+    // One accent per cover: an arc, unless the icon is the accent.
+    const accent = dot || neutral ? -1 : Math.floor(r() * list.length);
     return { list, accent, dot };
+  },
+
+  /** Line icons of the covers (24 grid). Dots are zero-length segments, drawn by the round caps. */
+  ICONS: {
+    // Moods
+    chill: ["M5 19c0-8.3 5.6-14 14-14 0 8.4-5.7 14-14 14z", "M5 19l8-8"],
+    focus: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z", "M12 12h.01"],
+    energy: ["M13.5 2.8 5.8 13.2h5.7l-1 8 7.7-10.4h-5.7z"],
+    party: ["M3.8 20.2 8.4 9.2l6.4 6.4z", "M11.6 7.6c.4-1.8-.8-2.8.4-4.6", "M16.4 12.4c1.8-.4 2.8.8 4.6-.4", "M15.6 4.4h.01", "M19.6 8.4h.01", "M19 3.4h.01"],
+    night: ["M19.6 14.6A8.2 8.2 0 1 1 9.4 4.4a6.6 6.6 0 0 0 10.2 10.2z", "M17.5 3v3", "M16 4.5h3"],
+    // Kinds
+    foryou: ["M12 17s-4.2-2.6-4.2-5.8a2.3 2.3 0 0 1 4.2-1.3 2.3 2.3 0 0 1 4.2 1.3C16.2 14.4 12 17 12 17z", "M4 15.6A9 9 0 0 1 18.6 5.9", "M20.6 9.4h.01"],
+    discovery: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1z"],
+    rediscover: ["M4.2 12a7.8 7.8 0 1 0 2.3-5.5", "M3.8 4v4.2H8", "M12 8v4l2.8 1.8"],
+    weekly: ["M5.5 5.5h13a1.5 1.5 0 0 1 1.5 1.5v11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5V7a1.5 1.5 0 0 1 1.5-1.5z", "M4 10h16", "M8.5 3.5v4", "M15.5 3.5v4", "M8.5 14h.01", "M12 14h.01", "M15.5 14h.01"]
+  },
+
+  /** The icon of a cover: the mood's, else the kind's, else none (the mark). */
+  iconFor(kind, mood) {
+    if (mood && this.ICONS[mood]) return mood;
+    return ["foryou", "discovery", "rediscover", "weekly"].includes(kind) ? kind : "";
+  },
+
+  icon(name, { size = 24, className = "bd-icon" } = {}) {
+    const svg = this.el("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: className, "data-bd-icon": name });
+    if (size) {
+      svg.setAttribute("width", String(size));
+      svg.setAttribute("height", String(size));
+    }
+    for (const d of this.ICONS[name] || []) svg.append(this.el("path", { d, "stroke-width": d.endsWith("h.01") ? "2.6" : "1.75" }));
+    return svg;
+  },
+
+  /** Width of the display font, in em per character (Space Grotesk 800, measured ≈ 0.51–0.54). */
+  EM_PER_CHAR: 0.55,
+
+  /** One title size for every tile of a row (cqw): a long word breaks, it is never set smaller. */
+  ROW_TITLE: 13,
+
+  /**
+   * Soft hyphens in the words too long for one line at `size`, at a syllable
+   * boundary near the middle: between two vowels' consonants (Concen-tration,
+   * Wiederent-decken, Redécou-verte), keeping onsets like "tr", "bl", "ch", "ck"
+   * together. The browser shows the hyphen only if it breaks there.
+   */
+  hyphenate(title, size, width = 80) {
+    const perLine = Math.floor(width / (size * this.EM_PER_CHAR));
+    const vowel = (c) => /[aeiouyàâäéèêëîïôöùûüáíóúãõæœ]/i.test(c);
+    const onset = /^(?:[bcdfgkpt][rl]|ch|ck|ph|th|sch|gn|qu)$/i;
+    const splitPoints = (w) => {
+      const out = [];
+      let i = 0;
+      while (i < w.length && !vowel(w[i])) i++;
+      while (i < w.length) {
+        while (i < w.length && vowel(w[i])) i++;
+        const start = i;
+        while (i < w.length && !vowel(w[i])) i++;
+        if (i >= w.length) break; // the word's final consonants stay with it
+        const run = w.slice(start, i);
+        let cut = run.length - 1; // before the last consonant (V|CV, VC|CV, VCC|CV)
+        if (run.length >= 2 && onset.test(run.slice(-2))) cut = run.length - 2;
+        if (run.length >= 3 && onset.test(run.slice(-3))) cut = run.length - 3;
+        out.push(start + Math.max(0, cut));
+      }
+      return out.filter((p) => p >= 2 && p <= w.length - 2);
+    };
+    return String(title || "")
+      .split(" ")
+      .map((w) => {
+        if (w.length <= perLine) return w;
+        const fits = splitPoints(w).filter((p) => p + 1 <= perLine && w.length - p <= perLine);
+        if (!fits.length) return w;
+        const best = fits.reduce((a, b) => (Math.abs(b - w.length / 2) < Math.abs(a - w.length / 2) ? b : a));
+        return `${w.slice(0, best)}\u00AD${w.slice(best)}`;
+      })
+      .join(" ");
   },
 
   /** Text safe area of a cover, in its 100×100 box: [x0, y0, x1, y1]. */
@@ -136,23 +215,31 @@ BD.mixArt = {
     return 7;
   },
 
-  cover({ kind = "foryou", mood = "", title = "", eyebrow = "", seed = "", avatars = [] } = {}) {
-    const { list, accent, dot } = this.arcs(kind, mood, seed || title);
+  cover({ kind = "foryou", mood = "", title = "", eyebrow = "", seed = "", avatars = [], titleSize = 0 } = {}) {
+    const iconName = avatars.length ? "" : this.iconFor(kind, mood);
+    const { list, accent, dot } = this.arcs(kind, mood, seed || title, Boolean(iconName));
     const svg = this.el("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "xMidYMid slice", class: "bd-cover-art", "aria-hidden": "true" });
     svg.append(this.el("rect", { width: 100, height: 100, class: "bd-cover-bg" }));
     list.forEach((c, i) => svg.append(this.el("circle", { cx: c.cx.toFixed(1), cy: c.cy.toFixed(1), r: c.r.toFixed(1), class: i === accent ? "bd-cover-arc bd-cover-accent" : "bd-cover-arc" })));
     if (dot) svg.append(this.el("circle", { cx: dot.cx.toFixed(1), cy: dot.cy.toFixed(1), r: dot.r, class: "bd-cover-dot bd-cover-accent" }));
+    // A row passes one size for all its tiles (long words break); alone, the largest that fits.
     // With avatars below, a smaller title keeps the mark and the eyebrow clear.
-    const size = Math.min(this.titleSize(title), avatars.length ? 11.5 : 17);
+    const size = titleSize || Math.min(this.titleSize(title), avatars.length ? 11.5 : 17);
+    const text = titleSize ? this.hyphenate(title, size) : title;
+    // Top left: the cover's icon in the accent (its one accent element), else the mark.
+    // With an icon, the mark moves, small and quiet, before the eyebrow.
+    const corner = iconName
+      ? BD.h("span", { class: "bd-cover-icon" }, this.icon(iconName, { size: 0, className: "bd-cover-accent" }))
+      : BD.h("span", { class: "bd-cover-mark" }, this.mark({ size: 0 }));
     const face = BD.h(
       "span",
       { class: "bd-cover-face" },
-      BD.h("span", { class: "bd-cover-mark" }, this.mark({ size: 0 })),
+      corner,
       BD.h(
         "span",
         { class: "bd-cover-text" },
-        eyebrow ? BD.h("span", { class: "bd-cover-eyebrow" }, eyebrow) : null,
-        BD.h("span", { class: "bd-cover-title", style: `--bd-cover-title: ${size}cqw` }, title),
+        eyebrow ? BD.h("span", { class: "bd-cover-eyebrow" }, iconName ? BD.h("span", { class: "bd-cover-eyemark" }, this.mark({ size: 0 })) : null, eyebrow) : null,
+        BD.h("span", { class: "bd-cover-title", style: `--bd-cover-title: ${size}cqw` }, text),
         avatars.length
           ? BD.h(
               "span",
@@ -168,7 +255,7 @@ BD.mixArt = {
           : null
       )
     );
-    return BD.h("span", { class: "bd-cover", "data-kind": kind, "data-mood": mood || null }, svg, face);
+    return BD.h("span", { class: "bd-cover", "data-kind": kind, "data-mood": mood || null, "data-icon": iconName || null }, svg, face);
   }
 };
 

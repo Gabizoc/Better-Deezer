@@ -889,12 +889,16 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
       const svg = c?.querySelector("svg.bd-cover-art");
       return {
         cat: t.dataset.cat,
-        title: c?.querySelector(".bd-cover-title")?.textContent || "",
+        title: (c?.querySelector(".bd-cover-title")?.textContent || "").replace(/\u00AD/g, ""),
+        icon: c?.querySelector(".bd-cover-icon svg")?.dataset.bdIcon || "",
+        iconColor: c?.querySelector(".bd-cover-icon") ? getComputedStyle(c.querySelector(".bd-cover-icon")).color : "",
+        accentColor: getComputedStyle(document.documentElement).getPropertyValue("--bd-accent").trim(),
+        titlePx: c ? Math.round(parseFloat(getComputedStyle(c.querySelector(".bd-cover-title")).fontSize) * 10) / 10 : 0,
         svgImages: svg ? svg.querySelectorAll("image").length : -1,
         otherImgs: c ? [...c.querySelectorAll("img")].filter((i) => !i.classList.contains("bd-cover-avatar")).length : -1,
         avatars: c ? c.querySelectorAll(".bd-cover-avatar, .bd-cover-initial").length : 0,
         mark: !!c?.querySelector("[data-bd-mixmark]"),
-        accents: svg ? svg.querySelectorAll(".bd-cover-accent").length : 0,
+        accents: c ? c.querySelectorAll(".bd-cover-accent").length : 0,
         inlineColors: svg ? [...svg.querySelectorAll("*")].some((n) => /#|rgb/i.test(n.getAttribute("fill") || "") || /#|rgb/i.test(n.getAttribute("stroke") || "")) : true,
         // At most 2 line boxes, every one inside the cover: never cut, never overflowing.
         clipped: (() => {
@@ -913,6 +917,21 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   check("covers: every tile has a generated cover with the Mix mark and its name", covers.length === tiles.length && covers.every((c) => c.svgImages === 0 && c.mark && c.title.length > 1 && !c.clipped), JSON.stringify(covers.filter((c) => !(c.svgImages === 0 && c.mark && !c.clipped)).map((c) => [c.title, c.svgImages, c.mark, c.clipped])));
   check("covers: no image but the daily mixes' 3 artist avatars, one accent, colors from tokens only", covers.every((c) => c.otherImgs === 0 && c.accents === 1 && !c.inlineColors) && covers.filter((c) => c.cat === "daily").every((c) => c.avatars >= 1 && c.avatars <= 3) && covers.filter((c) => c.cat !== "daily").every((c) => c.avatars === 0), JSON.stringify(covers.map((c) => [c.title, c.otherImgs, c.accents, c.avatars, c.inlineColors])));
   check("covers: titles in the cover (Mix du jour 1, Découvertes, Chill…)", covers.some((c) => c.title === "Mix du jour 1") && covers.some((c) => c.title === "Découvertes") && covers.some((c) => c.title === "Chill"), covers.map((c) => c.title).join(", "));
+  const moodIcons = covers.filter((c) => c.cat === "mood").map((c) => [c.title, c.icon]);
+  check("mood covers: each shows its own icon (Chill leaf, Concentration target, Énergie bolt, Fête popper, Nuit moon)", JSON.stringify(moodIcons) === JSON.stringify([["Chill", "chill"], ["Concentration", "focus"], ["Énergie", "energy"], ["Fête", "party"], ["Nuit", "night"]]), JSON.stringify(moodIcons));
+  const kindIcons = Object.fromEntries(covers.filter((c) => c.cat === "foryou" || c.cat === "weekly").map((c) => [c.title, c.icon]));
+  check("For you, Découverte, Redécouverte and the week have their own icon; daily mixes keep the mark", kindIcons["Pour toi"] === "foryou" && kindIcons["Découverte"] === "discovery" && kindIcons["Redécouverte"] === "rediscover" && kindIcons["Découvertes"] === "weekly" && covers.filter((c) => c.cat === "daily").every((c) => !c.icon && c.mark), JSON.stringify(kindIcons));
+  check("covers with an icon: the icon is the accent (accent color), the arcs stay neutral", covers.filter((c) => c.icon).every((c) => c.accents === 1 && c.iconColor !== "" && c.iconColor !== "rgba(0, 0, 0, 0)"), JSON.stringify(covers.filter((c) => c.icon).map((c) => [c.title, c.accents, c.iconColor])));
+  const sizes = [...new Set(covers.map((c) => c.titlePx))];
+  check("one title size across the row (Concentration breaks instead of shrinking)", sizes.length === 1 && covers.every((c) => !c.clipped), JSON.stringify(sizes));
+  await page.click('.bd-mix-filter[data-filter="mood"]');
+  await page.locator(".bd-mix-row").scrollIntoViewIfNeeded();
+  await shot("reco-moods-dark");
+  await P(() => __betterDeezer.theme("light"));
+  await page.waitForTimeout(150);
+  await shot("reco-moods-light");
+  await P(() => __betterDeezer.theme("dark"));
+  await page.click('.bd-mix-filter[data-filter="all"]');
   const crossing = await P(() =>
     [...document.querySelectorAll('.bd-carousel .bd-tile:not([data-cat="mood"]) .bd-cover')].flatMap((c) =>
       [...c.querySelectorAll("circle.bd-cover-arc")]

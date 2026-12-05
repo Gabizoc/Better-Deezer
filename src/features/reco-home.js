@@ -332,7 +332,7 @@ BD.recoHome = {
     const tracks = d.tracks || (BD.recoMix.isReady(d.kind, d.seed) ? BD.recoMix.ready.get(key).tracks : null);
     const ready = Boolean(tracks);
     // Every cover is generated in the app's look, from the theme's tokens: never empty.
-    const cover = BD.h("span", { class: "bd-tile-cover" }, BD.mixCover({ kind: d.kind, mood: d.mood, title: d.coverTitle || d.title, eyebrow: d.eyebrow, seed: `${key}|${d.coverSeed || new Date().toISOString().slice(0, 10)}`, avatars: d.avatars || [] }));
+    const cover = BD.h("span", { class: "bd-tile-cover" }, BD.mixCover({ kind: d.kind, mood: d.mood, title: d.coverTitle || d.title, eyebrow: d.eyebrow, seed: `${key}|${d.coverSeed || new Date().toISOString().slice(0, 10)}`, avatars: d.avatars || [], titleSize: BD.mixArt.ROW_TITLE }));
     cover.append(BD.h("span", { class: "bd-eq", "aria-hidden": "true" }, BD.h("i"), BD.h("i"), BD.h("i")));
     if (d.badge) cover.append(BD.h("span", { class: "bd-tile-badge" }, d.badge));
     const sub = d.tracks ? d.sub : ready ? `${d.sub ? `${d.sub} · ` : ""}${this.t("Prêt", "Ready")}` : `${d.sub ? `${d.sub} · ` : ""}${this.t("Préparation…", "Preparing…")}`;

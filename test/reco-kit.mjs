@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const FILES = ["src/core/00-core.js", "src/core/41-net.js", "src/features/reco-engine.js", "src/features/reco-sources.js", "src/features/reco-listenbrainz.js", "src/features/reco-mix.js", "src/features/reco-log.js"];
+const FILES = ["src/core/00-core.js", "src/core/41-net.js", "src/features/reco-engine.js", "src/features/reco-sources.js", "src/features/reco-listenbrainz.js", "src/features/reco-mix.js", "src/features/reco-log.js", "src/features/reco-art.js"];
 
 export function loadReco({ fetch = globalThis.fetch, settings = {}, now } = {}) {
   const store = new Map(Object.entries(settings).map(([k, v]) => [`bd:${k}`, JSON.stringify(v)]));

@@ -2,6 +2,7 @@
 // profile, ranking, diversity, filters, request budget, learning, bandit.
 //   node test/reco-unit.mjs        (part of npm test / npm run check)
 import { loadReco, fixtureFetch, readFixtures, readLog } from "./reco-kit.mjs";
+import { readFileSync } from "node:fs";
 
 const results = [];
 const check = (name, ok, detail = "") => {
@@ -259,6 +260,42 @@ const isDiverse = (tracks) => {
   }
   check("ListenBrainz off: no request to MetaBrainz hosts", refused && !seen.some((u) => /brainz/.test(u)));
   check("only listed hosts can be called", other && !seen.some((u) => /example/.test(u)));
+}
+
+// ---------- cover titles: one size per row, long words break at a syllable ----------
+{
+  const { BD } = kit();
+  const art = BD.mixArt;
+  const fr = ["Pour toi", "Découverte", "Redécouverte", "Découvertes", "Mix du jour 1", "Chill", "Concentration", "Énergie", "Fête", "Nuit"];
+  const keys = ["For you", "Discovery", "Rediscover", "Discoveries", "Daily mix {n}", "Chill", "Focus", "Energy", "Party", "Night"];
+  const titles = { fr, en: keys.map((k) => k.replace("{n}", "1")) };
+  for (const lang of ["de", "es", "it", "nl", "pt"]) {
+    const t = JSON.parse(readFileSync(new URL(`../src/i18n/${lang}.json`, import.meta.url), "utf8"));
+    titles[lang] = keys.map((k) => (t[k] || k).replace("{n}", "1"));
+  }
+  const size = art.ROW_TITLE;
+  const perLine = Math.floor(80 / (size * art.EM_PER_CHAR));
+  const bad = [];
+  for (const [lang, list] of Object.entries(titles))
+    for (const title of list) {
+      const out = art.hyphenate(title, size);
+      // Greedy wrap, breaking at spaces and soft hyphens (a hyphen takes one character).
+      const pieces = out.split(" ").flatMap((w) => w.split("\u00AD").map((p, i, a) => p + (i < a.length - 1 ? "-" : "")));
+      let lines = 1;
+      let len = 0;
+      for (const piece of pieces) {
+        if (piece.length > perLine) lines = 99;
+        if (len && len + 1 + piece.length > perLine) {
+          lines++;
+          len = piece.length;
+        } else len += (len ? 1 : 0) + piece.length;
+      }
+      if (lines > 2) bad.push(`${lang}: ${out.replace(/\u00AD/g, "-")}`);
+    }
+  const sample = Object.fromEntries(["Concentration", "Redécouverte", "Wiederentdecken", "Descubrimientos", "Concentrazione", "Konzentration"].map((w) => [w, art.hyphenate(w, size).replace(/\u00AD/g, "-")]));
+  check("cover titles: every mix name in 7 languages fits two lines at the row's one size", bad.length === 0, bad.join(" | "));
+  check("cover titles: long words break at a syllable (Concen-tration, Redécou-verte, Wiederent-decken…)", sample.Concentration === "Concen-tration" && sample["Redécouverte"] === "Redécou-verte" && sample.Wiederentdecken === "Wiederent-decken" && sample.Descubrimientos === "Descubri-mientos" && sample.Concentrazione === "Concen-trazione" && sample.Konzentration === "Konzen-tration", JSON.stringify(sample));
+  check("cover icons: every mood and main kind has its own icon", ["chill", "focus", "energy", "party", "night"].every((m) => art.iconFor("mood", m) === m) && ["foryou", "discovery", "rediscover", "weekly"].every((k) => art.iconFor(k, "") === k) && art.iconFor("cluster", "") === "");
 }
 
 const failed = results.filter((r) => !r).length;

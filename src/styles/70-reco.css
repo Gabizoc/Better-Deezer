@@ -1234,6 +1234,36 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   height: 100%;
 }
 
+/* The cover's own icon (moods, For you, Discovery, Rediscover, Week): its one accent */
+.bd-cover-icon {
+  width: 22cqw;
+  height: 22cqw;
+  color: var(--bd-accent);
+}
+
+.bd-cover-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* With an icon, the mark sits small and quiet before the eyebrow */
+.bd-cover-eyemark {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin-inline-end: 0.45em;
+  vertical-align: -0.22em;
+  opacity: 0.8;
+}
+
+.bd-cover-eyemark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .bd-cover-text {
   display: flex;
   flex-direction: column;
