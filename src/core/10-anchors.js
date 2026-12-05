@@ -238,6 +238,24 @@ BD.anchors = {
   contextMenuTrigger: (menu) => (menu?.id ? BD.q(`[aria-controls="${CSS.escape(menu.id)}"]`) : null),
   /** The track row (role=row) a context menu belongs to, if any. */
   contextMenuRow: (menu) => BD.anchors.contextMenuTrigger(menu)?.closest('[role="row"]') || null,
+  /**
+   * The album / playlist / artist a card's menu is about (home carousels, search
+   * results): the nearest ancestor of the "⋯" button holding exactly one kind of
+   * link to /album/, /playlist/ or /artist/. { type, id } or null.
+   */
+  contextMenuItem: (menu) => {
+    let el = BD.anchors.contextMenuTrigger(menu);
+    for (let depth = 0; el && depth < 7; depth++, el = el.parentElement) {
+      const links = BD.qa('a[href*="/album/"], a[href*="/playlist/"], a[href*="/artist/"]', el);
+      if (!links.length) continue;
+      const ids = new Set(links.map((a) => (a.getAttribute("href") || "").match(/\/(album|playlist|artist)\/(\d+)/)?.slice(1).join(":")).filter(Boolean));
+      const main = [...ids].find((x) => !x.startsWith("artist")) || [...ids][0];
+      if (ids.size > 3 || !main) return null; // a whole carousel, not one card
+      const [type, id] = main.split(":");
+      return { type, id };
+    }
+    return null;
+  },
   /** Title of a track row ("1. Title" on artist pages: the number is stripped by the caller). */
   rowTitle: (row) => BD.q('[data-testid="title"]', row || document)?.textContent.trim() || "",
   /** Artist links of a track row. */

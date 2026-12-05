@@ -297,8 +297,15 @@ BD.recoMix = {
    * options: { tracks } a fixed list (weekly), { label } shown on the card,
    * { artists } picked on a cold start.
    */
+  /** Wait (up to `ms`) for the start, resume or extension in flight: a second click is not dropped. */
+  async whenFree(ms = 4000) {
+    const end = Date.now() + ms;
+    while (this.busy && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+    return !this.busy;
+  },
+
   async start(kind, seed = null, options = {}) {
-    if (this.busy) return { ok: false, reason: "busy" };
+    if (!(await this.whenFree())) return { ok: false, reason: "busy" };
     this.busy = true;
     BD.emit("reco:mix", { state: "building", kind });
     try {
@@ -384,7 +391,8 @@ BD.recoMix = {
   /** Play the saved mix again from the track it was on. */
   async resume() {
     const r = this.resumable;
-    if (!r || this.busy) return { ok: false, reason: r ? "busy" : "empty" };
+    if (!r) return { ok: false, reason: "empty" };
+    if (!(await this.whenFree())) return { ok: false, reason: "busy" };
     this.busy = true;
     try {
       const rest = r.order.slice(Math.max(0, r.index));

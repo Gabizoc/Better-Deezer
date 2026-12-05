@@ -107,7 +107,9 @@
     <div class="css-cards">
       <div role="group"><div data-testid="item_cover" class="css-cover"></div><p>Discovery</p></div>
       <div role="group"><div data-testid="item_cover" class="css-cover"></div><p>Homework</p></div>
+      <div role="group" id="card-menu"><div data-testid="item_cover" class="css-cover"></div><p><a href="/fr/album/302127">Discovery (album)</a></p><p><a href="/fr/artist/27">Daft Punk</a></p><button type="button" aria-label="Afficher le menu" aria-haspopup="dialog" aria-controls="popover-content-_r_c_">⋯</button></div>
     </div>
+    <section data-testid="context-menu-content" id="popover-content-_r_c_" tabindex="-1" role="dialog" class="css-pop" style="visibility: hidden; top: 260px; left: 420px"></section>
     <h2>Titres</h2>
     <div role="grid">
       <div role="row" class="css-row"><div role="gridcell"><span data-testid="title">One More Time</span></div></div>
@@ -208,16 +210,17 @@
   });
 
   // Track menu: "⋯" fills and shows the context menu, Escape closes it.
-  document.querySelector('[aria-controls="popover-content-_r_9_"]').addEventListener("click", () => {
-    const menu = document.getElementById("popover-content-_r_9_");
+  document.querySelectorAll('[aria-controls^="popover-content-_r_"]').forEach((trigger) => trigger.addEventListener("click", () => {
+    const menu = document.getElementById(trigger.getAttribute("aria-controls"));
     menu.innerHTML = '<div><div><ul><li><button role="button"><span>Écouter juste après</span></button></li><li><button role="button"><span>Ajouter à la file d\'attente</span></button></li><li><button role="button"><span>Mix inspiré par ce titre</span></button></li></ul></div></div>';
     menu.style.visibility = "visible";
-  });
+  }));
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    const menu = document.getElementById("popover-content-_r_9_");
-    menu.style.visibility = "hidden";
-    menu.innerHTML = "";
+    document.querySelectorAll('[data-testid="context-menu-content"]').forEach((menu) => {
+      menu.style.visibility = "hidden";
+      menu.innerHTML = "";
+    });
   });
 
   // Helpers used by the smoke test.

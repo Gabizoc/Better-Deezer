@@ -128,7 +128,9 @@ BD.dz = {
     if (!this.validIds(ids)) return false;
     const sent = await this.call("play", { ids, index });
     if (!sent) return false;
-    return this.waitFor((s) => s?.song?.id === ids[index] || (s?.count >= ids.length && s?.index === index), 6000);
+    // Our list is in once the player shows our context (its id is the first track's)
+    // and one of our tracks (Deezer may drop an unavailable one).
+    return this.waitFor((s) => s?.context?.id === ids[0] && ids.includes(s?.song?.id), 6000);
   },
 
   /** Append `ids` to the end of the queue. Resolves true once the queue grew. */

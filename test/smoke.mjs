@@ -686,6 +686,11 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
     return { ok: await __betterDeezer.reco.queue(["801"]), call: __player.calls[0] };
   });
   check("bridge forwards queue()", bridged.ok && bridged.call?.addQueue === true && bridged.call.id.join() === "801");
+  const nexted = await P(async () => {
+    __player.calls.length = 0;
+    return { ok: await __betterDeezer.reco.next(["803"]), call: __player.calls[0] };
+  });
+  check("bridge forwards next() (right after the playing track)", nexted.ok && nexted.call?.addQueue === true && nexted.call.insertIndex === undefined && nexted.call.id.join() === "803", JSON.stringify(nexted.call));
   await P(() => localStorage.removeItem("bd:dz:bridge"));
 }
 
@@ -699,10 +704,11 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   const order = await P(() => {
     const home = document.querySelector(".bd-mix-home");
     const card = document.querySelector(".bd-mix-card");
-    return { prev: home?.previousElementSibling?.className, next: home?.nextElementSibling?.dataset.testid, inHome: card?.parentElement === home, buttons: [...(card?.querySelectorAll(".bd-mix-kind") || [])].map((b) => b.textContent) };
+    return { prev: home?.previousElementSibling?.className, next: home?.nextElementSibling?.dataset.testid, inHome: card?.parentElement === home, play: card?.querySelector(".bd-mix-play")?.dataset.kind, chips: [...(card?.querySelectorAll(".bd-mix-chip") || [])].map((b) => b.textContent), tune: !!card?.querySelector(".bd-mix-tune"), rows: home?.querySelectorAll(".bd-mix-row").length };
   });
   check("home: Mix card between the greeting and the first section", order.prev === "bd-greeting" && order.next === "section-renderer" && order.inHome, JSON.stringify(order));
-  check("home: For you, Discovery, Rediscover", order.buttons.join("|") === "Pour toi|Découverte|Redécouverte", order.buttons.join("|"));
+  check("home: one big Play (For you), Discovery / Rediscover as chips, the dial on the card", order.play === "foryou" && order.chips.join("|") === "Découverte|Redécouverte" && order.tune, JSON.stringify(order));
+  check("home: one carousel row, not a section per kind", order.rows === 1, String(order.rows));
   const align = await P(() => {
     const card = document.querySelector(".bd-mix-card").getBoundingClientRect();
     const title = document.querySelector('[data-testid="section-renderer"] [data-testid="section_title"]').getBoundingClientRect();
@@ -715,28 +721,49 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   check("home: greeting and card stay put (no re-render loop)", greeting && (await P(() => document.querySelector(".bd-greeting") === window.__g)));
   await shot("reco-card");
 
-  // Cold start: nothing in the log -> pick 3 artists.
-  await page.click('.bd-mix-kind[data-kind="foryou"]');
-  await page.waitForSelector(".bd-mix-picker:not([hidden]) input", { timeout: 4000 }).catch(() => {});
-  check("cold start: For you with an empty log asks for artists", await P(() => !document.querySelector(".bd-mix-picker").hidden));
-  await page.fill(".bd-mix-picker input", "daft");
-  await page.waitForSelector(".bd-mix-result", { timeout: 4000 }).catch(() => {});
-  check("cold start: artist search through Deezer's API", (await P(() => document.querySelectorAll(".bd-mix-result").length)) > 0);
-  await page.locator(".bd-mix-result").first().click();
-  check("cold start: the button waits for 3 artists", await P(() => document.querySelector(".bd-mix-picker .bd-btn").disabled));
+  // Cold start: nothing in the log -> tap 3 artists (Deezer's chart) or search.
+  await page.click(".bd-mix-play");
+  await page.waitForSelector(".bd-mix-picker:not([hidden]) .bd-avatar", { timeout: 6000 }).catch(() => {});
+  const avatars = await P(() => ({ names: [...document.querySelectorAll(".bd-mix-picker .bd-avatar")].map((a) => a.textContent), bigInput: !!document.querySelector(".bd-mix-picker input.bd-input") }));
+  check("cold start: tappable avatars of Deezer's chart artists", avatars.names.length >= 6 && !avatars.bigInput, avatars.names.slice(0, 4).join(", "));
+  await page.locator(".bd-mix-picker .bd-avatar").first().click();
+  const pick1 = await P(() => ({ count: document.querySelector(".bd-picker-count").textContent, disabled: document.querySelector(".bd-picker-go").disabled, pressed: document.querySelector(".bd-avatar[aria-pressed=true]") !== null }));
+  check("cold start: a tap picks (1/3), Start waits for 3", pick1.count === "1/3 choisis" && pick1.disabled && pick1.pressed, JSON.stringify(pick1));
+  await page.fill(".bd-picker-search", "daft");
+  await page.waitForFunction(() => [...document.querySelectorAll(".bd-avatar")].some((a) => /Daft Punk/.test(a.textContent)), null, { timeout: 4000 }).catch(() => {});
+  check("cold start: search shows artists as avatars too", await P(() => [...document.querySelectorAll(".bd-avatar")].some((a) => /Daft Punk/.test(a.textContent))));
+  await page.locator(".bd-mix-picker").scrollIntoViewIfNeeded();
   await shot("reco-cold");
 
   // A real history (fixture log), then For you.
   await P((log) => __betterDeezer.reco.import({ app: "better-deezer", kind: "recommendations", version: 1, log }), recoLog);
   await P(() => (__player.calls.length = 0, __betterDeezer.reco.resetStats()));
-  await page.click('.bd-mix-kind[data-kind="foryou"]');
-  await page.waitForFunction(() => __player.calls.length > 0 && __player.list.length >= 20 && /lancé/.test(document.querySelector(".bd-reco-toast")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
-  const mix = await P(() => ({ call: __player.calls[0], list: __player.list.map((t) => t.SNG_ID), stats: __betterDeezer.reco.stats(), toast: document.querySelector(".bd-reco-toast")?.textContent || "" }));
+  await page.click(".bd-mix-play");
+  await page.waitForFunction(() => __player.calls.length > 0 && __player.list.length >= 20 && /En lecture/.test(document.querySelector(".bd-mix-status-text")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
+  const mix = await P(() => ({ call: __player.calls[0], list: __player.list.map((t) => t.SNG_ID), stats: __betterDeezer.reco.stats(), status: document.querySelector(".bd-mix-status-text")?.textContent || "", toast: document.querySelector(".bd-reco-toast")?.textContent || "" }));
   check("For you: plays a batch of 20 through dzPlayer.play", mix.call?.type === "track" && mix.call.id.length === 20 && mix.list.length === 20, `${mix.call?.id?.length} ids`);
   check("For you: built from Deezer's API with fewer than 40 requests", mix.stats.lastMix?.requests > 0 && mix.stats.lastMix.requests < 40 && mix.stats.lastMix.tracks === 50, JSON.stringify(mix.stats.lastMix));
-  check("For you: a toast says it is playing", /Mix « Pour toi » lancé/.test(mix.toast), mix.toast);
+  check("For you: the card says it inline (no toast): “Playing: For you · 1/20”", mix.status === "En lecture : Pour toi · 1/20" && !mix.toast, JSON.stringify({ status: mix.status, toast: mix.toast }));
+  check("For you: the Play button turns into Pause while it plays", await P(() => document.querySelector(".bd-mix-play").dataset.playing === "true" && document.querySelector(".bd-mix-card").dataset.playing === "true"));
   const artists = await P(() => __player.list.map((t) => t.ART_ID));
   check("For you: never the same artist twice in a row", artists.every((a, i) => i === 0 || a !== artists[i - 1]));
+
+  // Feedback from the player bar: Less / More next to the heart, "Why this track?" on the title, shortcuts.
+  await page.waitForSelector(".bd-dock-reco", { timeout: 5000 }).catch(() => {});
+  const dock = await P(() => ({ afterHeart: document.querySelector(".bd-dock-reco")?.previousElementSibling?.dataset.testid?.startsWith("add_to_favorite_button"), buttons: [...document.querySelectorAll(".bd-dock-reco-btn")].map((b) => b.getAttribute("aria-label")), title: document.querySelector('[data-testid="item_title"]')?.getAttribute("title") || "" }));
+  check("player bar: Less / More like this next to the heart for a mix track", dock.afterHeart && dock.buttons.join("|") === "Moins comme ça|Plus comme ça", JSON.stringify(dock));
+  check("player bar: “Why this track?” as the title's tooltip", /^Pourquoi ce titre \? .{10,}/.test(dock.title), dock.title.slice(0, 100));
+  await shot("reco-dock");
+  await P(() => (__player.calls.length = 0));
+  await page.keyboard.press("Shift+Equal");
+  await page.waitForFunction(() => __player.calls.some((c) => c.addQueue && c.insertIndex === undefined), null, { timeout: 6000 }).catch(() => {});
+  check("Shift + + : more like this (5 tracks right after)", await P(() => __player.calls.find((c) => c.addQueue && c.insertIndex === undefined)?.id.length === 5));
+  const before = await P(() => __betterDeezer.reco.player());
+  await page.keyboard.press("Shift+Minus");
+  await page.waitForTimeout(300);
+  check("Shift + − : less like this (the artist leaves the mixes)", await P((a) => (JSON.parse(localStorage.getItem("bd:reco:less") || "{}")[a] || 0) > Date.now(), before.song.artistId));
+  await P(() => localStorage.removeItem("bd:reco:less"));
+  await P(() => (__player.list.splice(1, 5), true)); // drop the 5 neighbours: the next checks count the queue
 
   // The log tags our tracks, and the next batch comes when 3 are left.
   await wait(1200);
@@ -790,6 +817,17 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   artistMix.why = await P((ids) => ids.map((id) => __betterDeezer.reco.why(id)), artistMix.call?.id || []);
   check("track menu: artist mix plays, opens with Daft Punk, every track tied to Daft Punk, menu closed", artistMix.call?.id.length === 20 && artistMix.opener === "27" && artistMix.why.filter((w) => /Daft Punk/.test(w)).length >= 18 && artistMix.menu === "hidden", JSON.stringify({ n: artistMix.call?.id.length, opener: artistMix.opener, why: artistMix.why[0], menu: artistMix.menu }));
 
+  // An album card's "⋯" menu (home carousels, search results): "Better Deezer Mix from this album".
+  await page.click('[aria-controls="popover-content-_r_c_"]');
+  await page.waitForSelector("#popover-content-_r_c_ .bd-mix-menu", { timeout: 3000 }).catch(() => {});
+  const cardEntry = await P(() => [...document.querySelectorAll("#popover-content-_r_c_ .bd-mix-menu")].map((e) => e.textContent));
+  check("album card menu: one Better Deezer Mix entry", cardEntry.length === 1 && /cet album/.test(cardEntry[0]), cardEntry.join(" | "));
+  await P(() => (__player.calls.length = 0));
+  await page.locator("#popover-content-_r_c_ .bd-mix-menu button").click();
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue) && /En lecture : Discovery/.test(document.querySelector(".bd-mix-status-text")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
+  const albumMix = await P(() => ({ n: __player.calls.find((c) => !c.addQueue)?.id.length, status: document.querySelector(".bd-mix-status-text")?.textContent }));
+  check("album card menu: plays a mix named after the album", albumMix.n === 20 && /En lecture : Discovery · 1\/20/.test(albumMix.status), JSON.stringify(albumMix));
+
   // Artist page: a Better Deezer Mix button next to Deezer's own actions.
   await page.goto("https://www.deezer.com/fr/artist/27");
   await page.waitForSelector(".bd-mix-artist button", { timeout: 5000 }).catch(() => {});
@@ -807,43 +845,55 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.click(".bd-mix-optin-close");
   check("ListenBrainz question: dismissed for good, ListenBrainz stays off", await P(() => !document.querySelector(".bd-mix-optin") && localStorage.getItem("bd:reco:lbAsked") === "true" && localStorage.getItem("bd:reco:listenbrainz") !== "true"));
 
-  // Daily mixes: taste clusters of the top artists, one tile each, under the card.
-  await P(() => localStorage.setItem("bd:reco:dailyDelay", "50"));
+  // The carousel: every mix prepared in idle time, one row with filter chips.
   await page.goto("https://www.deezer.com/fr/");
-  await page.waitForSelector('.bd-mix-row[data-row="daily"]:not([hidden]) .bd-tile', { timeout: 8000 }).catch(() => {});
-  const daily = await P(() => [...document.querySelectorAll('.bd-mix-row[data-row="daily"] .bd-tile')].map((t) => t.querySelector(".bd-tile-title").textContent));
-  check("daily mixes: 3 to 6 tiles named after their artists", daily.length >= 3 && daily.length <= 6 && daily.every((t) => t.length > 2), daily.join(" | "));
-  await page.locator('.bd-mix-row[data-row="daily"] .bd-tile').first().hover();
-  await wait(250);
-  await shot("reco-daily");
+  await page.evaluate(() => (window.__plays = 0, document.addEventListener("click", (e) => e.target.closest?.('[data-testid^="play_button_"]') && window.__plays++, true)));
+  await page.waitForFunction(() => document.querySelectorAll('.bd-carousel .bd-tile[data-ready="true"]').length >= 12, null, { timeout: 25000 }).catch(() => {});
+  const tiles = await P(() => [...document.querySelectorAll(".bd-carousel .bd-tile")].map((t) => ({ cat: t.dataset.cat, ready: t.dataset.ready, title: t.querySelector(".bd-tile-title").textContent, imgs: t.querySelectorAll(".bd-tile-cover img").length, gen: !!t.querySelector(".bd-gen-cover") })));
+  const cats = tiles.reduce((m, t) => ((m[t.cat] = (m[t.cat] || 0) + 1), m), {});
+  check("carousel: For you ×3, 3+ daily mixes, the week, 5 moods, all prepared ahead", cats.foryou === 3 && cats.daily >= 3 && cats.weekly === 1 && cats.mood === 5 && tiles.every((t) => t.ready === "true"), JSON.stringify({ cats, notReady: tiles.filter((t) => t.ready !== "true").map((t) => t.title) }));
+  check("carousel: never an empty cover; moods get our generated covers", tiles.every((t) => t.imgs > 0 || t.gen) && tiles.filter((t) => t.cat === "mood").every((t) => t.gen && !t.imgs), JSON.stringify(tiles.map((t) => [t.title, t.imgs, t.gen])));
+  const resumeLine = await P(() => ({ text: document.querySelector(".bd-mix-status-text").textContent, link: document.querySelector(".bd-mix-card .bd-mix-link:not([hidden])")?.textContent || "" }));
+  check("after a reload: “Resume your mix” on the card", /Mix en pause : Discovery/.test(resumeLine.text) && resumeLine.link === "Reprendre votre mix", JSON.stringify(resumeLine));
+  await page.locator(".bd-mix-home").scrollIntoViewIfNeeded();
+  await shot("reco-home");
   await P(() => (__player.calls.length = 0));
-  await page.locator('.bd-mix-row[data-row="daily"] .bd-tile-btn').first().click();
-  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue) && /lancé/.test(document.querySelector(".bd-reco-toast")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
-  const dm = await P(() => ({ n: __player.calls.find((c) => !c.addQueue)?.id.length, kind: __betterDeezer.reco.stats().lastMix?.kind }));
-  check("daily mixes: a tile plays its mix", dm.n === 20 && dm.kind === "cluster", JSON.stringify(dm));
-  // Weekly discoveries: one tile with a "New" badge until it is played.
-  await page.waitForSelector('.bd-mix-row[data-row="weekly"]:not([hidden]) .bd-tile', { timeout: 8000 }).catch(() => {});
-  check("weekly discoveries: a tile with a “New” badge", await P(() => document.querySelector('.bd-mix-row[data-row="weekly"] .bd-tile-badge')?.textContent === "Nouveau"));
+  await page.click(".bd-mix-card .bd-mix-link");
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue) && /En lecture/.test(document.querySelector(".bd-mix-status-text").textContent), null, { timeout: 6000 }).catch(() => {});
+  const resumed = await P(() => ({ ids: __player.calls.find((c) => !c.addQueue)?.id || [], status: document.querySelector(".bd-mix-status-text").textContent }));
+  check("Resume your mix: plays on from the track it was on", resumed.ids.length >= 10 && /En lecture : Discovery/.test(resumed.status), JSON.stringify({ n: resumed.ids.length, status: resumed.status }));
+  // Filters.
+  await page.click('.bd-mix-filter[data-filter="mood"]');
+  check("filter chips: Ambiance shows only the moods", await P(() => [...document.querySelectorAll(".bd-carousel .bd-tile:not([hidden])")].every((t) => t.dataset.cat === "mood") && document.querySelectorAll(".bd-carousel .bd-tile:not([hidden])").length === 5));
+  // A click anywhere on a ready tile plays at once (no computing).
+  await P(() => (__player.calls.length = 0, (window.__t0 = performance.now())));
+  await page.locator('.bd-carousel .bd-tile:not([hidden]) .bd-tile-title').first().click();
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 6000 }).catch(() => {});
+  const instant = await P(() => ({ ms: Math.round(performance.now() - window.__t0), n: __player.calls.find((c) => !c.addQueue)?.id.length, kind: __betterDeezer.reco.stats().lastMix?.kind }));
+  check("a ready tile plays in one click, from its title too, without computing", instant.n === 20 && instant.ms < 300, JSON.stringify(instant));
+  await page.waitForFunction(() => document.querySelector('.bd-carousel .bd-tile[data-now="playing"]'), null, { timeout: 4000 }).catch(() => {});
+  const nowTile = await P(() => { const t = document.querySelector('.bd-carousel .bd-tile[data-now="playing"]'); return t ? { title: t.querySelector(".bd-tile-title").textContent, eq: getComputedStyle(t.querySelector(".bd-eq")).display } : null; });
+  check("the playing tile shows an equalizer", nowTile && nowTile.eq === "flex" && nowTile.title === "Chill", JSON.stringify(nowTile));
+  await page.locator('.bd-carousel .bd-tile[data-now] .bd-tile-btn').click();
+  await page.waitForTimeout(200);
+  check("clicking the playing tile toggles pause / resume (Deezer's play button)", (await P(() => window.__plays)) === 1);
+  await page.click('.bd-mix-filter[data-filter="all"]');
+  // Keyboard: Enter plays the focused tile.
   await P(() => (__player.calls.length = 0));
-  await page.locator('.bd-mix-row[data-row="weekly"] .bd-tile-btn').click();
-  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 8000 }).catch(() => {});
-  const wk = await P(() => ({ n: __player.calls.find((c) => !c.addQueue)?.id.length, badge: !!document.querySelector('.bd-mix-row[data-row="weekly"] .bd-tile-badge') }));
-  check("weekly discoveries: plays the week's list, badge gone", wk.n === 20 && !wk.badge, JSON.stringify(wk));
-  // Moods: Chill, Focus, Energy, Party, Night.
-  await page.waitForSelector('.bd-mix-row[data-row="moods"]:not([hidden]) .bd-tile', { timeout: 8000 }).catch(() => {});
-  const moods = await P(() => [...document.querySelectorAll('.bd-mix-row[data-row="moods"] .bd-tile-title')].map((t) => t.textContent));
-  check("moods: one tile per mood", moods.join() === "Chill,Concentration,Énergie,Fête,Nuit", moods.join());
-  await page.locator('.bd-mix-row[data-row="moods"]').scrollIntoViewIfNeeded();
-  await shot("reco-rows");
-  await P(() => (__player.calls.length = 0));
-  await page.locator('.bd-mix-row[data-row="moods"] .bd-tile-btn').first().click();
-  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 8000 }).catch(() => {});
-  const mm = await P(() => ({ n: __player.calls.find((c) => !c.addQueue)?.id.length, kind: __betterDeezer.reco.stats().lastMix?.kind }));
-  check("moods: a tile plays its mood mix", mm.n === 20 && mm.kind === "mood", JSON.stringify(mm));
-  await P(() => __betterDeezer.enable && localStorage.setItem("bd:home:dailymixes", "false"));
+  await page.locator('.bd-carousel .bd-tile[data-cat="weekly"] .bd-tile-btn').focus();
+  check("weekly discoveries: “New” until played", await P(() => document.querySelector('.bd-carousel .bd-tile[data-cat="weekly"] .bd-tile-badge')?.textContent === "Nouveau"));
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue) && /semaine · 1/.test(document.querySelector(".bd-mix-status-text").textContent), null, { timeout: 6000 }).catch(() => {});
+  const wk = await P(() => ({ n: __player.calls.find((c) => !c.addQueue)?.id.length, badge: !!document.querySelector('.bd-carousel .bd-tile[data-cat="weekly"] .bd-tile-badge'), status: document.querySelector(".bd-mix-status-text").textContent }));
+  check("Enter on a focused tile plays it; the weekly badge goes", wk.n === 20 && !wk.badge && /Découvertes de la semaine · 1\/20/.test(wk.status), JSON.stringify(wk));
+  await page.click(".bd-mix-card .bd-mix-link");
+  check("“Stop after this batch” on the card while a mix plays", await P(() => document.querySelector(".bd-mix-card .bd-mix-link").textContent === "Continuer sans fin"));
+  // Hiding a kind of tile (home settings).
+  await P(() => localStorage.setItem("bd:home:dailymixes", "false"));
   await page.reload();
-  await page.waitForSelector(".bd-mix-card", { timeout: 5000 }).catch(() => {});
-  check("daily mixes: the row can be hidden (home settings)", await P(() => !document.querySelector('.bd-mix-row[data-row="daily"]') && !!document.querySelector(".bd-mix-card")));
+  await page.waitForSelector(".bd-carousel .bd-tile", { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  check("home settings: daily mixes can be hidden", await P(() => !document.querySelector('.bd-carousel .bd-tile[data-cat="daily"]') && !!document.querySelector(".bd-mix-card")));
   await P(() => localStorage.removeItem("bd:home:dailymixes"));
   await page.goto("https://www.deezer.com/fr/artist/27");
   await page.waitForFunction(() => window.__betterDeezer, null, { timeout: 5000 });
@@ -858,7 +908,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
     return { labels: [...body.querySelectorAll(".bd-set-label")].map((l) => l.textContent), slider: body.querySelector(".bd-range")?.value, lb: row("ListenBrainz")?.querySelector("input").checked, deezer: row("Deezer")?.querySelector("input").disabled, sections: [...body.querySelectorAll("h3")].map((h) => h.textContent) };
   });
   check("settings: Recommendations tab with the Mix, sources, data and blocklist", set.sections.includes("Better Deezer Mix") && set.sections.includes("Sources") && set.sections.includes("Vos données") && set.sections.includes("Ne plus me recommander"), set.sections.join(" / "));
-  check("settings: each home block can be hidden", ["Carte Better Deezer Mix", "Mix du jour sur l'accueil", "Découvertes de la semaine", "Selon l'ambiance"].every((l) => set.labels.includes(l)), set.labels.join(" | "));
+  check("settings: each home block can be hidden", ["Carte Better Deezer Mix", "Pour toi, Découverte, Redécouverte", "Mix du jour sur l'accueil", "Découvertes de la semaine", "Selon l'ambiance"].every((l) => set.labels.includes(l)), set.labels.join(" | "));
   check("settings: slider at 30 %, ListenBrainz off by default, Deezer always on", set.slider === "30" && set.lb === false && set.deezer === true, JSON.stringify(set));
   await page.waitForSelector("#bd-settings .bd-reco-dash", { timeout: 3000 }).catch(() => {});
   const dash = await P(() => [...document.querySelectorAll("#bd-settings .bd-reco-tile")].map((t) => t.textContent));

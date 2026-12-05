@@ -72,12 +72,18 @@ BD.recoUI = {
 
   /** Start a mix and report what happens. */
   async start(kind, seed = null, options = {}) {
-    const name = seed?.name || seed?.title || BD.t(...this.kinds[kind]);
-    this.toast(BD.t("Préparation du mix « {name} »…", "Building the “{name}” mix…", { name }), { ms: 0 });
-    this.setCardState("building");
-    const res = await BD.recoMix.start(kind, seed, options);
+    const name = options.label || seed?.name || seed?.title || BD.t(...this.kinds[kind]);
+    // Ready mixes play at once: no "building" message for them.
+    const ready = options.tracks || BD.recoMix.isReady(kind, seed);
+    if (!ready && !BD.recoHome.home?.isConnected) this.toast(BD.t("Préparation du mix « {name} »…", "Building the “{name}” mix…", { name }), { ms: 0 });
+    this.setCardState(ready ? "starting" : "building");
+    BD.recoHome.refresh();
+    const res = await BD.recoMix.start(kind, seed, { label: name, ...options });
     this.setCardState(res.reason || "playing");
-    if (res.ok) this.toast(BD.t("Mix « {name} » lancé · {n} titres, la suite arrive au fil de l'écoute", "“{name}” mix playing · {n} tracks, more come as you listen", { name, n: Math.min(BD.recoMix.BATCH, res.tracks.length) }));
+    BD.recoHome.refresh();
+    // On the home page, the card says it inline ("Playing: … · 1/20"); elsewhere, a toast.
+    if (res.ok && BD.recoHome.home?.isConnected && BD.q(".bd-mix-card", BD.recoHome.home)) BD.q(".bd-reco-toast")?.remove();
+    else if (res.ok) this.toast(BD.t("Mix « {name} » lancé · {n} titres, la suite arrive au fil de l'écoute", "“{name}” mix playing · {n} tracks, more come as you listen", { name, n: Math.min(BD.recoMix.BATCH, res.tracks.length) }));
     else if (res.reason === "cold") {
       // Logged in with favorites still being imported: wait for them, never ask for artists first.
       const st = BD.recoLog.seedState.state;
@@ -89,7 +95,7 @@ BD.recoUI = {
       }
       BD.q(".bd-reco-toast")?.remove();
       this.setCardState("cold");
-      this.showPicker();
+      BD.recoHome.picker();
     } else if (res.reason === "player") {
       BD.q(".bd-reco-toast")?.remove();
       this.showList(res.tracks, name);
@@ -105,169 +111,7 @@ BD.recoUI = {
     if (this.card) this.card.dataset.state = state;
   },
 
-  buildCard() {
-    const button = (kind, primary) =>
-      BD.h(
-        "button",
-        { type: "button", class: `bd-btn ${primary ? "" : "bd-btn-ghost"} bd-mix-kind`, "data-kind": kind, onclick: () => this.start(kind) },
-        BD.t(...this.kinds[kind])
-      );
-    const card = BD.h(
-      "section",
-      { class: "bd-mix-card", "aria-labelledby": "bd-mix-title", "data-state": "idle" },
-      BD.h(
-        "div",
-        { class: "bd-mix-head" },
-        BD.h("span", { class: "bd-mix-glyph" }, this.icon(this.GLYPH)),
-        BD.h(
-          "div",
-          { class: "bd-mix-text" },
-          BD.h("h2", { id: "bd-mix-title", class: "bd-mix-title" }, "Better Deezer Mix"),
-          BD.h("p", { class: "bd-mix-sub" }, BD.t("Composé sur cet appareil, d'après ce que vous écoutez, passez et aimez.", "Made on this device, from what you play, skip and like.")),
-          BD.h("p", { class: "bd-mix-status", "aria-live": "polite", hidden: true })
-        )
-      ),
-      BD.h("div", { class: "bd-mix-actions" }, button("foryou", true), button("discovery"), button("rediscover")),
-      BD.h("div", { class: "bd-mix-picker", hidden: true })
-    );
-    return card;
-  },
-
-  isHome() {
-    return /^\/([a-z]{2}(-[a-z]{2})?)?\/?$/i.test(BD.path());
-  },
-
-  /**
-   * Our blocks on the home page live in one container, right before Deezer's
-   * first section (after the greeting): the Mix card, then the rows of tiles
-   * (daily mixes...). Each can be hidden (Settings › Home / Recommendations).
-   */
-  injectCard() {
-    const old = BD.q(".bd-mix-home");
-    const want = {
-      card: BD.settings.get("home:mixcard", true) !== false,
-      daily: BD.settings.get("home:dailymixes", true) !== false,
-      weekly: BD.settings.get("home:weekly", true) !== false,
-      moods: BD.settings.get("home:moods", true) !== false
-    };
-    if (!this.isHome() || !Object.values(want).some(Boolean)) {
-      old?.remove();
-      return;
-    }
-    const page = BD.anchors.page();
-    const first = BD.anchors.homeSections()[0] || (page && BD.q('[data-testid="section_title"]', page)?.closest("section"));
-    if (!first) return;
-    let home = old;
-    if (!home) home = BD.h("div", { class: "bd-mix-home" });
-    if (home.nextElementSibling !== first) first.before(home);
-    this.card = BD.q(".bd-mix-card", home);
-    if (want.card && !this.card) home.prepend((this.card = this.buildCard()));
-    if (!want.card && this.card) (this.card.remove(), (this.card = null));
-    // Rows in a fixed order: daily mixes, weekly discoveries, moods.
-    for (const [key, build] of [["daily", () => this.dailyRow(home)], ["weekly", () => this.weeklyRow(home)], ["moods", () => this.moodsRow(home)]]) {
-      const row = BD.q(`.bd-mix-row[data-row="${key}"]`, home);
-      if (want[key] && !row) build();
-      if (!want[key] && row) row.remove();
-    }
-    this.align(home, first);
-    this.status();
-    this.optIn();
-  },
-
-  /**
-   * Line our container up with the page's content column: same left edge as the
-   * section titles (and the greeting), same right gutter as the sections' header
-   * row ("See all" side). Deezer pads inside its sections, so the container,
-   * a sibling of the sections, would otherwise run under the rail and to the edge.
-   */
-  align(home, first) {
-    const ref = BD.q('[data-testid="section_title"]', first) || BD.q("h2, h1", first);
-    if (!ref) return;
-    const box = home.getBoundingClientRect();
-    if (!box.width) return;
-    let row = ref;
-    const fw = first.getBoundingClientRect().width;
-    while (row.parentElement && row.parentElement !== first && row.getBoundingClientRect().width < fw * 0.5) row = row.parentElement;
-    const left = Math.max(0, Math.round(ref.getBoundingClientRect().left - box.left));
-    let right = Math.round(box.right - row.getBoundingClientRect().right);
-    if (right <= 0 || right > box.width / 3) right = left;
-    const value = `0 ${right}px 0 ${left}px`;
-    if (home.style.padding !== value) home.style.padding = value;
-  },
-
-  /** The card's status line: favorites import now; ready / playing come with the UX pass. */
-  status() {
-    const line = this.card && BD.q(".bd-mix-status", this.card);
-    if (!line) return;
-    const st = BD.recoLog.seedState.state;
-    const text = st === "running" ? BD.t("Importation de vos coups de cœur…", "Importing your favorites…") : "";
-    if (line.textContent !== text) line.textContent = text;
-    line.hidden = !text;
-  },
-
-  /** "Your daily mixes": one tile per taste cluster, filled once computed (cached for the day). */
-  dailyRow(home) {
-    const row = BD.h(
-      "section",
-      { class: "bd-mix-row", "data-row": "daily", "aria-labelledby": "bd-daily-title", hidden: true },
-      BD.h("h2", { id: "bd-daily-title", class: "bd-mix-row-title" }, BD.t("Vos mix du jour", "Your daily mixes")),
-      BD.h("ul", { class: "bd-tiles" })
-    );
-    home.append(row);
-    if (this.dailyBusy) return;
-    this.dailyBusy = true;
-    // Let the page settle first: the first computation fetches related artists.
-    setTimeout(async () => {
-      try {
-        const mixes = await BD.recoMix.dailyMixes();
-        const list = BD.q(".bd-tiles", row);
-        if (!mixes.length || !list) return;
-        list.replaceChildren(...mixes.map((m, i) => this.tile({ id: m.id, title: this.listNames(m.names), sub: BD.t("Mix du jour {n}", "Daily mix {n}", { n: i + 1 }), pictures: m.artists.slice(0, 4).map((a) => `https://api.deezer.com/artist/${a.id}/image?size=medium`), onplay: () => this.start("cluster", { ...m, name: this.listNames(m.names) }) })));
-        row.hidden = false;
-      } catch (err) {
-        BD.log("daily mixes:", err.message);
-      } finally {
-        this.dailyBusy = false;
-      }
-    }, BD.settings.get("reco:dailyDelay", 3000));
-  },
-
   listNames: (names) => BD.recoMix.list(names),
-
-  /** "Weekly discoveries": one tile, same 30 tracks all week, "New" until played. */
-  weeklyRow(home) {
-    const row = BD.h(
-      "section",
-      { class: "bd-mix-row", "data-row": "weekly", "aria-labelledby": "bd-weekly-title", hidden: true },
-      BD.h("h2", { id: "bd-weekly-title", class: "bd-mix-row-title" }, BD.t("Découvertes de la semaine", "Weekly discoveries")),
-      BD.h("ul", { class: "bd-tiles" })
-    );
-    home.append(row);
-    setTimeout(async () => {
-      try {
-        const w = await BD.recoMix.weekly();
-        if (!w) return;
-        const artists = [...new Map(w.tracks.map((t) => [t.artistId, t.artist])).entries()];
-        const since = new Date(`${w.week}T12:00:00`).toLocaleDateString(BD.locale(), { day: "numeric", month: "long" });
-        const tile = this.tile({
-          id: `weekly-${w.week}`,
-          title: this.listNames(artists.slice(0, 3).map(([, n]) => n)),
-          sub: BD.t("30 titres, depuis le {date}", "30 tracks, since {date}", { date: since }),
-          pictures: artists.slice(0, 4).map(([id]) => `https://api.deezer.com/artist/${id}/image?size=medium`),
-          badge: w.played ? "" : BD.t("Nouveau", "New"),
-          onplay: () => {
-            BD.recoMix.weeklyPlayed();
-            BD.q(".bd-tile-badge", tile)?.remove();
-            this.start("weekly", { name: BD.t("Découvertes de la semaine", "Weekly discoveries") }, { tracks: w.tracks });
-          }
-        });
-        BD.q(".bd-tiles", row)?.replaceChildren(tile);
-        row.hidden = false;
-      } catch (err) {
-        BD.log("weekly:", err.message);
-      }
-    }, BD.settings.get("reco:dailyDelay", 3000) + 500);
-  },
 
   MOOD_NAMES: { chill: ["Chill", "Chill"], focus: ["Concentration", "Focus"], energy: ["Énergie", "Energy"], party: ["Fête", "Party"], night: ["Nuit", "Night"] },
   moodName(mood) {
@@ -275,64 +119,8 @@ BD.recoUI = {
     return n ? BD.t(...n) : mood;
   },
 
-  /** Mood tiles (Chill, Focus, Energy, Party, Night): Deezer's mood radios, sorted by your taste. */
-  moodsRow(home) {
-    const row = BD.h(
-      "section",
-      { class: "bd-mix-row", "data-row": "moods", "aria-labelledby": "bd-moods-title", hidden: true },
-      BD.h("h2", { id: "bd-moods-title", class: "bd-mix-row-title" }, BD.t("Selon l'ambiance", "By mood")),
-      BD.h("ul", { class: "bd-tiles bd-tiles-moods" })
-    );
-    home.append(row);
-    setTimeout(async () => {
-      try {
-        const tiles = [];
-        for (const mood of Object.keys(BD.recoSources.MOODS)) {
-          const radios = await BD.recoSources.moodRadios(mood, 2).catch(() => []);
-          if (!radios.length) continue;
-          const name = this.moodName(mood);
-          tiles.push(this.tile({ id: `mood-${mood}`, title: name, sub: BD.t("D'après {radio}, à votre goût", "From {radio}, to your taste", { radio: radios.map((r) => r.title).join(", ") }), pictures: radios[0].picture ? [radios[0].picture] : [], onplay: () => this.start("mood", { mood, name }) }));
-        }
-        if (!tiles.length) return;
-        BD.q(".bd-tiles", row)?.replaceChildren(...tiles);
-        row.hidden = false;
-      } catch (err) {
-        BD.log("moods:", err.message);
-      }
-    }, BD.settings.get("reco:dailyDelay", 3000) + 1000);
-  },
-
-  /** Settings rows that show or hide each of our home blocks (Home and Recommendations tabs). */
-  homeRows(ui) {
-    return [
-      ui.row(BD.t("Carte Better Deezer Mix", "Better Deezer Mix card"), BD.t("Pour toi, Découverte, Redécouverte.", "For you, Discovery, Rediscover."), ui.toggle("home:mixcard", true)),
-      ui.row(BD.t("Mix du jour sur l'accueil", "Daily mixes on the home page"), BD.t("Un mix par famille de vos artistes, refait chaque jour.", "One mix per family of your artists, remade every day."), ui.toggle("home:dailymixes", true)),
-      ui.row(BD.t("Découvertes de la semaine", "Weekly discoveries"), BD.t("30 nouveautés pour vous, les mêmes toute la semaine, renouvelées le lundi.", "30 discoveries for you, the same all week, renewed on Monday."), ui.toggle("home:weekly", true)),
-      ui.row(BD.t("Selon l'ambiance", "By mood"), BD.t("Chill, Concentration, Énergie, Fête, Nuit.", "Chill, Focus, Energy, Party, Night."), ui.toggle("home:moods", true))
-    ];
-  },
-
-  /** A play tile: cover mosaic (1 to 4 pictures), title, subtitle, round play button on hover. */
-  tile({ id, title, sub, pictures = [], badge = "", onplay }) {
-    const pics = pictures.slice(0, 4);
-    return BD.h(
-      "li",
-      { class: "bd-tile", "data-tile": id },
-      BD.h(
-        "button",
-        { type: "button", class: "bd-tile-btn", "aria-label": BD.t("Écouter {name}", "Play {name}", { name: title }), onclick: onplay },
-        BD.h(
-          "span",
-          { class: "bd-tile-cover", "data-count": String(pics.length) },
-          pics.map((src) => BD.h("img", { src, alt: "", loading: "lazy", decoding: "async" })),
-          BD.h("span", { class: "bd-tile-play", "aria-hidden": "true" }, this.icon("M8 6.2v11.6c0 1 1.1 1.6 1.9 1.1l9.2-5.8c.8-.5.8-1.7 0-2.2L9.9 5.1C9.1 4.6 8 5.2 8 6.2z")),
-          badge ? BD.h("span", { class: "bd-tile-badge" }, badge) : null
-        ),
-        BD.h("span", { class: "bd-tile-title" }, title),
-        BD.h("span", { class: "bd-tile-sub" }, sub)
-      )
-    );
-  },
+  /** Settings rows that show or hide each home block (Home and Recommendations tabs). */
+  homeRows: (ui) => BD.recoHome.homeRows(ui),
 
   /**
    * One-time question, once a first mix has played: add ListenBrainz? Either
@@ -366,80 +154,6 @@ BD.recoUI = {
         BD.h("button", { type: "button", class: "bd-mix-optin-close", "aria-label": BD.t("Fermer", "Close"), onclick: () => answer(false) }, this.icon("M6 6l12 12M18 6L6 18"))
       )
     );
-  },
-
-  // ---------- cold start: pick 3 artists ----------
-  showPicker() {
-    this.injectCard();
-    const box = BD.q(".bd-mix-picker", this.card);
-    if (!box) {
-      this.toast(BD.t("Ouvrez l'accueil pour choisir quelques artistes.", "Open the home page to pick a few artists."));
-      return;
-    }
-    const picked = new Map(BD.settings.get("reco:coldArtists", []).map((a) => [a.id, a]));
-    const chips = BD.h("ul", { class: "bd-taglist bd-mix-picked" });
-    const results = BD.h("ul", { class: "bd-mix-results", role: "listbox", "aria-label": BD.t("Artistes", "Artists") });
-    const go = BD.h("button", { type: "button", class: "bd-btn", disabled: true }, BD.t("Lancer mon mix", "Start my mix"));
-    const input = BD.h("input", { type: "search", class: "bd-input", placeholder: BD.t("Un artiste que vous aimez…", "An artist you like…"), "aria-label": BD.t("Chercher un artiste", "Search for an artist") });
-    const draw = () => {
-      chips.replaceChildren(
-        ...[...picked.values()].map((a) =>
-          BD.h("li", {}, BD.h("span", {}, a.name), BD.h("button", { type: "button", class: "bd-icon-btn", "aria-label": BD.t("Retirer {name}", "Remove {name}", { name: a.name }), onclick: () => (picked.delete(a.id), draw()) }, this.icon("M6 6l12 12M18 6L6 18")))
-        )
-      );
-      go.disabled = picked.size < 3;
-      go.textContent = picked.size < 3 ? BD.t("Encore {n}…", "{n} more…", { n: 3 - picked.size }) : BD.t("Lancer mon mix", "Start my mix");
-    };
-    let timer = 0;
-    input.addEventListener("input", () => {
-      clearTimeout(timer);
-      const q = input.value.trim();
-      if (q.length < 2) return results.replaceChildren();
-      timer = setTimeout(async () => {
-        const list = await BD.recoSources.deezer.searchArtist(q, 6).catch(() => []);
-        if (input.value.trim() !== q) return;
-        results.replaceChildren(
-          ...list.map((a) =>
-            BD.h(
-              "li",
-              {},
-              BD.h(
-                "button",
-                {
-                  type: "button",
-                  class: "bd-mix-result",
-                  "data-artist": a.id,
-                  onclick: () => {
-                    if (picked.size < 5) picked.set(a.id, { id: a.id, name: a.name });
-                    input.value = "";
-                    results.replaceChildren();
-                    draw();
-                    input.focus();
-                  }
-                },
-                a.picture ? BD.h("img", { src: a.picture, alt: "", width: "32", height: "32", loading: "lazy" }) : null,
-                BD.h("span", {}, a.name)
-              )
-            )
-          )
-        );
-      }, 300);
-    });
-    go.addEventListener("click", () => {
-      const artists = [...picked.values()];
-      BD.settings.set("reco:coldArtists", artists);
-      box.hidden = true;
-      this.start("foryou", null, { artists });
-    });
-    box.replaceChildren(
-      BD.h("p", { class: "bd-mix-sub" }, BD.t("Pour commencer, choisissez 3 artistes que vous aimez. Le mix apprendra ensuite de vos écoutes.", "To begin, pick 3 artists you like. The mix then learns from what you play.")),
-      BD.h("div", { class: "bd-inline-form" }, input, go),
-      results,
-      chips
-    );
-    box.hidden = false;
-    draw();
-    input.focus();
   },
 
   // ---------- fallback: the list, when Deezer's player doesn't take it ----------
@@ -536,13 +250,17 @@ BD.recoUI = {
   injectMenuEntries() {
     for (const menu of BD.anchors.openContextMenus()) {
       const list = BD.anchors.contextMenuList(menu);
-      if (!list || BD.q(".bd-mix-menu", list) || !BD.anchors.contextMenuRow(menu)) continue;
+      if (!list || BD.q(".bd-mix-menu", list)) continue;
       const item = (fr, en, onclick) =>
         BD.h(
           "li",
           { class: "bd-mix-menu" },
           BD.h("button", { type: "button", role: "button", class: "bd-mix-menu-btn", onclick }, this.icon(this.GLYPH), BD.h("span", {}, BD.t(fr, en)))
         );
+      if (!BD.anchors.contextMenuRow(menu)) {
+        this.cardMenuEntry(menu, list);
+        continue;
+      }
       const closeMenu = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       const fromTrack = item("Better Deezer Mix depuis ce titre", "Better Deezer Mix from this track", async () => {
         const target = await this.menuTarget(menu);
@@ -559,6 +277,39 @@ BD.recoUI = {
       });
       list.prepend(fromTrack, fromArtist);
     }
+  },
+
+  /** A card's menu (album, playlist, artist): one "Better Deezer Mix from this …" entry. */
+  cardMenuEntry(menu, list) {
+    const target = BD.anchors.contextMenuItem(menu);
+    if (!target) return false;
+    const text = {
+      album: ["Better Deezer Mix depuis cet album", "Better Deezer Mix from this album"],
+      playlist: ["Better Deezer Mix depuis cette playlist", "Better Deezer Mix from this playlist"],
+      artist: ["Better Deezer Mix depuis cet artiste", "Better Deezer Mix from this artist"]
+    }[target.type];
+    const li = BD.h(
+      "li",
+      { class: "bd-mix-menu", "data-target": `${target.type}:${target.id}` },
+      BD.h(
+        "button",
+        {
+          type: "button",
+          role: "button",
+          class: "bd-mix-menu-btn",
+          onclick: async () => {
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            const s = await BD.recoMix.seedFrom(target.type, target.id).catch(() => null);
+            if (!s) return this.toast(BD.t("Impossible de préparer ce mix pour l'instant (Deezer ne répond pas).", "Can't build this mix right now (Deezer isn't answering)."));
+            this.start(s.kind, s.seed, { label: s.label });
+          }
+        },
+        this.icon(this.GLYPH),
+        BD.h("span", {}, BD.t(...text))
+      )
+    );
+    list.prepend(li);
+    return true;
   },
 
   // ---------- Now playing: "Why this track?" ----------
@@ -650,6 +401,8 @@ BD.recoUI = {
     const allowed = ["reco:discovery", "pages:hideExplicit", "reco:listenbrainz", "reco:coldArtists", "reco:blocklist"];
     for (const [k, v] of Object.entries(data.settings || {})) if (allowed.includes(k) && v !== null) BD.settings.set(k, v);
     this.cachedProfile = null;
+    BD.recoMix.invalidate();
+    BD.recoHome.prepareAll(true);
     return fresh.length;
   },
 
@@ -662,6 +415,8 @@ BD.recoUI = {
     BD.recoLog.memory = [];
     BD.settings.set("reco:coldArtists", []);
     this.cachedProfile = null;
+    BD.recoMix.invalidate();
+    BD.recoMix.resumable = null;
   }
 };
 
@@ -826,7 +581,10 @@ BD.recoUI.settingsSections = function (ui) {
   const show = () => (value.textContent = BD.t("{n} % de découvertes", "{n}% discoveries", { n: slider.value }));
   show();
   slider.addEventListener("input", show);
-  slider.addEventListener("change", () => BD.settings.set("reco:discovery", Number(slider.value)));
+  slider.addEventListener("change", () => {
+    BD.settings.set("reco:discovery", Number(slider.value));
+    BD.recoMix.invalidate();
+  });
 
   const lbHint = BD.t(
     "Ajoute les artistes similaires et les radios de ListenBrainz (données libres de MetaBrainz). Envoie des noms d'artistes, des identifiants MusicBrainz et des ISRC à musicbrainz.org et listenbrainz.org, jamais rien sur vous.",
@@ -923,6 +681,20 @@ BD.feature({
 
   setup() {
     BD.recoMix.load();
+    BD.recoMix.loadSession();
+    this.onReady = () => {
+      clearTimeout(this.readyTimer);
+      this.readyTimer = setTimeout(() => (BD.recoHome.renderTiles(), BD.recoHome.refresh()), 50);
+    };
+    this.onMix = (e) => {
+      if (e?.state === "playing") BD.recoHome.replenish();
+      BD.recoHome.refresh();
+    };
+    BD.on("reco:ready", this.onReady);
+    BD.on("reco:seed", this.onReady);
+    BD.on("reco:mix", this.onMix);
+    this.onKey = (e) => BD.recoDock.onKey(e);
+    document.addEventListener("keydown", this.onKey, true);
     this.onRecord = (rec) => {
       BD.recoMix.feedback(rec);
       BD.recoUI.cachedProfile = null;
@@ -931,20 +703,25 @@ BD.feature({
     this.timer = setInterval(() => {
       BD.recoMix.watch().catch(() => {});
       BD.recoUI.updateWhy().catch(() => {});
+      BD.recoHome.refresh().catch(() => {});
+      BD.recoDock.refresh().catch(() => {});
     }, 2000);
   },
 
   teardown() {
     clearInterval(this.timer);
-    const list = BD.listeners["reco:record"] || [];
-    const i = list.indexOf(this.onRecord);
-    if (i >= 0) list.splice(i, 1);
-    BD.qa(".bd-mix-home, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list").forEach((el) => el.remove());
+    for (const [type, fn] of [["reco:record", this.onRecord], ["reco:ready", this.onReady], ["reco:seed", this.onReady], ["reco:mix", this.onMix]]) {
+      const list = BD.listeners[type] || [];
+      const i = list.indexOf(fn);
+      if (i >= 0) list.splice(i, 1);
+    }
+    document.removeEventListener("keydown", this.onKey, true);
+    BD.qa(".bd-mix-home, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list, .bd-dock-reco").forEach((el) => el.remove());
     BD.recoUI.card = null;
   },
 
   update() {
-    BD.recoUI.injectCard();
+    BD.recoHome.inject();
     BD.recoUI.injectArtistButton();
     BD.recoUI.injectMenuEntries();
   }
@@ -965,6 +742,7 @@ BD.recoApi = {
   player: () => BD.dz.state(),
   play: (ids, index) => BD.dz.play(ids, index),
   queue: (ids) => BD.dz.queue(ids),
+  next: (ids) => BD.dz.next(ids),
   seed: (force = false) => BD.recoLog.seed({ force }),
   /** Build a mix without playing it: __betterDeezer.reco.mix("foryou"). */
   async mix(kind = "foryou", seed = null) {
