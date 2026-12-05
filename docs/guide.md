@@ -56,7 +56,10 @@ Les changements s'appliquent tout de suite. Les rares qui demandent un rechargem
 
 Des mix composés **sur votre appareil**, pour vous seul, d'après ce que vous écoutez.
 
-- **Où les lancer** : la carte *Mix Better Deezer* en tête de l'accueil (*Pour toi*, *Découverte*, *Redécouverte*), « Mix Better Deezer depuis ce titre / cet artiste » dans le menu `⋯` d'un titre, ou le bouton rond à côté de *Mix* sur une page d'artiste.
+- **Où les lancer** : le gros bouton lecture de la carte *Better Deezer Mix* en tête de l'accueil (*Pour toi*), ses pastilles *Découverte* et *Redécouverte*, ou une tuile du carrousel *Vos mix Better Deezer* (filtres *Tout*, *Pour toi*, *Du jour*, *Ambiance*, *Semaine* ; un clic n'importe où sur la tuile, ou Entrée). Ailleurs : « Mix Better Deezer depuis ce titre / cet artiste / cet album / cette playlist » dans les menus `⋯`, ou le bouton rond à côté de *Mix* sur une page d'artiste.
+- **Tout de suite** : les mix sont préparés à l'avance quand la page est au repos ; la carte dit *Prêt* ou *Préparation…*. En lecture, elle affiche « En lecture : Mix du jour 2 · 14/20 » avec *Arrêter après ce lot* ; après un rechargement, *Reprendre votre mix*. La tuile du mix en cours montre un égaliseur et met en pause / reprend d'un clic.
+- **Familier ↔ Découverte** directement sur la carte (bouton réglages à droite).
+- **Depuis la barre de lecture** : pendant un titre de mix, *−* (moins comme ça) et *+* (plus comme ça) à côté du cœur, aussi au clavier avec `Maj −` / `Maj +` ; « Pourquoi ce titre ? » au survol du titre.
 - **Comment ça joue** : le mix part dans la file de Deezer par lots de 20 titres. Quand il en reste 3, Better Deezer prépare et ajoute la suite, en tenant compte de ce que vous venez de passer ou d'aimer.
 - **Pourquoi ce titre ?** : la vue En écoute (`F`) l'explique sous l'artiste, par exemple « Proche de Niska et Dadju, que vous écoutez souvent le soir · trouvé par Deezer ». Juste dessous, **Moins comme ça** passe le titre et retire l'artiste des mix pendant 30 jours ; **Plus comme ça** ajoute 5 titres proches juste après.
 - **Pendant l'écoute** : deux titres d'un même artiste passés dans les 30 premières secondes, et il disparaît des lots suivants de la session.

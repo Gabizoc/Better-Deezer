@@ -174,6 +174,24 @@ Studied on 2026-12-04 in Deezer's web bundle (`app-web.e82afc27`, `legacy.b619e8
 - **Card outside the content column**: Deezer pads inside its sections, so a sibling block started under the rail and ran to the edge. The container now takes the section titles' left edge and the sections' right gutter (measured), like the greeting.
 - **ListenBrainz banner**: one dismissible line, after 3 mixes played, details in a tooltip and a link to the privacy page.
 
+### Effortless use (UX brief, 2026-12-05)
+
+Measured on real deezer.com (Playwright, logged out, synthetic history), from the click to Deezer's player `isPlaying()` and to the first sound (`getPosition() > 0`). "Ours" is the click → `dzPlayer.play()` part, the rest is Deezer loading the list (`song.getListData`), its license check and the audio.
+
+| | Clicks to music | Ours | To first sound |
+| --- | --- | --- | --- |
+| Before (fad7171), cold *For you* | 1 (+ the picker, wrongly, for an account with favorites) | 2.6 s | 3.4 s |
+| Before, warm *For you* | 1 | 0.43 s | 0.9 s |
+| Before, fully cached Discovery | 1 | 24 ms | 0.54 s |
+| After, any prepared mix (computed in idle time after the home loads) | 1 (big Play, or any tile) | 0–1 ms | 0.49–0.92 s, median ≈ 0.7 s (one outlier at 1.36 s) |
+| Deezer's own album play button, for reference | 1 | — | 0.69–0.70 s |
+
+The < 300 ms target is out of reach through Deezer's player: its own pipeline (list fetch with the session, license, media URL, buffering) takes 0.4–0.7 s on its own, as its album play shows. What we control is now zero, and the play call happens inside the click's user activation (the 3 s cold path risked missing it). Playing tracks from our own song objects would skip `song.getListData`, but needs track tokens: excluded by design.
+
+What changed for the user: one big Play on the card (For you), Discovery / Rediscover as chips, the Familiar ↔ Discovery dial on the card; one carousel with filter chips instead of three sections; a click anywhere on a tile (or Enter) plays; the playing mix shows an equalizer, pause / resume, "Playing: Daily mix 2 · 14/20", "Stop after this batch", and "Resume your mix" after a reload; Less / More like this in the player bar (Shift + − / Shift + +) and "Why this track?" as the title's tooltip; real album mosaics or generated covers (never empty); chart avatars for the cold start; "Better Deezer Mix from this album / playlist / artist" in card menus.
+
+Not verified live: card menus in the Ctrl K search results (they use the same `context-menu-content` component as home cards, so the same code applies, but the logged-out search popover here had no "⋯"); the home itself on deezer.com (logged out, the home is a marketing page): covered by the smoke test, which runs the userscript build in the page world like the desktop app.
+
 ### Deviations from the plan
 
 - **Seed:** public `/user/{id}/tracks`, then gw-light `favorite_song.getList` (what Deezer's Favorites page calls) instead of pipe.deezer.com GraphQL, whose favorite-tracks query is not in the logged-out bundle.

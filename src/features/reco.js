@@ -751,6 +751,8 @@ BD.recoApi = {
     return res;
   },
   start: (kind = "foryou", seed = null) => BD.recoUI.start(kind, seed),
+  /** Compute a mix ahead (what the home does in idle time). */
+  prepare: (kind = "foryou", seed = null) => BD.recoMix.prepare(kind, seed).then((r) => Boolean(r)),
   why: (id) => BD.recoMix.explain(id),
   profile: async () => {
     const p = await BD.recoUI.profile();

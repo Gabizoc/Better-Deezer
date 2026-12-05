@@ -4,6 +4,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- Mix en un clic : la carte mène par un gros bouton lecture, les mix sont préparés à l'avance et partent aussitôt ; un seul carrousel *Vos mix Better Deezer* avec filtres ; la tuile en cours montre un égaliseur et met en pause d'un clic ; « En lecture : … · 14/20 » sur la carte, *Arrêter après ce lot*, *Reprendre votre mix* après un rechargement.
+- Dans la barre de lecture, *Moins comme ça* / *Plus comme ça* pour les titres de mix (`Maj −` / `Maj +`), et « Pourquoi ce titre ? » au survol du titre.
+- « Mix Better Deezer depuis cet album / cette playlist » dans les menus des cartes ; premiers pas avec les artistes du top Deezer à toucher.
+
+### Corrigé
+- Les coups de cœur Deezer n'étaient pas importés dans l'application Windows : l'import attend désormais avant de proposer de choisir des artistes, réessaie au prochain lancement en cas d'échec et indique son état dans *Réglages › Recommandations*.
+- La carte Better Deezer Mix s'aligne sur la colonne de contenu de l'accueil ; la proposition ListenBrainz tient sur une ligne et n'apparaît qu'après 3 mix.
+
 ## [1.3.0] — 2026-12-04
 
 ### Ajouté
