@@ -82,12 +82,18 @@ await context.route("https://api.deezer.com/**", (route) => {
 });
 // gw-light.php (Deezer's page API): logged-out getUserData and a synthetic track mix. Every method asked is recorded, to check the allowlist.
 const gwCalls = [];
-await context.route("https://www.deezer.com/ajax/gw-light.php**", (route) => {
+// A logged-in user for the favorites import test (0 = logged out); favorite_song.getList can be slowed down.
+const gw = { user: 0, favDelay: 0 };
+await context.route("https://www.deezer.com/ajax/gw-light.php**", async (route) => {
   const method = new URL(route.request().url()).searchParams.get("method");
   gwCalls.push(method);
+  if (method === "favorite_song.getList" && gw.favDelay) await new Promise((r) => setTimeout(r, gw.favDelay));
+  const favs = recoLog.filter((r, i, all) => all.findIndex((x) => x.trackId === r.trackId) === i).slice(0, 40);
   const results =
     method === "deezer.getUserData"
-      ? { USER: { USER_ID: 0 }, checkForm: "test-check-form" }
+      ? { USER: { USER_ID: gw.user }, checkForm: "test-check-form" }
+      : method === "favorite_song.getList"
+        ? { data: favs.map((r, i) => ({ SNG_ID: r.trackId, SNG_TITLE: r.title, ART_ID: r.artistId, ART_NAME: r.artist, ALB_ID: r.albumId, DURATION: String(r.duration), RANK_SNG: String(r.rank), EXPLICIT_LYRICS: r.explicit ? "1" : "0", DATE_ADD: i % 2 ? Math.floor(r.startedAt / 1000) : new Date(r.startedAt).toISOString().replace("T", " ").slice(0, 19) })), total: favs.length }
       : method === "song.getSearchTrackMix"
         ? { data: Array.from({ length: 20 }, (_, i) => ({ SNG_ID: String(880001 + i), SNG_TITLE: `Neighbour song ${i}`, ART_ID: String(77001 + (i % 10)), ART_NAME: `Neighbour ${i % 10}`, DURATION: "200", RANK_SNG: "500000", EXPLICIT_LYRICS: "0" })) }
         : {};
@@ -697,6 +703,13 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   });
   check("home: Mix card between the greeting and the first section", order.prev === "bd-greeting" && order.next === "section-renderer" && order.inHome, JSON.stringify(order));
   check("home: For you, Discovery, Rediscover", order.buttons.join("|") === "Pour toi|Découverte|Redécouverte", order.buttons.join("|"));
+  const align = await P(() => {
+    const card = document.querySelector(".bd-mix-card").getBoundingClientRect();
+    const title = document.querySelector('[data-testid="section-renderer"] [data-testid="section_title"]').getBoundingClientRect();
+    return { cardLeft: Math.round(card.left), titleLeft: Math.round(title.left), cardRight: Math.round(card.right), rowRight: Math.round(title.right) };
+  });
+  check("home: the card sits in the content column (left edge and right gutter of the sections)", Math.abs(align.cardLeft - align.titleLeft) <= 1 && Math.abs(align.cardRight - align.rowRight) <= 1, JSON.stringify(align));
+  check("home: no ListenBrainz question on a first visit", await P(() => !document.querySelector(".bd-mix-optin")));
   const greeting = await P(() => (window.__g = document.querySelector(".bd-greeting"), true));
   await wait(600);
   check("home: greeting and card stay put (no re-render loop)", greeting && (await P(() => document.querySelector(".bd-greeting") === window.__g)));
@@ -783,6 +796,17 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   check("artist page: Mix button added to Deezer's action group", await P(() => document.querySelector('[data-testid="artist-play-button"]')?.closest("ul").querySelector(".bd-mix-artist[data-artist='27']") !== null));
   check("artist page: no Mix card outside the home", await P(() => !document.querySelector(".bd-mix-card")));
 
+  // The ListenBrainz question: only after 3 mixes, one compact line.
+  await P(() => localStorage.setItem("bd:reco:mixesStarted", "3"));
+  await page.goto("https://www.deezer.com/fr/");
+  await page.waitForSelector(".bd-mix-optin", { timeout: 5000 }).catch(() => {});
+  const optin = await P(() => { const el = document.querySelector(".bd-mix-optin"); return el ? { h: Math.round(el.getBoundingClientRect().height), text: el.textContent } : null; });
+  check("ListenBrainz question after 3 mixes: one compact line with Turn on / No thanks / Learn more", optin && optin.h <= 48 && /Activer/.test(optin.text) && /Non merci/.test(optin.text) && /En savoir plus/.test(optin.text), JSON.stringify(optin));
+  await page.locator(".bd-mix-home").scrollIntoViewIfNeeded();
+  await shot("reco-optin");
+  await page.click(".bd-mix-optin-close");
+  check("ListenBrainz question: dismissed for good, ListenBrainz stays off", await P(() => !document.querySelector(".bd-mix-optin") && localStorage.getItem("bd:reco:lbAsked") === "true" && localStorage.getItem("bd:reco:listenbrainz") !== "true"));
+
   // Daily mixes: taste clusters of the top artists, one tile each, under the card.
   await P(() => localStorage.setItem("bd:reco:dailyDelay", "50"));
   await page.goto("https://www.deezer.com/fr/");
@@ -862,6 +886,43 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await P(() => __betterDeezer.reco.erase());
   check("data: erase empties the log", (await P(() => __betterDeezer.reco.log(0))).length === 0);
   check("privacy: no request to MetaBrainz while ListenBrainz is off", metabrainzCalls.length === 0, metabrainzCalls.join(" "));
+}
+
+// ---------- Favorites import, logged in (desktop app bug report) ----------
+{
+  const P = (fn, arg) => page.evaluate(fn, arg);
+  gw.user = 4242;
+  gw.favDelay = 2500;
+  await page.goto("https://www.deezer.com/fr/");
+  await page.waitForFunction(() => window.__betterDeezer, null, { timeout: 5000 });
+  // A fresh device: no database at all, then the first load.
+  await P(() => new Promise((r) => { const q = indexedDB.deleteDatabase("better-deezer-reco"); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
+  await page.reload();
+  await page.waitForSelector(".bd-mix-card .bd-mix-kind", { timeout: 6000 }).catch(() => {});
+  await page.waitForTimeout(1500); // the import has started, favorite_song.getList is still pending
+  await P(() => (__player.calls.length = 0));
+  await page.click('.bd-mix-kind[data-kind="foryou"]');
+  await page.waitForTimeout(300);
+  const during = await P(() => ({ toast: document.querySelector(".bd-reco-toast")?.textContent || "", picker: !!document.querySelector(".bd-mix-picker:not([hidden])"), seed: __betterDeezer.reco.stats().seed }));
+  check("logged in: clicking during the import says so, no artist picker", /Importation de vos coups de cœur/.test(during.toast) && !during.picker && during.seed.state === "running", JSON.stringify(during));
+  await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue), null, { timeout: 10000 }).catch(() => {});
+  const after = await P(async () => ({ seed: __betterDeezer.reco.stats().seed, played: __player.calls.find((c) => !c.addQueue)?.id.length, picker: !!document.querySelector(".bd-mix-picker:not([hidden])"), bad: (await __betterDeezer.reco.log(0)).filter((r) => r.endReason === "seed-like" && !(r.startedAt > 1e12 && Number.isInteger(r.hour))).length }));
+  check("logged in: favorites imported (numeric and text dates), then the mix plays", after.seed.state === "done" && after.seed.count === 40 && after.played === 20 && !after.picker && after.bad === 0, JSON.stringify(after));
+  // A failed import is not marked done: retried on the next load, and the picker offers a retry.
+  await P(() => new Promise((r) => { const q = indexedDB.deleteDatabase("better-deezer-reco"); q.onsuccess = q.onerror = q.onblocked = () => r(); }));
+  gw.favDelay = 0;
+  const failing = (route) => route.fulfill({ status: 500, body: "oops" });
+  await context.route("https://www.deezer.com/ajax/gw-light.php?method=favorite_song.getList**", failing);
+  await page.reload();
+  await page.waitForFunction(() => ["failed", "done"].includes(__betterDeezer.reco.stats().seed.state), null, { timeout: 8000 }).catch(() => {});
+  const failed = await P(() => __betterDeezer.reco.stats().seed);
+  check("logged in: a failed import reports its error and is not marked done", failed.state === "failed" && /HTTP 500/.test(failed.error || ""), JSON.stringify(failed));
+  await context.unroute("https://www.deezer.com/ajax/gw-light.php?method=favorite_song.getList**", failing);
+  for (let i = errors.length - 1; i >= 0; i--) if (/status of 500/.test(errors[i])) errors.splice(i, 1); // the failure we caused
+  await page.reload();
+  await page.waitForFunction(() => __betterDeezer.reco.stats().seed.state === "done", null, { timeout: 8000 }).catch(() => {});
+  check("logged in: the next load retries the import", (await P(() => __betterDeezer.reco.stats().seed)).count === 40);
+  gw.user = 0;
 }
 
 //@@CHECKS@@

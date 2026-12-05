@@ -480,32 +480,83 @@ html[data-bd="on"] [data-bd="home-list"] > .bd-mix-home {
   font-variant-numeric: tabular-nums;
 }
 
-/* One-time ListenBrainz question, inside the home card */
+/* One-time ListenBrainz question: one compact line inside the home card */
 .bd-mix-optin {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--bd-s-3) var(--bd-s-4);
+  gap: var(--bd-s-2) var(--bd-s-3);
   flex: 1 1 100%;
   padding-top: var(--bd-s-3);
   border-top: 1px solid var(--bd-line);
-}
-
-.bd-mix-optin p {
-  flex: 1 1 320px;
-  margin: 0;
   color: var(--bd-text-2);
   font-size: 13px;
 }
 
-.bd-mix-optin strong {
+.bd-mix-optin-text {
+  margin-right: auto;
+}
+
+.bd-mix-optin-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--bd-line-strong);
+  border-radius: var(--bd-r-pill);
+  background: transparent;
   color: var(--bd-text);
+  font: 600 12px/1 var(--bd-font-ui);
+  cursor: pointer;
+}
+
+.bd-mix-optin-btn[data-primary="true"] {
+  border-color: transparent;
+  background: var(--bd-text);
+  color: var(--bd-bg);
+}
+
+.bd-mix-optin-link {
+  color: var(--bd-text-2);
+  font-size: 12px;
+}
+
+.bd-mix-optin-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bd-text-3);
+  cursor: pointer;
+}
+
+.bd-mix-optin-close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.bd-mix-optin-btn:focus-visible,
+.bd-mix-optin-close:focus-visible,
+.bd-mix-optin-link:focus-visible {
+  outline: 2px solid var(--bd-accent-text);
+  outline-offset: 2px;
+}
+
+.bd-mix-status {
+  margin: 4px 0 0;
+  color: var(--bd-accent-text);
+  font-size: 12px;
   font-weight: 600;
 }
 
-.bd-mix-optin-actions {
-  display: flex;
-  gap: var(--bd-s-2);
+.bd-mix-status[hidden] {
+  display: none;
 }
 
 /* Rows of play tiles (daily mixes, moods, weekly discoveries) */

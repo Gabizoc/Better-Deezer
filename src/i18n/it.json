@@ -360,5 +360,12 @@
   "30 discoveries for you, the same all week, renewed on Monday.": "30 scoperte per te, le stesse tutta la settimana, rinnovate il lunedì.",
   "Chill, Focus, Energy, Party, Night.": "Chill, Concentrazione, Energia, Festa, Notte.",
   "Mood": "Atmosfera",
-  "{mood} mood · “{radio}” radio": "Atmosfera {mood} · radio «{radio}»"
+  "{mood} mood · “{radio}” radio": "Atmosfera {mood} · radio «{radio}»",
+  "Importing your favorites…": "Importazione dei tuoi preferiti…",
+  "MetaBrainz open data. Sends artist and track names, ISRCs and MusicBrainz ids to musicbrainz.org and listenbrainz.org, nothing about you.": "Dati aperti di MetaBrainz. Invia nomi di artisti e brani, ISRC e identificativi MusicBrainz a musicbrainz.org e listenbrainz.org, nulla su di te.",
+  "Learn more": "Scopri di più",
+  "Deezer favorites imported: {n}.": "Preferiti Deezer importati: {n}.",
+  "No favorites to import on this account.": "Nessun preferito da importare su questo account.",
+  "Importing your favorites failed ({error}). It will try again on the next load.": "L'importazione dei preferiti non è riuscita ({error}). Riproverà al prossimo caricamento.",
+  "Your Deezer favorites are imported on the first run.": "I tuoi preferiti Deezer vengono importati al primo avvio."
 }

@@ -79,7 +79,16 @@ BD.recoUI = {
     this.setCardState(res.reason || "playing");
     if (res.ok) this.toast(BD.t("Mix « {name} » lancé · {n} titres, la suite arrive au fil de l'écoute", "“{name}” mix playing · {n} tracks, more come as you listen", { name, n: Math.min(BD.recoMix.BATCH, res.tracks.length) }));
     else if (res.reason === "cold") {
+      // Logged in with favorites still being imported: wait for them, never ask for artists first.
+      const st = BD.recoLog.seedState.state;
+      if ((st === "idle" || st === "running") && !options.afterSeed) {
+        this.toast(BD.t("Importation de vos coups de cœur…", "Importing your favorites…"), { ms: 0 });
+        this.setCardState("importing");
+        const done = await BD.recoLog.ensureSeed().catch(() => null);
+        if (done?.state === "done" && done.count > 0) return this.start(kind, seed, { ...options, afterSeed: true });
+      }
       BD.q(".bd-reco-toast")?.remove();
+      this.setCardState("cold");
       this.showPicker();
     } else if (res.reason === "player") {
       BD.q(".bd-reco-toast")?.remove();
@@ -114,7 +123,8 @@ BD.recoUI = {
           "div",
           { class: "bd-mix-text" },
           BD.h("h2", { id: "bd-mix-title", class: "bd-mix-title" }, "Better Deezer Mix"),
-          BD.h("p", { class: "bd-mix-sub" }, BD.t("Composé sur cet appareil, d'après ce que vous écoutez, passez et aimez.", "Made on this device, from what you play, skip and like."))
+          BD.h("p", { class: "bd-mix-sub" }, BD.t("Composé sur cet appareil, d'après ce que vous écoutez, passez et aimez.", "Made on this device, from what you play, skip and like.")),
+          BD.h("p", { class: "bd-mix-status", "aria-live": "polite", hidden: true })
         )
       ),
       BD.h("div", { class: "bd-mix-actions" }, button("foryou", true), button("discovery"), button("rediscover")),
@@ -159,7 +169,40 @@ BD.recoUI = {
       if (want[key] && !row) build();
       if (!want[key] && row) row.remove();
     }
+    this.align(home, first);
+    this.status();
     this.optIn();
+  },
+
+  /**
+   * Line our container up with the page's content column: same left edge as the
+   * section titles (and the greeting), same right gutter as the sections' header
+   * row ("See all" side). Deezer pads inside its sections, so the container,
+   * a sibling of the sections, would otherwise run under the rail and to the edge.
+   */
+  align(home, first) {
+    const ref = BD.q('[data-testid="section_title"]', first) || BD.q("h2, h1", first);
+    if (!ref) return;
+    const box = home.getBoundingClientRect();
+    if (!box.width) return;
+    let row = ref;
+    const fw = first.getBoundingClientRect().width;
+    while (row.parentElement && row.parentElement !== first && row.getBoundingClientRect().width < fw * 0.5) row = row.parentElement;
+    const left = Math.max(0, Math.round(ref.getBoundingClientRect().left - box.left));
+    let right = Math.round(box.right - row.getBoundingClientRect().right);
+    if (right <= 0 || right > box.width / 3) right = left;
+    const value = `0 ${right}px 0 ${left}px`;
+    if (home.style.padding !== value) home.style.padding = value;
+  },
+
+  /** The card's status line: favorites import now; ready / playing come with the UX pass. */
+  status() {
+    const line = this.card && BD.q(".bd-mix-status", this.card);
+    if (!line) return;
+    const st = BD.recoLog.seedState.state;
+    const text = st === "running" ? BD.t("Importation de vos coups de cœur…", "Importing your favorites…") : "";
+    if (line.textContent !== text) line.textContent = text;
+    line.hidden = !text;
   },
 
   /** "Your daily mixes": one tile per taste cluster, filled once computed (cached for the day). */
@@ -297,35 +340,30 @@ BD.recoUI = {
    */
   optIn() {
     const box = this.card && BD.q(".bd-mix-optin", this.card);
-    const ask = !BD.settings.get("reco:listenbrainz", false) && !BD.settings.get("reco:lbAsked", false) && BD.recoMix.entries.size > 0;
+    // Only once 3 mixes have been played, never on a first visit; either answer is final.
+    const ask = !BD.settings.get("reco:listenbrainz", false) && !BD.settings.get("reco:lbAsked", false) && (Number(BD.settings.get("reco:mixesStarted", 0)) || 0) >= 3;
     if (!ask) return box?.remove();
     if (box || !this.card) return;
     const answer = (on) => {
       BD.settings.set("reco:lbAsked", true);
       if (on) BD.settings.set("reco:listenbrainz", true);
       BD.q(".bd-mix-optin", this.card)?.remove();
+      BD.recoMix.invalidate();
       if (on) this.toast(BD.t("ListenBrainz activé : vos prochains mix en profitent.", "ListenBrainz is on: your next mixes use it."));
     };
+    const details = BD.t(
+      "Données libres de MetaBrainz. Envoie des noms d'artistes et de titres, des ISRC et des identifiants MusicBrainz à musicbrainz.org et listenbrainz.org, rien sur vous.",
+      "MetaBrainz open data. Sends artist and track names, ISRCs and MusicBrainz ids to musicbrainz.org and listenbrainz.org, nothing about you."
+    );
     this.card.append(
       BD.h(
         "div",
         { class: "bd-mix-optin", role: "group", "aria-label": "ListenBrainz" },
-        BD.h(
-          "p",
-          {},
-          BD.h("strong", {}, BD.t("Des mix plus variés avec ListenBrainz ?", "More varied mixes with ListenBrainz?")),
-          " ",
-          BD.t(
-            "Les données libres de MetaBrainz ajoutent des artistes proches et des radios. Seuls des noms d'artistes et de titres, des ISRC et des identifiants MusicBrainz sont envoyés à musicbrainz.org et listenbrainz.org, rien sur vous.",
-            "MetaBrainz's open data adds close artists and radios. Only artist and track names, ISRCs and MusicBrainz ids are sent to musicbrainz.org and listenbrainz.org, nothing about you."
-          )
-        ),
-        BD.h(
-          "div",
-          { class: "bd-mix-optin-actions" },
-          BD.h("button", { type: "button", class: "bd-btn", onclick: () => answer(true) }, BD.t("Activer", "Turn on")),
-          BD.h("button", { type: "button", class: "bd-btn bd-btn-ghost", onclick: () => answer(false) }, BD.t("Non merci", "No thanks"))
-        )
+        BD.h("span", { class: "bd-mix-optin-text", "data-bd-tip": details, title: details }, BD.t("Des mix plus variés avec ListenBrainz ?", "More varied mixes with ListenBrainz?")),
+        BD.h("button", { type: "button", class: "bd-mix-optin-btn", "data-primary": "true", onclick: () => answer(true) }, BD.t("Activer", "Turn on")),
+        BD.h("button", { type: "button", class: "bd-mix-optin-btn", onclick: () => answer(false) }, BD.t("Non merci", "No thanks")),
+        BD.h("a", { class: "bd-mix-optin-link", href: `https://github.com/Gabizoc/Better-Deezer/blob/main/docs/${BD.lang() === "fr" ? "confidentialite.md#les-seules-requêtes-réseau-de-better-deezer" : "privacy.md#network-requests"}`, target: "_blank", rel: "noopener" }, BD.t("En savoir plus", "Learn more")),
+        BD.h("button", { type: "button", class: "bd-mix-optin-close", "aria-label": BD.t("Fermer", "Close"), onclick: () => answer(false) }, this.icon("M6 6l12 12M18 6L6 18"))
       )
     );
   },
@@ -627,6 +665,26 @@ BD.recoUI = {
   }
 };
 
+/** The favorites import, in words (Settings, toasts). No token, only the step that failed. */
+BD.recoUI.seedText = function (st) {
+  switch (st?.state) {
+    case "running":
+      return BD.t("Importation de vos coups de cœur…", "Importing your favorites…");
+    case "done":
+      return BD.t("Coups de cœur Deezer importés : {n}.", "Deezer favorites imported: {n}.", { n: st.count || 0 });
+    case "empty":
+      return BD.t("Aucun coup de cœur à importer sur ce compte.", "No favorites to import on this account.");
+    case "logged-out":
+      return BD.t("Connectez-vous à Deezer pour importer vos coups de cœur.", "Log in to Deezer to import your favorites.");
+    case "failed":
+      return BD.t("L'import des coups de cœur a échoué ({error}). Nouvel essai au prochain chargement.", "Importing your favorites failed ({error}). It will try again on the next load.", { error: st.error || "?" });
+    case "no-storage":
+      return BD.t("Stockage indisponible (navigation privée ?).", "Storage unavailable (private browsing?).");
+    default:
+      return BD.t("Vos coups de cœur Deezer seront importés au premier lancement.", "Your Deezer favorites are imported on the first run.");
+  }
+};
+
 /**
  * Dashboard numbers from the log (last 30 days): skip rate per source family
  * (our mixes vs Flow, playlists, albums...), likes, discoveries that stuck,
@@ -794,6 +852,7 @@ BD.recoUI.settingsSections = function (ui) {
     }
   });
 
+  const seedLine = BD.h("p", { class: "bd-set-hint bd-reco-seed" }, BD.recoUI.seedText(BD.recoLog.seedState));
   return [
     ui.section(
       "Better Deezer Mix",
@@ -812,6 +871,7 @@ BD.recoUI.settingsSections = function (ui) {
     ui.section(
       BD.t("Vos données", "Your data"),
       stats,
+      seedLine,
       BD.h(
         "div",
         { class: "bd-actions" },
@@ -823,9 +883,9 @@ BD.recoUI.settingsSections = function (ui) {
             type: "button",
             class: "bd-btn bd-btn-ghost",
             onclick: async () => {
-              await BD.idb.delete("kv", "seeded").catch(() => {});
-              const r = await BD.recoLog.seed();
-              BD.recoUI.toast(typeof r === "number" ? BD.t("{n} coups de cœur importés.", "{n} favorites imported.", { n: r }) : BD.t("Connectez-vous à Deezer pour importer vos coups de cœur.", "Log in to Deezer to import your favorites."));
+              const r = await BD.recoLog.seed({ force: true });
+              BD.recoUI.toast(BD.recoUI.seedText(r));
+              BD.recoMix.invalidate();
               ui.refresh();
             }
           },
@@ -900,12 +960,12 @@ BD.recoApi = {
     return rows;
   },
   /** Network counters since the last reset, and the last mix (time, requests, candidates). */
-  stats: () => JSON.parse(JSON.stringify({ net: BD.net.stats, lastMix: BD.recoMix.lastMix })),
+  stats: () => JSON.parse(JSON.stringify({ net: BD.net.stats, lastMix: BD.recoMix.lastMix, seed: BD.recoLog.seedState })),
   resetStats: () => BD.net.resetStats(),
   player: () => BD.dz.state(),
   play: (ids, index) => BD.dz.play(ids, index),
   queue: (ids) => BD.dz.queue(ids),
-  seed: () => BD.recoLog.seed(),
+  seed: (force = false) => BD.recoLog.seed({ force }),
   /** Build a mix without playing it: __betterDeezer.reco.mix("foryou"). */
   async mix(kind = "foryou", seed = null) {
     const res = await BD.recoMix.compute({ kind, seed });

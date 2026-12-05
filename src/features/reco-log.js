@@ -192,63 +192,103 @@ BD.recoLog = {
     return s && s.id !== "0" ? s : null;
   },
 
-  seedRecord: (t) => ({
-    trackId: String(t.id),
-    artistId: String(t.artistId),
-    artist: t.artist,
-    title: t.title,
-    albumId: String(t.albumId || ""),
-    duration: Number(t.duration) || 0,
-    listened: 0,
-    endReason: "seed-like",
-    startedAt: t.at || Date.now(),
-    hour: new Date(t.at || Date.now()).getHours(),
-    weekday: new Date(t.at || Date.now()).getDay(),
-    source: "seed",
-    ctx: "seed",
-    liked: true,
-    fav: true,
-    explicit: Boolean(t.explicit),
-    rank: Number(t.rank) || 0,
-    isrc: ""
-  }),
+  /** Any Deezer date (unix seconds, milliseconds, "YYYY-MM-DD hh:mm:ss") -> ms, else now. */
+  ts(v) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return n < 1e11 ? n * 1000 : n;
+    const d = Date.parse(String(v || "").replace(" ", "T"));
+    return Number.isFinite(d) ? d : Date.now();
+  },
+
+  seedRecord(t) {
+    const at = Math.min(Date.now(), this.ts(t.at));
+    const d = new Date(at);
+    return {
+      trackId: String(t.id),
+      artistId: String(t.artistId),
+      artist: String(t.artist || ""),
+      title: String(t.title || ""),
+      albumId: String(t.albumId || ""),
+      duration: Number(t.duration) || 0,
+      listened: 0,
+      endReason: "seed-like",
+      startedAt: at,
+      hour: d.getHours(),
+      weekday: d.getDay(),
+      source: "seed",
+      ctx: "seed",
+      liked: true,
+      fav: true,
+      explicit: Boolean(t.explicit),
+      rank: Number(t.rank) || 0,
+      isrc: ""
+    };
+  },
 
   /**
    * The user's favorite tracks: the public API first (works when the profile is
    * public), then the same read-only call Deezer's own Favorites page makes.
+   * Returns { tracks, total } (total = what Deezer says the user has, when known).
    */
   async favorites(user) {
+    let publicError = "";
     try {
-      const pub = await BD.net.json(`https://api.deezer.com/user/${user.id}/tracks?limit=200`, { ttl: BD.net.DAY });
+      const pub = await BD.net.json(`https://api.deezer.com/user/${user.id}/tracks?limit=200`, { ttl: BD.net.DAY, fresh: true });
       if (pub?.data?.length)
-        return pub.data.map((t) => ({ id: t.id, title: t.title, artistId: t.artist?.id, artist: t.artist?.name, albumId: t.album?.id, duration: t.duration, explicit: t.explicit_lyrics, rank: t.rank, at: t.time_add ? t.time_add * 1000 : 0 }));
+        return { tracks: pub.data.map((t) => ({ id: t.id, title: t.title, artistId: t.artist?.id, artist: t.artist?.name, albumId: t.album?.id, duration: t.duration, explicit: t.explicit_lyrics, rank: t.rank, at: t.time_add })), total: Number(pub.total) || pub.data.length, via: "public" };
     } catch (err) {
-      BD.log("public favorites unavailable:", err.message);
+      publicError = err.message;
     }
     const r = await this.gw("favorite_song.getList", { user_id: user.id, start: 0, nb: 200 }, user.token);
-    return (r?.data || []).map((s) => ({ id: s.SNG_ID, title: s.SNG_TITLE, artistId: s.ART_ID, artist: s.ART_NAME, albumId: s.ALB_ID, duration: s.DURATION, explicit: String(s.EXPLICIT_LYRICS) === "1", rank: s.RANK_SNG, at: s.DATE_ADD ? Number(s.DATE_ADD) * 1000 : 0 }));
+    const list = Array.isArray(r) ? r : r?.data || r?.SONGS?.data || [];
+    const tracks = list.map((s) => ({ id: s.SNG_ID, title: s.SNG_TITLE, artistId: s.ART_ID, artist: s.ART_NAME, albumId: s.ALB_ID, duration: s.DURATION, explicit: String(s.EXPLICIT_LYRICS) === "1", rank: s.RANK_SNG, at: s.DATE_ADD || s.DATE_FAVORITE }));
+    const total = Number(r?.total ?? r?.count);
+    return { tracks, total: Number.isFinite(total) ? total : null, via: "gw", publicError };
   },
 
-  /** Once per device (and again after "Erase"), when logged in. */
-  async seed() {
+  /**
+   * First-run import of the favorites, as a status the UI can show:
+   * { state: "idle" | "running" | "done" | "empty" | "failed" | "logged-out" | "no-storage", count, via, error, at }.
+   * Marked done (kv "seeded") only when it worked, or when Deezer says there are
+   * no favorites: a failure is retried on the next load. Never holds a token.
+   */
+  seedState: { state: "idle" },
+  seedPromise: null,
+
+  ensureSeed() {
+    if (!this.seedPromise) this.seedPromise = this.seed().finally(() => (this.seedPromise = null));
+    return this.seedPromise;
+  },
+
+  setSeed(state) {
+    this.seedState = { ...state, at: Date.now() };
+    BD.emit("reco:seed", this.seedState);
+    return this.seedState;
+  },
+
+  async seed({ force = false } = {}) {
     try {
-      if (await BD.idb.get("kv", "seeded")) return "done";
+      const done = await BD.idb.get("kv", "seeded");
+      if (done && !force) return this.setSeed({ state: done.erased ? "done" : "done", count: done.count || 0, via: done.via || "" });
     } catch {
-      return "no-storage";
+      return this.setSeed({ state: "no-storage" });
     }
-    const user = await this.user();
-    if (!user) return "logged-out";
-    let tracks = [];
+    this.setSeed({ state: "running" });
+    const sess = await this.session();
+    if (!sess) return this.setSeed({ state: "failed", error: "deezer.getUserData did not answer" });
+    if (sess.id === "0") return this.setSeed({ state: "logged-out" });
+    let fav;
     try {
-      tracks = (await this.favorites(user)).filter((t) => t.id && t.artistId);
+      fav = await this.favorites(sess);
     } catch (err) {
-      BD.log("favorites unavailable:", err.message);
-      return "failed";
+      return this.setSeed({ state: "failed", error: String(err.message || err).slice(0, 160) });
     }
+    const tracks = fav.tracks.filter((t) => t.id && t.artistId);
+    if (!tracks.length && fav.total !== 0) return this.setSeed({ state: "failed", via: fav.via, error: `no favorites read (${fav.via}${fav.publicError ? `; public API: ${fav.publicError}` : ""})`.slice(0, 160) });
     if (tracks.length) await BD.idb.addMany("log", tracks.map((t) => this.seedRecord(t)));
-    await BD.idb.put("kv", { at: Date.now(), count: tracks.length }, "seeded");
+    await BD.idb.put("kv", { at: Date.now(), count: tracks.length, via: fav.via }, "seeded");
     BD.emit("reco:seeded", tracks.length);
-    return tracks.length;
+    return this.setSeed({ state: tracks.length ? "done" : "empty", count: tracks.length, via: fav.via });
   }
 };
 
@@ -266,11 +306,13 @@ BD.feature({
     this.timer = setInterval(() => log.tick().catch((err) => BD.log("log tick:", err)), 1000);
     this.onHide = () => log.finish("stop");
     addEventListener("pagehide", this.onHide);
-    setTimeout(() => log.seed().catch((err) => BD.log("seed:", err)), 5000);
+    // Soon after load: the home card waits for it before ever asking for artists.
+    this.seedTimer = setTimeout(() => log.ensureSeed().catch((err) => BD.log("seed:", err)), 1200);
   },
 
   teardown() {
     clearInterval(this.timer);
+    clearTimeout(this.seedTimer);
     removeEventListener("pagehide", this.onHide);
     BD.recoLog.finish("stop");
   }

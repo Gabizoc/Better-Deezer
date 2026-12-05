@@ -168,6 +168,12 @@ Studied on 2026-12-04 in Deezer's web bundle (`app-web.e82afc27`, `legacy.b619e8
 
 `npm run reco:eval` on the synthetic log (last 14 days held out, mean of 10 bandit draws): artist recall@50 1.00 vs 0.89 for the popularity baseline, artist NDCG@50 0.77 vs 0.75; track recall@50 0.42 vs 0.55. The synthetic positives are the artists' most popular tracks by construction, and 30 % of the mix goes to new artists, so the track-level baseline is flattered; a real exported log is the meaningful test (`npm run reco:eval -- export.json --live`).
 
+### First logged-in test (desktop app, 2026-12-04)
+
+- **Favorites not imported** → the cold-start picker showed for an account with favorites. The import ran 5 s after load and marked itself done even when it read nothing, and any early click on *For you* showed the picker for good. Now: the import starts 1.2 s after load; a click while it runs shows "Importing your favorites…" and waits; it is marked done only when it read favorites (or Deezer says there are none), otherwise it reports the failing step and retries on the next load; dates are normalized (seconds, milliseconds or text), so a bad one cannot break the profile. Status and last error (no token) in `__betterDeezer.reco.stats().seed` and in *Settings › Recommendations › Your data*. The exact cause in the app could not be reproduced here (no account): the status line will name it if it happens again.
+- **Card outside the content column**: Deezer pads inside its sections, so a sibling block started under the rail and ran to the edge. The container now takes the section titles' left edge and the sections' right gutter (measured), like the greeting.
+- **ListenBrainz banner**: one dismissible line, after 3 mixes played, details in a tooltip and a link to the privacy page.
+
 ### Deviations from the plan
 
 - **Seed:** public `/user/{id}/tracks`, then gw-light `favorite_song.getList` (what Deezer's Favorites page calls) instead of pipe.deezer.com GraphQL, whose favorite-tracks query is not in the logged-out bundle.

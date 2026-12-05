@@ -360,5 +360,12 @@
   "30 discoveries for you, the same all week, renewed on Monday.": "30 ontdekkingen voor jou, de hele week dezelfde, op maandag vernieuwd.",
   "Chill, Focus, Energy, Party, Night.": "Chill, Focus, Energie, Feest, Nacht.",
   "Mood": "Sfeer",
-  "{mood} mood · “{radio}” radio": "Sfeer {mood} · radio ‘{radio}’"
+  "{mood} mood · “{radio}” radio": "Sfeer {mood} · radio ‘{radio}’",
+  "Importing your favorites…": "Je favorieten worden geïmporteerd…",
+  "MetaBrainz open data. Sends artist and track names, ISRCs and MusicBrainz ids to musicbrainz.org and listenbrainz.org, nothing about you.": "Open data van MetaBrainz. Stuurt artiest- en tracknamen, ISRC's en MusicBrainz-id's naar musicbrainz.org en listenbrainz.org, niets over jou.",
+  "Learn more": "Meer weten",
+  "Deezer favorites imported: {n}.": "Geïmporteerde Deezer-favorieten: {n}.",
+  "No favorites to import on this account.": "Geen favorieten om te importeren op dit account.",
+  "Importing your favorites failed ({error}). It will try again on the next load.": "Het importeren van je favorieten is mislukt ({error}). Bij de volgende keer laden wordt het opnieuw geprobeerd.",
+  "Your Deezer favorites are imported on the first run.": "Je Deezer-favorieten worden bij de eerste start geïmporteerd."
 }

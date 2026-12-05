@@ -250,10 +250,52 @@ BD.recoMix = {
     this.save();
   },
 
+  // ---------- ready mixes: computed ahead, so a click plays at once ----------
+  ready: new Map(), // key -> { tracks, at }
+  preparing: new Map(), // key -> Promise
+  READY_TTL: 30 * 60000,
+
+  keyOf(kind, seed) {
+    const id = seed ? seed.id || seed.mood || (seed.artists || []).map((a) => a.id).join(",") : "";
+    return id ? `${kind}:${id}` : kind;
+  },
+
+  isReady(kind, seed) {
+    const r = this.ready.get(this.keyOf(kind, seed));
+    return Boolean(r && Date.now() - r.at < this.READY_TTL);
+  },
+
+  /** Compute a mix ahead and keep it (30 minutes). Shared promise while it runs. */
+  prepare(kind, seed = null, options = {}) {
+    const key = this.keyOf(kind, seed);
+    if (this.isReady(kind, seed)) return Promise.resolve(this.ready.get(key));
+    if (this.preparing.has(key)) return this.preparing.get(key);
+    const job = this.compute({ kind, seed, ...options })
+      .then((res) => {
+        if (res.cold || !res.tracks.length) return null;
+        const r = { tracks: res.tracks, at: Date.now() };
+        this.ready.set(key, r);
+        BD.emit("reco:ready", key);
+        return r;
+      })
+      .catch(() => null)
+      .finally(() => this.preparing.delete(key));
+    this.preparing.set(key, job);
+    return job;
+  },
+
+  /** Drop every ready mix (settings changed, data imported or erased). */
+  invalidate() {
+    this.ready.clear();
+    BD.emit("reco:ready", null);
+  },
+
   /**
-   * Build and play a mix. Resolves { ok, reason, tracks }: reason is "cold"
-   * (ask for artists), "empty", "player" (Deezer's player did not take the
-   * list: show the tracks instead) or "error".
+   * Build (or take the ready one) and play a mix. Resolves { ok, reason, tracks }:
+   * reason is "cold" (ask for artists), "empty", "player" (Deezer's player did
+   * not take the list: show the tracks instead) or "error".
+   * options: { tracks } a fixed list (weekly), { label } shown on the card,
+   * { artists } picked on a cold start.
    */
   async start(kind, seed = null, options = {}) {
     if (this.busy) return { ok: false, reason: "busy" };
@@ -261,19 +303,43 @@ BD.recoMix = {
     BD.emit("reco:mix", { state: "building", kind });
     try {
       const state = await BD.dz.state();
-      // A fixed list (weekly discoveries) is played as it is, never recomputed.
-      const res = options.tracks ? { tracks: options.tracks, cold: false, reason: "" } : await this.compute({ kind, seed, upcoming: [], ...options });
+      const key = this.keyOf(kind, seed);
+      let res;
+      if (options.tracks) res = { tracks: options.tracks, cold: false, reason: "" };
+      else if (this.isReady(kind, seed) && !options.artists) {
+        res = { tracks: this.ready.get(key).tracks, cold: false, reason: "", ready: true };
+        this.ready.delete(key); // played: the next one is prepared fresh
+      } else res = await this.compute({ kind, seed, upcoming: [], ...options });
       if (res.cold || !res.tracks.length) {
         BD.emit("reco:mix", { state: res.reason, kind });
         return { ok: false, reason: res.reason };
       }
       this.sessionStats = { artists: new Map(), seeds: new Map() };
-      this.session = { id: Date.now().toString(36), kind, seed, fixed: Boolean(options.tracks), artists: options.artists || null, pool: res.tracks.slice(this.BATCH), used: new Set(res.tracks.map((t) => t.id)), startedAt: Date.now() };
       const batch = res.tracks.slice(0, this.BATCH);
+      this.session = {
+        id: Date.now().toString(36),
+        kind,
+        seed,
+        key,
+        label: options.label || "",
+        fixed: Boolean(options.tracks),
+        artists: options.artists || null,
+        pool: res.tracks.slice(this.BATCH),
+        used: new Set(res.tracks.map((t) => t.id)),
+        order: batch.map((t) => t.id),
+        index: 0,
+        stopAfter: false,
+        startedAt: Date.now()
+      };
+      this.resumable = null;
       this.remember(batch);
       const ok = state ? await BD.dz.play(batch.map((t) => t.id), 0) : false;
+      if (ok) {
+        this.saveSession();
+        BD.settings.set("reco:mixesStarted", (Number(BD.settings.get("reco:mixesStarted", 0)) || 0) + 1);
+      }
       BD.emit("reco:mix", { state: ok ? "playing" : "player", kind, tracks: res.tracks });
-      return { ok, reason: ok ? "" : "player", tracks: res.tracks };
+      return { ok, reason: ok ? "" : "player", tracks: res.tracks, ready: Boolean(res.ready) };
     } catch (err) {
       BD.warn("mix failed:", err);
       BD.emit("reco:mix", { state: "error", kind, message: err.message });
@@ -283,13 +349,71 @@ BD.recoMix = {
     }
   },
 
-  /** Called every few seconds: when 3 tracks of our mix are left, append the next batch. */
+  // ---------- the current mix: position, stop after this batch, resume after a reload ----------
+  /** { label, kind, position, total, stopAfter } when the playing track belongs to our mix, else null. */
+  nowPlaying(state) {
+    const s = this.session;
+    if (!s || !state?.song) return null;
+    const i = s.order.indexOf(state.song.id);
+    if (i < 0) return null;
+    return { kind: s.kind, key: s.key, label: s.label, position: i + 1, total: s.order.length, stopAfter: s.stopAfter, playing: state.playing };
+  },
+
+  setStopAfter(on) {
+    if (!this.session) return;
+    this.session.stopAfter = Boolean(on);
+    this.saveSession();
+  },
+
+  saveSession() {
+    const s = this.session;
+    if (!s) return BD.idb.delete("kv", "session").catch(() => {});
+    const { used, ...rest } = s;
+    BD.idb.put("kv", { ...rest, used: [...used], savedAt: Date.now() }, "session").catch(() => {});
+  },
+
+  /** On load: a mix from the last 12 hours can be resumed from the card. */
+  async loadSession() {
+    const saved = await BD.idb.get("kv", "session").catch(() => null);
+    if (!saved?.order?.length || Date.now() - (saved.savedAt || 0) > 12 * 3600000) return null;
+    this.resumable = { ...saved, used: new Set(saved.used || []) };
+    BD.emit("reco:ready", "resume");
+    return this.resumable;
+  },
+
+  /** Play the saved mix again from the track it was on. */
+  async resume() {
+    const r = this.resumable;
+    if (!r || this.busy) return { ok: false, reason: r ? "busy" : "empty" };
+    this.busy = true;
+    try {
+      const rest = r.order.slice(Math.max(0, r.index));
+      const ids = rest.concat(r.pool.splice(0, Math.max(0, this.BATCH - rest.length)).map((t) => t.id)).slice(0, this.BATCH);
+      if (!ids.length) return { ok: false, reason: "empty" };
+      this.session = { ...r, order: ids, index: 0 };
+      this.resumable = null;
+      const ok = await BD.dz.play(ids, 0);
+      if (ok) this.saveSession();
+      BD.emit("reco:mix", { state: ok ? "playing" : "player", kind: r.kind });
+      return { ok, reason: ok ? "" : "player" };
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  /** Called every few seconds: keep the position, and append the next batch when 3 tracks are left. */
   async watch() {
     const s = this.session;
     if (!s || this.busy) return;
     const state = await BD.dz.state();
-    if (!state?.song || !this.entries.has(state.song.id)) return;
-    if (state.count - state.index - 1 > 3) return;
+    if (!state?.song) return;
+    const i = s.order.indexOf(state.song.id);
+    if (i < 0) return;
+    if (i !== s.index) {
+      s.index = i;
+      this.saveSession();
+    }
+    if (s.stopAfter || state.count - state.index - 1 > 3) return;
     this.busy = true;
     try {
       if (s.pool.length < this.BATCH && !s.fixed) {
@@ -303,13 +427,46 @@ BD.recoMix = {
       const batch = s.pool.splice(0, this.BATCH);
       if (!batch.length) return;
       this.remember(batch);
-      await BD.dz.queue(batch.map((t) => t.id));
+      if (await BD.dz.queue(batch.map((t) => t.id))) {
+        s.order.push(...batch.map((t) => t.id));
+        this.saveSession();
+      }
       BD.emit("reco:mix", { state: "extended", kind: s.kind, added: batch.length });
     } catch (err) {
       BD.log("mix extend failed:", err.message);
     } finally {
       this.busy = false;
     }
+  },
+
+  // ---------- seeds from an album or a playlist ----------
+  /**
+   * "Start a mix" from an album, a playlist or an artist card:
+   * { kind, seed, label } for start(). An album seeds a track mix on its most
+   * popular track; a playlist a cluster mix on its main artists.
+   */
+  async seedFrom(type, id) {
+    const d = BD.recoSources.deezer;
+    if (type === "artist") {
+      const a = await d.artist(id);
+      return a ? { kind: "artist", seed: { id: a.id, name: a.name }, label: a.name } : null;
+    }
+    if (type === "album") {
+      const album = await BD.net.json(`${d.api}/album/${id}`, { ttl: BD.net.TTL.similar });
+      const tracks = (album?.tracks?.data || []).slice().sort((a, b) => (b.rank || 0) - (a.rank || 0));
+      const t = tracks[0];
+      if (!t) return null;
+      return { kind: "track", seed: { id: String(t.id), title: t.title, artistId: String(t.artist?.id || album.artist?.id), artist: t.artist?.name || album.artist?.name || "" }, label: album.title };
+    }
+    if (type === "playlist") {
+      const [info, tracks] = await Promise.all([BD.net.json(`${d.api}/playlist/${id}?limit=1`, { ttl: BD.net.TTL.radio }).catch(() => null), d.playlistTracks(id)]);
+      const count = new Map();
+      for (const t of tracks) if (t.artistId) count.set(t.artistId, { id: t.artistId, name: t.artist, n: (count.get(t.artistId)?.n || 0) + 1 });
+      const artists = [...count.values()].sort((a, b) => b.n - a.n).slice(0, 6).map(({ id: aid, name }) => ({ id: aid, name }));
+      if (!artists.length) return null;
+      return { kind: "cluster", seed: { id: `pl${id}`, artists, names: artists.slice(0, 3).map((a) => a.name) }, label: info?.title || artists[0].name };
+    }
+    return null;
   },
 
   // ---------- daily mixes (taste clusters) ----------
