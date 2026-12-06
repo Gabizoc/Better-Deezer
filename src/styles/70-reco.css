@@ -515,6 +515,9 @@
 .bd-tile-cover {
   position: relative;
   display: grid;
+  /* Explicit: older Chromium (130, Electron apps) gives a stretched grid item
+     with aspect-ratio and only absolute children a width of 0 in a flex button. */
+  width: 100%;
   grid-template-columns: 1fr 1fr;
   aspect-ratio: 1;
   margin-bottom: 6px;
