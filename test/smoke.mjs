@@ -1409,6 +1409,26 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.locator("#bd-mixpage .bd-mp-c-album a").first().click();
   await page.waitForTimeout(200);
   check("hash routing: an album link goes to #/fr/album/… and closes the page", await P(() => !document.getElementById("bd-mixpage") && /^#\/fr\/album\/\d+$/.test(location.hash)));
+  // Home buttons (rail and top bar) while a mix opened from the home is shown:
+  // same route, so Deezer's router does nothing; the page must still close.
+  for (const [base, sel, label] of [
+    ["https://www.deezer.com/fr/", '[data-bd="rail"] a[data-bd-nav="home"]', "rail Home"],
+    ["https://www.deezer.com/fr/", '[data-bd="topbar"] .bd-home', "top-bar Home"],
+    ["https://www.deezer.com/#/fr/", '[data-bd="rail"] a[data-bd-nav="home"]', "hash routing: rail Home"],
+    ["https://www.deezer.com/#/fr/", '[data-bd="topbar"] .bd-home', "hash routing: top-bar Home"]
+  ]) {
+    await page.goto(base);
+    await page.waitForSelector('.bd-carousel .bd-tile[data-key="foryou"]', { timeout: 8000 }).catch(() => {});
+    if (base.includes("#")) await P(() => document.querySelectorAll('[data-bd="rail"] a[href^="/fr"]').forEach((a) => a.setAttribute("href", "#" + a.getAttribute("href"))));
+    const hist = await P(() => history.length);
+    await page.locator('.bd-carousel .bd-tile[data-key="foryou"] .bd-tile-btn').click();
+    await page.waitForSelector('#bd-mixpage [data-bd-role="track-row"]', { timeout: 8000 }).catch(() => {});
+    const opened = await P(() => !!document.getElementById("bd-mixpage"));
+    await page.locator(sel).first().click();
+    await page.waitForTimeout(300);
+    const after = await P(() => ({ page: !!document.getElementById("bd-mixpage"), shown: getComputedStyle(document.getElementById("page_content")).display !== "none", secs: document.querySelectorAll(".bd-home-sec").length, mix: !!history.state?.bdMix, len: history.length }));
+    check(`mix page: ${label} closes it and shows the home again`, opened && !after.page && after.shown && after.secs > 0 && !after.mix, JSON.stringify({ opened, ...after, hist }));
+  }
   await page.goto("https://www.deezer.com/fr/");
   await page.waitForSelector('.bd-home-sec[data-bd-sec="foryou"] .bd-tile[data-cat="weekly"]', { timeout: 12000 }).catch(() => {});
   await P(() => (__player.calls.length = 0));

@@ -705,6 +705,12 @@ BD.feature({
       BD.recoPage.close({ back: true });
     };
     document.addEventListener("keydown", this.onEsc);
+    // A native link clicked while the page is open (rail or top-bar Home, any
+    // Deezer link): close the page first. A link to the route we're already on
+    // (Home from a mix opened on the home) changes nothing for Deezer's router,
+    // so the page would stay: there we also leave our history entry.
+    this.onNav = (e) => BD.recoPage.onNavClick(e);
+    document.addEventListener("click", this.onNav, true);
     this.timer = setInterval(() => {
       BD.recoPage.highlight().catch(() => {});
       BD.recoMix.watch().catch(() => {});
@@ -723,6 +729,7 @@ BD.feature({
     }
     document.removeEventListener("keydown", this.onKey, true);
     document.removeEventListener("keydown", this.onEsc);
+    document.removeEventListener("click", this.onNav, true);
     removeEventListener("popstate", this.onPop);
     BD.recoPage.close();
     BD.qa("#bd-mp-menu, .bd-home-sec, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list, .bd-dock-reco").forEach((el) => el.remove());

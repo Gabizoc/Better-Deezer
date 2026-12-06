@@ -138,6 +138,23 @@ BD.recoPage = {
     else if (!mix && this.isOpen()) this.close();
   },
 
+  /** Capture click on any link outside the page (rail, top bar…): leave the page. */
+  onNavClick(e) {
+    if (!this.isOpen() || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest?.("a[href]");
+    if (!a || a.closest("#bd-mixpage, #bd-mp-menu") || (a.target && a.target !== "_self")) return;
+    let url;
+    try {
+      url = new URL(a.href, location.href);
+    } catch {
+      return;
+    }
+    if (url.origin !== location.origin) return;
+    const same = BD.path(url.href) === this.state.path;
+    this.close({ back: same });
+    if (same) e.preventDefault(); // Deezer would do nothing anyway; we only go back to it
+  },
+
   /** Called on every DOM update: a route change (a native link) closes the page. */
   update() {
     if (this.state && BD.path() !== this.state.path) this.close();

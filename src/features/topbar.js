@@ -33,6 +33,7 @@ BD.feature({
 
   /** Navigate inside Deezer's single-page app: click its own Home link when we can. */
   goHome(e) {
+    if (e.defaultPrevented) return; // already handled (the Mix page closed itself)
     const own = BD.qa('[data-bd="rail"] a[href]').find((a) => /^\/([a-z]{2}(-[a-z]{2})?)?\/?$/i.test(BD.path(a.href)));
     if (!own) return; // plain link navigation
     e.preventDefault();
