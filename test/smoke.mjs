@@ -1378,7 +1378,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.locator("#bd-mixpage .bd-mp-play").focus();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
-  check("mix page: Escape closes it (and leaves its history entry)", await P((n) => !document.getElementById("bd-mixpage") && !history.state?.bdMix && history.length === n + 1, histBefore));
+  check("mix page: Escape closes it (its history entry stays, without the mix)", await P((n) => !document.getElementById("bd-mixpage") && !history.state?.bdMix && history.length === n + 1, histBefore));
   // The track menu's "Go to artist", and a native link: both leave the page cleanly.
   await page.locator('.bd-carousel .bd-tile[data-key="foryou"] .bd-tile-btn').click();
   await page.waitForSelector('#bd-mixpage [data-bd-role="track-row"]', { timeout: 4000 }).catch(() => {});
@@ -1420,12 +1420,15 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
     await page.goto(base);
     await page.waitForSelector('.bd-carousel .bd-tile[data-key="foryou"]', { timeout: 8000 }).catch(() => {});
     if (base.includes("#")) await P(() => document.querySelectorAll('[data-bd="rail"] a[href^="/fr"]').forEach((a) => a.setAttribute("href", "#" + a.getAttribute("href"))));
+    // An earlier mix entry right below (a mix visited before, as on a real
+    // session): leaving must not land on it and reopen a page.
+    await P(() => history.pushState({ bdMix: { kind: "discovery", seed: null, label: "Découverte" } }, "", location.href));
     const hist = await P(() => history.length);
     await page.locator('.bd-carousel .bd-tile[data-key="foryou"] .bd-tile-btn').click();
     await page.waitForSelector('#bd-mixpage [data-bd-role="track-row"]', { timeout: 8000 }).catch(() => {});
     const opened = await P(() => !!document.getElementById("bd-mixpage"));
     await page.locator(sel).first().click();
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(1200); // the page must not come back
     const after = await P(() => ({ page: !!document.getElementById("bd-mixpage"), shown: getComputedStyle(document.getElementById("page_content")).display !== "none", secs: document.querySelectorAll(".bd-home-sec").length, mix: !!history.state?.bdMix, len: history.length }));
     check(`mix page: ${label} closes it and shows the home again`, opened && !after.page && after.shown && after.secs > 0 && !after.mix, JSON.stringify({ opened, ...after, hist }));
   }

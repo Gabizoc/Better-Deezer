@@ -708,7 +708,7 @@ BD.feature({
     // A native link clicked while the page is open (rail or top-bar Home, any
     // Deezer link): close the page first. A link to the route we're already on
     // (Home from a mix opened on the home) changes nothing for Deezer's router,
-    // so the page would stay: there we also leave our history entry.
+    // so the page would stay: there we also drop the mix from our history entry.
     this.onNav = (e) => BD.recoPage.onNavClick(e);
     document.addEventListener("click", this.onNav, true);
     this.timer = setInterval(() => {

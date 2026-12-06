@@ -111,7 +111,8 @@ BD.recoPage = {
     }
     const scroll = this.isOpen() ? this.state.scroll : scrollY;
     this.state = { key, kind, seed, label: label || this.t(...(BD.recoUI.kinds[kind] || BD.recoUI.kinds.foryou)), tracks: list.slice(), path: BD.path(), scroll, filter: "", sort: null, selected: new Set() };
-    if (push) history.pushState({ ...(history.state || {}), bdMix: { kind, seed, label: this.state.label } }, "", location.href);
+    // One entry per stay on the page: a mix opened from the page replaces it.
+    if (push) history[history.state?.bdMix ? "replaceState" : "pushState"]({ ...(history.state || {}), bdMix: { kind, seed, label: this.state.label } }, "", location.href);
     this.render();
     BD.recoMix.remember(list); // so "Why this track?" works for every row
     this.loadFavorites();
@@ -127,7 +128,13 @@ BD.recoPage = {
     this.closeMenu();
     document.getElementById("bd-mixpage")?.remove();
     BD.qa("[data-bd-mixpage-hidden]").forEach((el) => el.removeAttribute("data-bd-mixpage-hidden"));
-    if (back && history.state?.bdMix) history.back();
+    // Leave our history entry in place, without its mix: going back with
+    // history.back() could land on another mix entry (one per mix opened) and
+    // reopen a page right after the user left it.
+    if (back && history.state?.bdMix) {
+      const { bdMix, ...rest } = history.state;
+      history.replaceState(rest, "", location.href);
+    }
     scrollTo(0, scroll || 0);
   },
 
@@ -152,7 +159,7 @@ BD.recoPage = {
     if (url.origin !== location.origin) return;
     const same = BD.path(url.href) === this.state.path;
     this.close({ back: same });
-    if (same) e.preventDefault(); // Deezer would do nothing anyway; we only go back to it
+    if (same) e.preventDefault(); // Deezer would do nothing anyway: we show its page again
   },
 
   /** Called on every DOM update: a route change (a native link) closes the page. */
