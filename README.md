@@ -6,20 +6,43 @@
 
 **A cleaner, more modern Deezer, made your way.**
 
-Themes, a theme Marketplace, synced lyrics, a floating player and dozens of small touches,<br>
+Themes, a theme Marketplace, synced lyrics, mixes made on your device, a floating player and dozens of small touches,<br>
 for the Windows app and the web player. Spicetify, for Deezer.
 
-![Version](https://img.shields.io/badge/version-1.2.0-a238ff?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.3.0-a238ff?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-Deezer_app-0078d4?style=flat-square)
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/miceabadgmpgdkfgjihkihbgeonlekbb?label=Chrome%20Web%20Store&color=4285f4&style=flat-square)](https://chromewebstore.google.com/detail/miceabadgmpgdkfgjihkihbgeonlekbb)
 ![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)
 
-[Install](#install) · [Features](#features) · [Command](#the-better-deezer-command) · [Documentation](#documentation) · [Development](#development) · [Français](README.fr.md)
+[Screenshots](#screenshots) · [Install](#install) · [Features](#features) · [Command](#the-better-deezer-command) · [Documentation](#documentation) · [Development](#development) · [Français](README.fr.md)
 
 </div>
 
 > [!NOTE]
-> Unofficial project, not affiliated with Deezer. It only changes how Deezer looks and behaves **on your machine**. No account, no analytics, no server: see [Privacy](docs/privacy.md).
+> Unofficial project, not affiliated with Deezer. It only changes how Deezer looks and behaves **on your machine**. No account, no analytics, no server: your listening log and your mixes stay in your browser. See [Privacy](docs/privacy.md).
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="store/screenshots/en/1-nowplaying-dark.png" alt="Now playing, with synced lyrics"><br><sub>Now playing, with synced lyrics</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/en/mixpage-dark.png" alt="A Better Deezer Mix, opened like a Deezer playlist"><br><sub>A Better Deezer Mix, opened like a Deezer playlist</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/en/mixpage-menu.png" alt="The track menu of a mix: Less / More like this, Why this track?"><br><sub>The track menu of a mix: Less / More like this, Why this track?</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/en/artist-mix.png" alt="Artist page: Deezer's Mix, and the Better Deezer Mix button"><br><sub>Artist page: Deezer's Mix, and the Better Deezer Mix button</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="store/screenshots/en/4-album-light.png" alt="Album page, light theme"><br><sub>Album page, light theme</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/en/mixpage-light.png" alt="The same mix page in the light theme"><br><sub>The same mix page in the light theme</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/en/settings-reco.png" alt="Settings › Recommendations"><br><sub>Settings › Recommendations</sub></td>
+<td width="50%" valign="top"><img src="store/screenshots/en/5-settings.png" alt="Settings › Themes"><br><sub>Settings › Themes</sub></td>
+</tr>
+</table>
+
+<sub>Taken on deezer.com, logged out, with <code>test/record-readme-shots.mjs</code>. The home sections only show once you're logged in.</sub>
 
 ## Install
 
@@ -99,12 +122,18 @@ Everything is set in the **Better Deezer settings**: `Ctrl ,` (`⌘ ,` on Mac), 
 - `Q` opens the queue
 
 ### 🎧 Better Deezer Mix
-- **Mixes made on your device**, from what you play, skip and like: home sections that look like Deezer's own (*For you*, *Your daily mixes*, *By mood*), a page for each mix, "Better Deezer Mix from this track / artist" in track menus, a button on artist pages
-- Played in batches of 20 through Deezer's queue; the next batch comes as you listen and takes your last skips and likes into account
-- **"Why this track?"** in the Now playing view: "Close to Niska and Dadju, which you often play in the evening · found by Deezer", with **Less like this** / **More like this**
-- **Daily mixes** (your artists grouped by taste), **Weekly discoveries** (30 new tracks every Monday) and **mood** tiles (Chill, Focus, Energy, Party, Night) on the home page; the mix also reacts to your skips within the session
-- A **Familiar ↔ Discovery** slider, a **dashboard** (skip rate of your mixes vs Flow, discoveries you kept) and full control of the data: export, import, erase
-- It learns from your reactions, on this device only, and writes nothing to your Deezer account except a like when you click a heart on a mix page. Sources: Deezer's public API, and [ListenBrainz](https://listenbrainz.org) if you turn it on
+- **Mixes made on your device**, from what you play, skip and like. Three home sections that look like Deezer's own, marked with the little orbiting "b": *For you* (For you, Discovery, Rediscover, Weekly discoveries, Resume your mix), *Your daily mixes* and *By mood* (Chill, Focus, Energy, Party, Night). Hide or reorder them like the others
+- Mixes are prepared ahead, so they start at once; the playing tile shows an equalizer and "Playing · 14/20"
+- **A mix opens like a Deezer playlist**: same header, buttons, columns and menu. Double-click a row, sort the columns, select several tracks, play next, add to queue, share, go to album or artist. Back closes it, Forward reopens it, `Esc` or Home leave it
+- "Better Deezer Mix from this track / artist / album / playlist" in Deezer's menus, and a button on artist pages
+- Played in batches of 20 through Deezer's queue; the next batch comes when 3 tracks are left and takes your last skips and likes into account
+- **"Why this track?"** in the Now playing view and on hover of the player's title: "Close to Niska and Dadju, which you often play in the evening · found by Deezer"
+- **Less like this** (skips it; the artist leaves your mixes for 30 days) and **More like this** (5 close tracks right after), in the player (`Shift −` / `Shift +`), the Now playing view and the mix page
+- **Daily mixes** (your artists grouped by taste, remade every day, each cover in its main artist's color), **Weekly discoveries** (30 new tracks every Monday, *New* until played)
+- A **Familiar ↔ Discovery** slider, a **dashboard** (skip rate of your mixes vs Flow, discoveries you kept, artists of the moment) and full control of the data: export, import, erase
+- It learns from your reactions (online logistic regression, Thompson sampling by time of day), **on this device only**. Your Deezer favorites start it on first run; with no history it asks for 3 artists
+- Sources: Deezer's public API, your Flow and playlists when logged in, and [ListenBrainz](https://listenbrainz.org) **only if you turn it on** (off by default)
+- **The only writes to your Deezer account** are the heart and "Add to playlist" on a mix page, and only when you click them
 
 ### 🏠 Home and recommendations
 - A **greeting** with the date on the home page
@@ -135,6 +164,7 @@ Extras you turn on or off live, in *Settings › Modules*:
 | `F` | Now playing view with lyrics |
 | `Esc` | Close the view, the settings or a menu |
 | `Q` | Queue |
+| `Shift −` / `Shift +` | Less / More like this (Better Deezer Mix tracks) |
 
 Deezer's own shortcuts keep working (`Space`, arrows, `M`, `L`…); the full list is in *Settings › Shortcuts*.
 

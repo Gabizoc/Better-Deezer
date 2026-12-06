@@ -2,6 +2,14 @@
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les numéros suivent [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Modifié
+- README (anglais et français) : captures prises sur deezer.com (page de mix en sombre et en clair, menu d'un titre, page d'artiste, réglages des recommandations) et section Mix Better Deezer réécrite ; `test/record-readme-shots.mjs` les refait.
+
+### Corrigé
+- *Réglages › Recommandations* : la description du Mix parlait encore d'une « carte » sur l'accueil, au lieu des sections.
+
 ## [1.3.0] — 2026-12-06
 
 ### Ajouté
@@ -109,6 +117,7 @@ Première version publique.
 - Menus, notifications, modales et toasts restylés ; réglages Better Deezer (`Ctrl ,`) ; carte de bienvenue au premier lancement.
 - Extension Chrome / Edge, userscript et installation Windows en une ligne.
 
+[Non publié]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.0...HEAD
 [1.3.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.2...v1.1.3

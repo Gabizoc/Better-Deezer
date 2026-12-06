@@ -670,8 +670,8 @@ BD.feature({
   glyphElement: () => BD.mixMark({ size: 0 }),
   label: ["Better Deezer Mix", "Better Deezer Mix"],
   description: [
-    "Des mix composés sur cet appareil d'après vos écoutes : carte sur l'accueil, menus des titres et pages d'artistes. Les sources sont l'API publique de Deezer (et ListenBrainz si vous l'activez).",
-    "Mixes made on this device from what you play: a card on the home page, track menus and artist pages. Sources: Deezer's public API (and ListenBrainz if you turn it on)."
+    "Des mix composés sur cet appareil d'après vos écoutes : sections sur l'accueil, menus des titres et pages d'artistes. Les sources sont l'API publique de Deezer (et ListenBrainz si vous l'activez).",
+    "Mixes made on this device from what you play: sections on the home page, track menus and artist pages. Sources: Deezer's public API (and ListenBrainz if you turn it on)."
   ],
 
   setup() {

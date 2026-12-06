@@ -297,7 +297,7 @@
   "Artist": "Artista",
   "Track": "Brano",
   "Better Deezer Mix": "Better Deezer Mix",
-  "Mixes made on this device from what you play: a card on the home page, track menus and artist pages. Sources: Deezer's public API (and ListenBrainz if you turn it on).": "Mix creati su questo dispositivo da ciò che ascolti: una scheda nella home, menu dei brani e pagine degli artisti. Fonti: l'API pubblica di Deezer (e ListenBrainz se lo attivi).",
+  "Mixes made on this device from what you play: sections on the home page, track menus and artist pages. Sources: Deezer's public API (and ListenBrainz if you turn it on).": "Mix creati su questo dispositivo da ciò che ascolti: sezioni nella home, menu dei brani e pagine degli artisti. Fonti: l'API pubblica di Deezer (e ListenBrainz se lo attivi).",
   "You've played it to the end before": "L'hai già ascoltato fino alla fine",
   "Close to {via}, itself close to {seed}": "Vicino a {via}, a sua volta vicino a {seed}",
   "ListenBrainz is on: your next mixes use it.": "ListenBrainz attivo: i tuoi prossimi mix lo usano.",
