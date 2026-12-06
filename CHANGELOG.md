@@ -2,31 +2,23 @@
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les numéros suivent [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [1.3.0] — 2026-12-06
 
 ### Ajouté
-- Le Mix Better Deezer s'intègre à l'accueil de Deezer : plus de bannière, mais trois sections comme les siennes (*Pour toi*, *Tes mix du jour*, *Selon l'ambiance*), marquées du petit « b en orbite », à masquer ou ranger comme les autres. Les mix sont préparés à l'avance et partent aussitôt ; la tuile en cours montre un égaliseur et « En lecture · 14/20 » ; *Reprendre votre mix* est une tuile ; Familier ↔ Découverte et *Arrêter après ce lot* sont dans le `⋯` de *Pour toi*.
+- **Mix Better Deezer** : des mix composés sur votre appareil, d'après ce que vous écoutez, passez et aimez. « Mix Better Deezer depuis ce titre / cet artiste » dans les menus des titres, un bouton sur les pages d'artistes. Lus par lots de 20 dans la file de Deezer ; la suite arrive quand il reste 3 titres.
+- Le Mix Better Deezer s'intègre à l'accueil de Deezer : trois sections comme les siennes (*Pour toi*, *Tes mix du jour*, *Selon l'ambiance*), marquées du petit « b en orbite », à masquer ou ranger comme les autres. Les mix sont préparés à l'avance et partent aussitôt ; la tuile en cours montre un égaliseur et « En lecture · 14/20 » ; *Reprendre votre mix* est une tuile ; Familier ↔ Découverte et *Arrêter après ce lot* sont dans le `⋯` de *Pour toi*.
 - Dans la barre de lecture, *Moins comme ça* / *Plus comme ça* pour les titres de mix (`Maj −` / `Maj +`), et « Pourquoi ce titre ? » au survol du titre.
 - « Mix Better Deezer depuis cet album / cette playlist » dans les menus des cartes ; premiers pas avec les artistes du top Deezer à toucher.
-- **Page de mix** : un clic sur une tuile ouvre le mix comme une playlist Deezer, dans l'application (pochette, « Avec … », durée, Lecture, Aléatoire, Renouveler, recherche, tableau des titres avec cœur, artiste, album, durée, popularité, menu par titre et « Pourquoi ce mix ? »). Retour la ferme, Avancer la rouvre, Échap la ferme. Le bouton rond de la tuile (ou Espace) lance toujours la lecture directement.
+- **Page de mix** : un clic sur une tuile ouvre le mix comme une playlist Deezer, dans l'application. Retour la ferme, Avancer la rouvre, Échap ou Accueil la ferment. Le bouton rond de la tuile (ou Espace) lance toujours la lecture directement.
 - Les pochettes des *Mix du jour* mettent en avant les photos des artistes, en grand, et prennent la couleur de l'artiste principal : chaque mix a la sienne.
 - Chaque pochette d'ambiance retrouve son icône (feuille, cible, éclair, cotillons, lune), comme *Pour toi*, *Découverte*, *Redécouverte* et *Semaine* ; un seul corps de titre dans le carrousel, les mots longs se coupent (« Concen-tration ») au lieu de rapetisser.
 - La page d'un mix est la même que la page playlist de Deezer : même en-tête, mêmes boutons, mêmes colonnes, même menu, mesurés sur la vraie page. Tout y marche comme chez Deezer : double-clic ou Entrée, lecture depuis la pochette, pause, tri des colonnes, titres explicites masqués aussi dans ce qui joue, cases à cocher et actions groupées, chaque entrée du menu (écouter juste après, file d'attente, favoris, ajouter à une playlist, partager, album, artiste).
-- Le cœur de la page de mix ajoute le titre à vos coups de cœur Deezer : la seule écriture sur votre compte, uniquement à votre clic.
-
-### Corrigé
-- Les coups de cœur Deezer n'étaient pas importés dans l'application Windows : l'import attend désormais avant de proposer de choisir des artistes, réessaie au prochain lancement en cas d'échec et indique son état dans *Réglages › Recommandations*.
-- Les sections Better Deezer Mix s'alignent sur celles de Deezer ; la proposition ListenBrainz tient sur une ligne sous *Pour toi* et n'apparaît qu'après 3 mix.
-
-## [1.3.0] — 2026-12-04
-
-### Ajouté
-- **Mix Better Deezer** : des mix composés sur votre appareil, d'après ce que vous écoutez, passez et aimez. Carte en tête de l'accueil (*Pour toi*, *Découverte*, *Redécouverte*), « Mix Better Deezer depuis ce titre / cet artiste » dans les menus des titres, un bouton sur les pages d'artistes. Lus par lots de 20 dans la file de Deezer ; la suite arrive quand il reste 3 titres.
+- Le cœur et « Ajouter à une playlist » de la page de mix écrivent sur votre compte Deezer, uniquement à votre clic : ce sont les seules écritures.
 - « **Pourquoi ce titre ?** » dans la vue En écoute pour chaque titre d'un mix (« Proche de Niska et Dadju, que vous écoutez souvent le soir · trouvé par Deezer »).
 - **Journal d'écoute** local (IndexedDB, sur cet appareil seulement) : écoutes complètes, titres passés, coups de cœur, heure et source. Vos coups de cœur Deezer l'amorcent au premier lancement ; sans historique, le mix demande 3 artistes.
 - Le moteur apprend de vos réactions (régression logistique en ligne) et dose ses sources selon ce qui vous plaît (échantillonnage de Thompson, par moment de la journée).
 - *Réglages › Recommandations* : curseur Familier ↔ Découverte, sources, **tableau de bord** (titres passés dans vos mix et dans le Flow, découvertes aimées, artistes du moment), export / import / effacement des données.
-- **ListenBrainz** en option (coupé par défaut) : artistes proches, radios et tags des données libres de MetaBrainz. Une question unique sur la carte d'accueil, un interrupteur dans les réglages ; coupé, aucune requête vers MetaBrainz.
+- **ListenBrainz** en option (coupé par défaut) : artistes proches, radios et tags des données libres de MetaBrainz. Une question discrète sous *Pour toi* après 3 mix, un interrupteur dans les réglages ; coupé, aucune requête vers MetaBrainz.
 - Le mix réagit à la session : deux titres d'un artiste passés vite, et il disparaît des lots suivants. Dans la vue En écoute, **Moins comme ça** (passe le titre ; l'artiste sort des mix pour 30 jours) et **Plus comme ça** (5 titres proches juste après).
 - **Mix du jour** : vos artistes regroupés par familles de goût, une tuile par famille sur l'accueil, refaits chaque jour.
 - **Découvertes de la semaine** : 30 titres renouvelés chaque lundi, avec un badge *Nouveau* jusqu'à la première écoute.
@@ -117,7 +109,6 @@ Première version publique.
 - Menus, notifications, modales et toasts restylés ; réglages Better Deezer (`Ctrl ,`) ; carte de bienvenue au premier lancement.
 - Extension Chrome / Edge, userscript et installation Windows en une ligne.
 
-[Non publié]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.0...HEAD
 [1.3.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.2...v1.1.3
