@@ -38,8 +38,16 @@ html[data-bd="on"] [data-bd="rail"][data-bd-collapsed] {
   transform: translateY(calc(-50% - (var(--bd-dock-h) + var(--bd-gap)) / 2)) !important;
 }
 
-/* Expanded: the library list is the part that scrolls; it shrinks first. */
+/* Expanded: the library list (the block that scrolls, marked by shell.js) is the only one
+   that shrinks. Shrinking every block would squeeze the one above it (Home, Explore) in
+   proportion to the library's length: with a long library, to a few pixels, and the
+   library would then be drawn over it. Unmarked, nothing shrinks and the rail scrolls. */
 html[data-bd="on"] [data-bd="rail"][data-bd-collapsed="false"] > * {
+  flex-shrink: 0 !important;
+}
+
+html[data-bd="on"] [data-bd="rail"][data-bd-collapsed="false"] > [data-bd-role="rail-scroll"] {
+  flex-shrink: 1 !important;
   min-height: 0 !important;
 }
 
