@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 - README (anglais et français) : captures prises sur deezer.com (page de mix en sombre et en clair, menu d'un titre, page d'artiste, réglages des recommandations) et section Mix Better Deezer réécrite ; `test/record-readme-shots.mjs` les refait.
 
 ### Corrigé
+- **Barre latérale dépliée** : le bloc du haut (Accueil, Explorer) n'est plus écrasé par une longue bibliothèque, et un menu ouvert dans la page (le tri de la bibliothèque) n'est plus coupé sous la barre.
 - *Réglages › Recommandations* : la description du Mix parlait encore d'une « carte » sur l'accueil, au lieu des sections.
 
 ## [1.3.0] — 2026-12-06
