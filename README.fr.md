@@ -118,6 +118,7 @@ Installez `better-deezer.user.js` depuis les [Releases](https://github.com/Gabiz
 - **Barre latérale flottante**, centrée à l'écran
 - **Lecteur flottant** : bouton lecture rond, cœur plein, barre de progression fine
 - En-têtes d'album et d'artiste **teintés par la pochette**
+- **Tri des grilles de playlists** : un menu au-dessus des cartes de playlists des résultats de recherche — nom, fans, nombre de titres, durée, les plus récentes, dernière mise à jour
 - Fenêtres, menus, notifications et messages restylés
 
 </td>

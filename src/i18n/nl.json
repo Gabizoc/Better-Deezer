@@ -480,5 +480,16 @@
   "Plays next": "Speelt hierna",
   "Added to the queue": "Aan de wachtrij toegevoegd",
   "Deezer's player did not answer.": "De speler van Deezer reageerde niet.",
-  "Back": "Terug"
+  "Back": "Terug",
+  "Sort playlists": "Playlists sorteren",
+  "Deezer order": "Deezer-volgorde",
+  "Name A–Z": "Naam A–Z",
+  "Name Z–A": "Naam Z–A",
+  "Fans (most first)": "Fans (meeste eerst)",
+  "Tracks (most first)": "Nummers (meeste eerst)",
+  "Recently updated": "Recent bijgewerkt",
+  "Sort:": "Sorteren:",
+  "A sort menu above playlist grids (search results…): name, fans, track count, duration, newest and recently updated. The cards show no duration or date: for those three sorts Better Deezer asks Deezer's public API (the search you typed, or the playlists' ids), only while one of them is selected.": "Een sorteermenu boven playlistrasters (zoekresultaten…): naam, fans, aantal nummers, duur, nieuwste en recent bijgewerkt. De kaarten tonen geen duur of datum: voor die drie sorteringen vraagt Better Deezer de openbare API van Deezer (je zoekopdracht of de id's van de playlists), alleen zolang een ervan gekozen is.",
+  "Duration (longest first)": "Duur (langste eerst)",
+  "Newest first": "Nieuwste eerst"
 }

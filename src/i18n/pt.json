@@ -480,5 +480,16 @@
   "Plays next": "Toca a seguir",
   "Added to the queue": "Adicionado à fila",
   "Deezer's player did not answer.": "O leitor do Deezer não respondeu.",
-  "Back": "Voltar"
+  "Back": "Voltar",
+  "Sort playlists": "Ordenar playlists",
+  "Deezer order": "Ordem do Deezer",
+  "Name A–Z": "Nome A–Z",
+  "Name Z–A": "Nome Z–A",
+  "Fans (most first)": "Fãs (mais primeiro)",
+  "Tracks (most first)": "Músicas (mais primeiro)",
+  "Recently updated": "Atualizadas recentemente",
+  "Sort:": "Ordenar:",
+  "A sort menu above playlist grids (search results…): name, fans, track count, duration, newest and recently updated. The cards show no duration or date: for those three sorts Better Deezer asks Deezer's public API (the search you typed, or the playlists' ids), only while one of them is selected.": "Um menu de ordenação por cima das grelhas de playlists (resultados de pesquisa…): nome, fãs, número de músicas, duração, mais recentes e atualizadas recentemente. Os cartões não mostram duração nem data: para essas três ordenações o Better Deezer consulta a API pública do Deezer (a sua pesquisa ou os identificadores das playlists), só enquanto uma delas estiver escolhida.",
+  "Duration (longest first)": "Duração (mais longas primeiro)",
+  "Newest first": "Mais recentes primeiro"
 }
