@@ -4,6 +4,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- **Tri des playlists** (module, coupé par défaut) : un menu au-dessus des grilles de playlists des résultats de recherche — ordre Deezer, nom (A–Z, Z–A), fans, nombre de titres, durée, les plus récentes, mises à jour récemment. Les cartes ne bougent pas dans le DOM : chacune reçoit un `order` CSS, le tri est donc visuel. Durée et dates viennent de l'API publique de Deezer, seulement tant qu'un de ces trois tris est choisi.
+
 ### Modifié
 - README (anglais et français) : captures prises sur deezer.com (page de mix en sombre et en clair, menu d'un titre, page d'artiste, réglages des recommandations) et section Mix Better Deezer réécrite ; `test/record-readme-shots.mjs` les refait.
 

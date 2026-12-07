@@ -189,6 +189,29 @@ html[data-bd="on"] .bd-chip[aria-pressed="true"] {
   color: var(--bd-bg);
 }
 
+/* Sort menu above a grid of playlist cards (playlist-sort.js) */
+html[data-bd="on"] .bd-sortbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+html[data-bd="on"] .bd-sort-label {
+  color: var(--bd-text-3);
+  font: 600 12px/1 var(--bd-font-ui);
+}
+
+html[data-bd="on"] .bd-sortbar .bd-select {
+  height: 32px;
+  min-width: 200px;
+  padding: 0 34px 0 12px;
+  border-radius: var(--bd-r-pill) !important;
+  font: 600 13px/1 var(--bd-font-ui);
+  background-position: calc(100% - 19px) 14px, calc(100% - 14px) 14px;
+}
+
 /* ---------- Home ---------- */
 .bd-greeting {
   padding: 8px 0 4px;

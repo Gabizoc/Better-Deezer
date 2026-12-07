@@ -111,6 +111,7 @@ Everything is set in the **Better Deezer settings**: `Ctrl ,` (`⌘ ,` on Mac), 
 - **Floating sidebar**, centered on screen, collapsed or not, with the active page marked
 - **Floating player**: round play button in the accent color, filled heart when liked, thin seek bar between the two times
 - Album, playlist and artist headers **tinted by the cover**
+- **Sort playlist grids**: a menu above the playlist cards of the search results — name, fans, track count, duration, newest, last updated
 - **Reworked album and artist pages**, restyled cards, rows and titles, the playing track highlighted, popularity as a thin bar
 - Restyled **modals, menus, notifications** (with *Releases / Social* filters), profile menu and messages
 - **Tooltips** on every player icon with the gesture it accepts, and a **preview card** of the previous / next track
