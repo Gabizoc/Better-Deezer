@@ -9,7 +9,7 @@
 Thèmes, Marketplace, paroles synchronisées, mix composés sur votre appareil, lecteur flottant et des dizaines de petites retouches,<br>
 pour l'application Windows et le lecteur web. L'équivalent de Spicetify, pour Deezer.
 
-![Version](https://img.shields.io/badge/version-1.3.0-a238ff?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.3.1-a238ff?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-application_Deezer-0078d4?style=flat-square)
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/miceabadgmpgdkfgjihkihbgeonlekbb?label=Chrome%20Web%20Store&color=4285f4&style=flat-square)](https://chromewebstore.google.com/detail/miceabadgmpgdkfgjihkihbgeonlekbb)
 ![Licence](https://img.shields.io/badge/licence-MIT-22c55e?style=flat-square)

@@ -2,7 +2,7 @@
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les numéros suivent [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [1.3.1] — 2026-12-19
 
 ### Ajouté
 - Vue En écoute : un cœur à côté de *Suivant*. C'est celui de Deezer, piloté depuis la vue : il reste synchronisé avec le cœur du lecteur.
@@ -123,7 +123,7 @@ Première version publique.
 - Menus, notifications, modales et toasts restylés ; réglages Better Deezer (`Ctrl ,`) ; carte de bienvenue au premier lancement.
 - Extension Chrome / Edge, userscript et installation Windows en une ligne.
 
-[Non publié]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.0...HEAD
+[1.3.1]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.2...v1.1.3
