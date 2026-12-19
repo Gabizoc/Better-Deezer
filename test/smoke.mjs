@@ -267,6 +267,28 @@ check("no scrollbar takes room in the expanded rail", await $eval(() => [documen
   .filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY))
   .every((e) => e.offsetWidth - e.clientWidth - (parseFloat(getComputedStyle(e).borderLeftWidth) || 0) - (parseFloat(getComputedStyle(e).borderRightWidth) || 0) <= 0)));
 await shot("3-rail-expanded");
+// A long library (84 pinned entries): only the scrolling block shrinks, the nav block above it keeps its size.
+{
+  const blocks = () => $eval(() => {
+    const rail = document.querySelector('[data-bd="rail"]');
+    const pins = rail.querySelector(".css-pins");
+    const nav = [...rail.children].find((c) => c !== pins && c.querySelector("a"));
+    const n = nav.getBoundingClientRect(), p = pins.getBoundingClientRect();
+    return { nav: Math.round(n.height), navBottom: n.bottom, pinsTop: p.top, role: pins.getAttribute("data-bd-role") };
+  });
+  const before = await blocks();
+  await $eval(() => {
+    const pins = document.querySelector('[data-bd="rail"] .css-pins');
+    for (let i = 0; i < 84; i++) pins.insertAdjacentHTML("beforeend", `<a href="/fr/playlist/${9100 + i}" data-test-long>Playlist ${i}</a>`);
+  });
+  await page.waitForTimeout(1200);
+  await $eval(() => document.body.append(Object.assign(document.createElement("i"), { id: "rail-poke" }))); // one more update after the 1 s scan throttle
+  await page.waitForTimeout(300);
+  const after = await blocks();
+  check("expanded rail, long library: the nav block keeps its height, the library scrolls below it", after.role === "rail-scroll" && after.nav === before.nav && after.pinsTop >= after.navBottom - 1, `${before.nav} -> ${after.nav}px, role ${after.role}`);
+  await $eval(() => (document.querySelectorAll("[data-test-long], #rail-poke").forEach((el) => el.remove())));
+  check("the page is no stacking context of its own (a page menu can go over the rail)", await $eval(() => getComputedStyle(document.querySelector('[data-bd="page"]')).viewTransitionName === "none"));
+}
 await $eval(() => __expandSidebar(false));
 // Visible entries in visual order (CSS order may differ from the DOM order).
 const navShown = () => $eval(() => [...document.querySelectorAll('[data-bd="rail"] [data-bd-nav]')].filter((a) => a.getBoundingClientRect().width).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((a) => a.dataset.bdNav).join(","));
