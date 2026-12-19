@@ -266,6 +266,14 @@ html[data-bd-theme="light"] .bd-np-bg {
   height: 30px;
 }
 
+.bd-np-ctl.bd-np-like[aria-pressed="true"] {
+  color: var(--bd-accent-text);
+}
+
+.bd-np-ctl[hidden] {
+  display: none;
+}
+
 .bd-np-ctl.bd-np-play:hover {
   background: var(--bd-accent-hover);
   box-shadow: 0 14px 38px color-mix(in srgb, var(--bd-accent) 55%, transparent);
@@ -465,35 +473,6 @@ html[data-bd-theme="light"] .bd-np-bg {
   text-align: center;
 }
 
-/* "Add to playlist" under the artist: a round "+" */
-.bd-np-addpl {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  margin-top: 12px;
-  padding: 0;
-  border: 1px solid var(--bd-line-strong);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--bd-text-2);
-  cursor: pointer;
-}
-
-.bd-np-addpl:hover {
-  background: var(--bd-surface-3);
-  color: var(--bd-text);
-}
-
-.bd-np-addpl:focus-visible {
-  outline: 2px solid var(--bd-accent-text);
-  outline-offset: 2px;
-}
-
-.bd-np-addpl .bd-mp-icon {
-  width: 20px;
-  height: 20px;
-}
 
 #bd-np[data-lyrics="none"] .bd-np-status {
   display: block;

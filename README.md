@@ -105,7 +105,7 @@ Everything is set in the **Better Deezer settings**: `Ctrl ,` (`⌘ ,` on Mac), 
 - **Synced lyrics**: **word by word** when Deezer has them (through your Deezer session), line by line from [LRCLIB](https://lrclib.net) otherwise. Choose the source in *Playback & volume*
 - The current line fills with the rhythm of the song, instrumental breaks show three breathing dots, and **clicking a line jumps there**
 - With no lyrics (none found, instrumental, offline), the cover and controls **move to the center** and say why
-- A round **+** under the artist adds the playing track to one of your playlists (logged in)
+- A **heart** next to *Next*: Deezer's own like, in sync with the player's
 
 ### 🪟 Layout
 - **Centered search** on the window, whatever the sidebar width, with a round **Home** button. `Ctrl K` puts the cursor in it; results open right below at the same width
@@ -134,7 +134,7 @@ Everything is set in the **Better Deezer settings**: `Ctrl ,` (`⌘ ,` on Mac), 
 - A **Familiar ↔ Discovery** slider, a **dashboard** (skip rate of your mixes vs Flow, discoveries you kept, artists of the moment) and full control of the data: export, import, erase
 - It learns from your reactions (online logistic regression, Thompson sampling by time of day), **on this device only**. Your Deezer favorites start it on first run; with no history it asks for 3 artists
 - Sources: Deezer's public API, your Flow and playlists when logged in, and [ListenBrainz](https://listenbrainz.org) **only if you turn it on** (off by default)
-- **The only writes to your Deezer account** are the heart and "Add to playlist" (on a mix page or in the Now playing view), and only when you click them
+- **The only writes to your Deezer account** are the heart and "Add to playlist" on a mix page, and only when you click them
 
 ### 🏠 Home and recommendations
 - A **greeting** with the date on the home page

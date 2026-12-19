@@ -703,7 +703,7 @@ BD.recoPage = {
   },
 
   /** A menu in Deezer's look (groups with separators, 24 px icons, panels with "Back"). */
-  openMenu(anchor, groups, back = null, align = "right") {
+  openMenu(anchor, groups, back = null) {
     this.closeMenu();
     const menu = BD.h("div", { id: "bd-mp-menu", class: "bd-mp-menu", role: "menu", "data-bd-own": "" });
     const build = (groupsNow, prev) => {
@@ -729,7 +729,7 @@ BD.recoPage = {
         }
       });
       menu.replaceChildren(...parts);
-      this.placeMenu(menu, anchor, align);
+      this.placeMenu(menu, anchor);
       BD.q(".bd-mp-menu-item:not([disabled])", menu)?.focus();
     };
     document.body.append(menu);
@@ -752,15 +752,15 @@ BD.recoPage = {
     document.addEventListener("keydown", this.keyMenu, true);
   },
 
-  /** Under the button, right edges aligned (or left ones); above it when it would run under the player. */
-  placeMenu(menu, anchor, align = "right") {
+  /** Under the button, right edges aligned; above it when it would run under the player. */
+  placeMenu(menu, anchor) {
     const r = anchor.getBoundingClientRect();
     const w = menu.offsetWidth;
     const h = menu.offsetHeight;
     const bottomLimit = innerHeight - 96;
     const top = r.bottom + 4 + h > bottomLimit ? Math.max(8, r.top - 4 - h) : r.bottom + 4;
     menu.style.top = `${Math.round(top)}px`;
-    menu.style.left = `${Math.round(Math.min(innerWidth - w - 8, Math.max(8, align === "left" ? r.left : r.right - w)))}px`;
+    menu.style.left = `${Math.round(Math.min(innerWidth - w - 8, Math.max(8, r.right - w)))}px`;
   },
 
   /** Where the tracks come from, in plain words. */

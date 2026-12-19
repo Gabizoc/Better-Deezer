@@ -101,7 +101,7 @@ Installez `better-deezer.user.js` depuis les [Releases](https://github.com/Gabiz
 <td width="50%" valign="top">
 
 ### 🧩 Modules
-- **En écoute** (`F`) : grande pochette, **paroles synchronisées** (mot à mot quand Deezer les a) et « Ajouter à une playlist »
+- **En écoute** (`F`) : grande pochette, **paroles synchronisées** (mot à mot quand Deezer les a) et un cœur à côté de *Suivant*
 - **Mix Better Deezer** : voir ci-dessous
 - **Transitions fluides** entre les pages
 - **Masquer les bannières promotionnelles**
@@ -148,7 +148,7 @@ Installez `better-deezer.user.js` depuis les [Releases](https://github.com/Gabiz
 - Un curseur **Familier ↔ Découverte**, un **tableau de bord** (titres passés dans vos mix et dans le Flow, découvertes gardées, artistes du moment) et la main sur vos données : export, import, effacement
 - Il apprend de vos réactions (régression logistique en ligne, échantillonnage de Thompson selon le moment de la journée), **sur cet appareil seulement**. Vos coups de cœur Deezer l'amorcent au premier lancement ; sans historique, il demande 3 artistes
 - Sources : l'API publique de Deezer, votre Flow et vos playlists si vous êtes connecté, et [ListenBrainz](https://listenbrainz.org) **seulement si vous l'activez** (coupé par défaut)
-- **Les seules écritures sur votre compte Deezer** sont le cœur et « Ajouter à une playlist » (page de mix ou vue En écoute), et uniquement à votre clic
+- **Les seules écritures sur votre compte Deezer** sont le cœur et « Ajouter à une playlist » de la page de mix, et uniquement à votre clic
 
 Tout se règle dans les **Réglages Better Deezer** : `Ctrl ,`, ou depuis le menu du profil. Le [guide](docs/guide.md) détaille chaque option.
 

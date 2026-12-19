@@ -808,20 +808,21 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   const ext = await P(() => ({ call: __player.calls.find((c) => c.addQueue), n: __player.list.length, ids: __player.list.map((t) => t.SNG_ID) }));
   check("next batch: 20 more tracks appended when 3 are left", ext.call?.id.length === 20 && ext.call.insertIndex === 20 && ext.n === 40 && new Set(ext.ids).size === 40, `${ext.call?.id?.length} ids, ${ext.n} in queue`);
 
-  // Now playing view: no Mix block any more, an "Add to playlist" button instead.
+  // Now playing view: no Mix block any more; Deezer's heart next to Next.
   await page.keyboard.press("f");
-  await page.waitForSelector("#bd-np .bd-np-addpl", { timeout: 5000 }).catch(() => {});
-  check("Now playing: no “Why this track?” nor Less / More like this in the view", await P(() => !document.querySelector("#bd-np .bd-np-why, #bd-np .bd-np-reco, #bd-np .bd-np-less, #bd-np .bd-np-more")));
-  check("Now playing: a round “+” under the artist, “Ajouter à une playlist”", await P(() => { const b = document.querySelector("#bd-np .bd-np-meta .bd-np-addpl"); return !!b && b.textContent === "" && b.getAttribute("aria-label") === "Ajouter à une playlist" && !!b.querySelector("svg"); }));
+  await page.waitForSelector("#bd-np .bd-np-like", { timeout: 5000 }).catch(() => {});
   await wait(500); // the view's opening animation
-  await page.click("#bd-np .bd-np-addpl");
-  await page.waitForSelector("#bd-mp-menu .bd-mp-menu-item", { timeout: 5000 }).catch(() => {});
-  const npMenu = await P(() => { const m = document.getElementById("bd-mp-menu"); const r = m?.getBoundingClientRect(); const br = document.querySelector("#bd-np .bd-np-addpl").getBoundingClientRect(); return { items: m ? [...m.querySelectorAll(".bd-mp-menu-item")].map((b) => b.textContent) : [], onTop: !!m && document.elementFromPoint(r.left + r.width / 2, r.top + 20)?.closest("#bd-mp-menu") === m, leftAligned: !!m && Math.abs(r.left - br.left) < 1 }; });
-  check("Now playing: the button opens the playlist menu above the view, under the button", npMenu.items.length >= 1 && npMenu.onTop && npMenu.leftAligned, JSON.stringify(npMenu));
-  await wait(400);
-  await shot("np-addpl");
-  await page.keyboard.press("Escape");
-  check("Now playing: Esc closes the menu first, the view stays", await P(() => !document.getElementById("bd-mp-menu") && !!document.getElementById("bd-np")));
+  check("Now playing: no “Why this track?” nor Less / More like this in the view", await P(() => !document.querySelector("#bd-np .bd-np-why, #bd-np .bd-np-reco, #bd-np .bd-np-less, #bd-np .bd-np-more, #bd-np .bd-np-addpl")));
+  check("Now playing: a heart right after Next", await P(() => { const b = document.querySelector("#bd-np .bd-np-controls .bd-np-like"); return !!b && b.previousElementSibling?.dataset.proxy === "next_track_button" && b.getAttribute("aria-pressed") === "false" && b.getAttribute("aria-label") === "Ajouter aux coups de cœur"; }));
+  await page.click("#bd-np .bd-np-like");
+  await page.waitForFunction(() => document.querySelector("#bd-np .bd-np-like")?.getAttribute("aria-pressed") === "true", null, { timeout: 3000 }).catch(() => {});
+  await wait(600); // color transitions
+  const npLike = await P(() => ({ deezer: document.querySelector('[data-testid^="add_to_favorite_button_"]')?.dataset.testid, pressed: document.querySelector("#bd-np .bd-np-like").getAttribute("aria-pressed"), filled: document.querySelector("#bd-np .bd-np-like svg").dataset.fill, color: getComputedStyle(document.querySelector("#bd-np .bd-np-like")).color, accent: (() => { const t = document.createElement("span"); t.style.color = "var(--bd-accent-text)"; document.getElementById("bd-np").append(t); const c = getComputedStyle(t).color; t.remove(); return c; })() }));
+  check("Now playing: the heart presses Deezer's own heart, then shows it filled in the accent", npLike.deezer === "add_to_favorite_button_on" && npLike.pressed === "true" && npLike.filled === "true" && npLike.color === npLike.accent, JSON.stringify(npLike));
+  await shot("np-like");
+  await page.click("#bd-np .bd-np-like");
+  await page.waitForFunction(() => document.querySelector("#bd-np .bd-np-like")?.getAttribute("aria-pressed") === "false", null, { timeout: 3000 }).catch(() => {});
+  check("Now playing: a second click takes the heart back", await P(() => document.querySelector('[data-testid^="add_to_favorite_button_"]')?.dataset.testid === "add_to_favorite_button_off" && document.querySelector("#bd-np .bd-np-like").getAttribute("aria-pressed") === "false"));
   await page.keyboard.press("Escape");
   // "More like this" / "Less like this" from the player's buttons.
   await P(() => (__player.calls.length = 0));
@@ -1368,15 +1369,6 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.locator("#bd-mp-menu .bd-mp-menu-item", { hasText: "Ma playlist" }).click();
   await page.waitForTimeout(400);
   check("track menu: Add to playlist lists your own playlists (Back first) and adds with Deezer's playlist.addSongs", lists.join("|") === "Retour|Ma playlist" && gwCalls.filter((m) => m === "playlist.addSongs").length === 1 && /Ajouté à Ma playlist/.test(await P(() => document.querySelector(".bd-reco-toast")?.textContent || "")), JSON.stringify({ lists, calls: gwCalls.slice(-3) }));
-  // The same add from the Now playing view, for the playing track.
-  await page.keyboard.press("f");
-  await page.click("#bd-np .bd-np-addpl");
-  await page.waitForSelector('#bd-mp-menu .bd-mp-menu-item:has-text("Ma playlist")', { timeout: 5000 }).catch(() => {});
-  const npLists = await P(() => [...document.querySelectorAll("#bd-mp-menu .bd-mp-menu-item")].map((b) => b.textContent));
-  await page.locator("#bd-mp-menu .bd-mp-menu-item", { hasText: "Ma playlist" }).click();
-  await page.waitForTimeout(400);
-  check("Now playing: Add to playlist lists your playlists and adds the playing track with playlist.addSongs, on the click", npLists.join("|") === "Ma playlist" && gwCalls.filter((m) => m === "playlist.addSongs").length === 2 && /Ajouté à Ma playlist/.test(await P(() => document.querySelector(".bd-reco-toast")?.textContent || "")), JSON.stringify({ npLists, calls: gwCalls.slice(-3) }));
-  await page.keyboard.press("Escape");
   gw.user = 0;
   // Mix from this track: a new mix starts.
   await P(() => (__player.calls.length = 0));
@@ -1523,7 +1515,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   // gw-light is read-only by construction.
   const refused = await P(() => __betterDeezer.reco.gw("song.addFavorites").then(() => "sent", (e) => e.message));
   check("gw-light: a write method is refused before any request", /not allowed/.test(refused) && gwCalls.filter((m) => m === "song.addFavorites").length === 1 /* the heart click only */, refused);
-  check("gw-light: only allowlisted reads, plus the writes of our clicks (heart ×2 incl. the refused one, two playlist adds)", gwCalls.every((m) => ["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix", "song.getFavoriteIds", "song.addFavorites", "song.removeFavorites", "playlist.addSongs"].includes(m)) && gwCalls.filter((m) => /Favorites$/.test(m)).length === 2 && gwCalls.filter((m) => m === "playlist.addSongs").length === 2, [...new Set(gwCalls)].join(","));
+  check("gw-light: only allowlisted reads, plus the writes of our clicks (heart ×2 incl. the refused one, one playlist add)", gwCalls.every((m) => ["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix", "song.getFavoriteIds", "song.addFavorites", "song.removeFavorites", "playlist.addSongs"].includes(m)) && gwCalls.filter((m) => /Favorites$/.test(m)).length === 2 && gwCalls.filter((m) => m === "playlist.addSongs").length === 1, [...new Set(gwCalls)].join(","));
   const tm = await P(async () => {
     const r = await __betterDeezer.reco.mix("track", { id: "3135556", title: "One More Time", artistId: "27", artist: "Daft Punk" });
     const t = r.tracks.find((x) => x.generator === "g4");

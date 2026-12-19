@@ -40,7 +40,7 @@ BD.feature({
 
   setup() {
     this.onKey = (e) => {
-      if (e.key === "Escape" && this.state && !document.getElementById("bd-mp-menu")) {
+      if (e.key === "Escape" && this.state) {
         e.preventDefault();
         e.stopPropagation();
         this.close();
@@ -304,6 +304,7 @@ BD.feature({
     play: "M8 6.2v11.6c0 1 1.1 1.6 1.9 1.1l9.2-5.8c.8-.5.8-1.7 0-2.2L9.9 5.1C9.1 4.6 8 5.2 8 6.2z",
     pause: "M7.5 5h2c.8 0 1.5.7 1.5 1.5v11c0 .8-.7 1.5-1.5 1.5h-2C6.7 19 6 18.3 6 17.5v-11C6 5.7 6.7 5 7.5 5zm7 0h2c.8 0 1.5.7 1.5 1.5v11c0 .8-.7 1.5-1.5 1.5h-2c-.8 0-1.5-.7-1.5-1.5v-11c0-.8.7-1.5 1.5-1.5z",
     previous: "M6 5.5c.6 0 1 .4 1 1v11c0 .6-.4 1-1 1s-1-.4-1-1v-11c0-.6.4-1 1-1zm12.5 1.3v10.4c0 .9-1 1.4-1.7.9l-7.6-5.2c-.6-.4-.6-1.4 0-1.8l7.6-5.2c.7-.5 1.7 0 1.7.9z",
+    heart: "M12 19.5s-7.5-4.6-7.5-10.1A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.4c0 5.5-7.5 10.1-7.5 10.1z",
     next: "M18 5.5c.6 0 1 .4 1 1v11c0 .6-.4 1-1 1s-1-.4-1-1v-11c0-.6.4-1 1-1zM5.5 6.8v10.4c0 .9 1 1.4 1.7.9l7.6-5.2c.6-.4.6-1.4 0-1.8L7.2 5.9c-.7-.5-1.7 0-1.7.9z"
   },
 
@@ -401,6 +402,12 @@ BD.feature({
         this.icon(d, true)
       );
     const playBtn = proxy("play_button_", this.glyphs.play, BD.t("Lecture / pause", "Play / pause"));
+    // Deezer's own heart, pressed from here: same call, same state as the player's.
+    const likeBtn = BD.h(
+      "button",
+      { type: "button", class: "bd-np-ctl bd-np-like", "aria-pressed": "false", onclick: () => BD.anchors.likeButton()?.click() },
+      this.icon(this.glyphs.heart)
+    );
     playBtn.classList.add("bd-np-play");
     const lyricsBox = BD.h("div", { class: "bd-np-lyrics", "aria-live": "off" });
     // Shown under the controls when there are no lyrics and the view centers itself.
@@ -422,14 +429,15 @@ BD.feature({
           "section",
           { class: "bd-np-left" },
           cover,
-          BD.h("div", { class: "bd-np-meta" }, title, artist, this.playlistButton()),
+          BD.h("div", { class: "bd-np-meta" }, title, artist),
           BD.h("div", { class: "bd-np-progress" }, elapsed, bar, total),
           BD.h(
             "div",
             { class: "bd-np-controls" },
             proxy("previous_track_button", this.glyphs.previous, BD.t("Précédent", "Previous")),
             playBtn,
-            proxy("next_track_button", this.glyphs.next, BD.t("Suivant", "Next"))
+            proxy("next_track_button", this.glyphs.next, BD.t("Suivant", "Next")),
+            likeBtn
           ),
           status
         ),
@@ -438,7 +446,7 @@ BD.feature({
     );
     document.body.append(root);
     document.documentElement.setAttribute("data-bd-np", "open");
-    this.state = { root, bg, cover, title, artist, elapsed, total, bar, lyricsBox, lyricsList, status, playBtn, lines: [], current: -1, lastValue: -1, lastAt: 0, track: null };
+    this.state = { root, bg, cover, title, artist, elapsed, total, bar, lyricsBox, lyricsList, status, playBtn, likeBtn, lines: [], current: -1, lastValue: -1, lastAt: 0, track: null };
     if (track) this.load(track);
     else title.textContent = BD.t("Rien en lecture", "Nothing playing");
     this.syncTransport();
@@ -446,27 +454,7 @@ BD.feature({
     BD.q(".bd-np-close", root).focus();
   },
 
-  /**
-   * "Add to playlist": the user's own playlists, in the Mix page's menu. The add
-   * is Deezer's own playlist.addSongs, made only on that click (reco-page.js).
-   */
-  playlistButton() {
-    const btn = BD.h(
-      "button",
-      { type: "button", class: "bd-np-addpl", "aria-haspopup": "menu", "aria-label": BD.t("Ajouter à une playlist", "Add to playlist"), "data-bd-tip": BD.t("Ajouter à une playlist", "Add to playlist") },
-      BD.recoPage.icon("plus")
-    );
-    btn.addEventListener("click", async () => {
-      if (document.getElementById("bd-mp-menu")) return BD.recoPage.closeMenu();
-      const id = (await this.currentSong().catch(() => null))?.id;
-      if (!id) return BD.recoUI.toast(BD.t("Le lecteur de Deezer n'a pas répondu.", "Deezer's player did not answer."));
-      BD.recoPage.openMenu(btn, await BD.recoPage.playlistMenu([id]), null, "left");
-    });
-    return btn;
-  },
-
   close() {
-    BD.recoPage.closeMenu();
     const s = this.state;
     if (!s) return;
     cancelAnimationFrame(s.frame);
@@ -490,6 +478,14 @@ BD.feature({
       s.playBtn.replaceChildren(this.icon(playing ? this.glyphs.pause : this.glyphs.play, true));
     }
     s.playBtn.setAttribute("aria-label", playing ? BD.t("Pause", "Pause") : BD.t("Lecture", "Play"));
+    const like = BD.anchors.likeButton();
+    s.likeBtn.hidden = !like;
+    const liked = /_on$/.test(like?.dataset.testid || "");
+    if (s.likeBtn.getAttribute("aria-pressed") !== String(liked)) {
+      s.likeBtn.setAttribute("aria-pressed", String(liked));
+      s.likeBtn.replaceChildren(this.icon(this.glyphs.heart, liked));
+    }
+    s.likeBtn.setAttribute("aria-label", liked ? BD.t("Retirer des coups de cœur", "Remove from favorites") : BD.t("Ajouter aux coups de cœur", "Add to favorites"));
   },
 
   async load(track) {

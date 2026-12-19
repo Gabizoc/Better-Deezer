@@ -5,7 +5,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ## [Non publié]
 
 ### Ajouté
-- Vue En écoute : un bouton rond « + » sous l'artiste ajoute le titre en cours à une de vos playlists. Comme dans la page de mix, il n'écrit sur votre compte qu'à votre clic.
+- Vue En écoute : un cœur à côté de *Suivant*. C'est celui de Deezer, piloté depuis la vue : il reste synchronisé avec le cœur du lecteur.
 
 ### Modifié
 - Vue En écoute : « Pourquoi ce titre ? », *Moins comme ça* et *Plus comme ça* n'y sont plus. Ils restent dans la barre de lecture (− / +, `Maj −` / `Maj +`, survol du titre) et dans la page de mix.
