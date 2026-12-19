@@ -192,24 +192,33 @@ html[data-bd="on"] .bd-chip[aria-pressed="true"] {
 /* Sort menu above a grid of playlist cards (playlist-sort.js) */
 html[data-bd="on"] .bd-sortbar {
   display: flex;
-  align-items: center;
   justify-content: flex-end;
-  gap: 8px;
   margin: 0 0 10px;
 }
 
 html[data-bd="on"] .bd-sort-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--bd-text-3);
   font: 600 12px/1 var(--bd-font-ui);
+  cursor: pointer;
 }
 
 html[data-bd="on"] .bd-sortbar .bd-select {
+  flex: 0 0 auto;
   height: 32px;
   min-width: 200px;
   padding: 0 34px 0 12px;
   border-radius: var(--bd-r-pill) !important;
+  color: var(--bd-text);
   font: 600 13px/1 var(--bd-font-ui);
   background-position: calc(100% - 19px) 14px, calc(100% - 14px) 14px;
+  transition: background-color 0.15s ease;
+}
+
+html[data-bd="on"] .bd-sortbar .bd-select:hover {
+  background-color: var(--bd-surface-3);
 }
 
 /* ---------- Home ---------- */
