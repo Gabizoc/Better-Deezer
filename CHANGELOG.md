@@ -6,6 +6,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ### Ajouté
 - Vue En écoute : un cœur à côté de *Suivant*. C'est celui de Deezer, piloté depuis la vue : il reste synchronisé avec le cœur du lecteur.
+- **Tri des playlists** (module, coupé par défaut) : un menu au-dessus des grilles de playlists des résultats de recherche — ordre Deezer, nom (A–Z, Z–A), fans, nombre de titres, durée, les plus récentes, mises à jour récemment. Les cartes ne bougent pas dans le DOM : chacune reçoit un `order` CSS, le tri est donc visuel. Durée et dates viennent de l'API publique de Deezer, seulement tant qu'un de ces trois tris est choisi.
 
 ### Modifié
 - Vue En écoute : « Pourquoi ce titre ? », *Moins comme ça* et *Plus comme ça* n'y sont plus. Ils restent dans la barre de lecture (− / +, `Maj −` / `Maj +`, survol du titre) et dans la page de mix.

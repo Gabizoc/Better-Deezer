@@ -34,6 +34,7 @@ BD.optionalAnchors = new Set([
   "pageToolbar",
   "trackGrid",
   "homeSections",
+  "playlistCards", // only on pages that show playlist grids
   "switchTracks",
   "signupBanner", // logged-out visitors only
   "artistActions", // artist pages only
@@ -212,6 +213,10 @@ BD.anchors = {
   trackGrid: () => BD.q('#page_content [role="grid"]'),
   /** One section of Deezer's home / dynamic pages. */
   homeSections: () => BD.qa('#page_content [data-testid="section-renderer"]'),
+  /** Playlist cards in a grid (search results, library, home carousels). */
+  playlistCards: () => BD.qa('[data-testid="playlist_thumbnail"]'),
+  /** Is this element one of those cards? */
+  isPlaylistCard: (el) => Boolean(el) && el.getAttribute("data-testid") === "playlist_thumbnail",
 
   /** Chakra switches (Deezer's toggles): the track, last-resort library class. */
   switchTracks: () => BD.qa('[role="switch"] + *, .chakra-switch__track').filter((el) => el.matches(".chakra-switch__track, [data-checked], span")),

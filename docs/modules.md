@@ -11,6 +11,7 @@ Les modules sont des extras optionnels, un peu comme les extensions de Spicetify
 | **Minuteur de sommeil** | activé | 15 / 30 / 45 / 60 minutes ou *Fin du titre*, depuis la carte du module. Un badge avec le compte à rebours s'affiche dans le lecteur (cliquez-le pour annuler). Le volume baisse pendant la dernière minute, Deezer se met en pause, puis le volume est remis. | aucun |
 | **Couleur d'accent selon la pochette** | coupé | L'accent (bouton lecture, barre de progression, interrupteurs, titre en cours) prend la couleur principale de la pochette en cours, éclaircie ou assombrie jusqu'à être lisible sur le fond du thème. | aucun (CDN d'images de Deezer) |
 | **Mode compact** | coupé | Lecteur plus petit, espacements resserrés, en-têtes de page plus petits. | aucun |
+| **Tri des playlists** | coupé | Un menu de tri au-dessus des grilles de playlists (résultats de recherche…) : nom, fans, nombre de titres, durée, les plus récentes et dernière mise à jour. Les cartes ne bougent pas dans le DOM : chacune reçoit un `order` CSS, le tri est donc visuel (l'ordre au clavier et pour les lecteurs d'écran reste celui de Deezer). | `api.deezer.com` (`/search/playlist`, `/playlist/<id>`), seulement tant qu'un des tris par durée ou par date est choisi |
 
 ## Les paroles
 

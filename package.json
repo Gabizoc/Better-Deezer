@@ -25,8 +25,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node test/reco-unit.mjs && node test/smoke.mjs",
-    "check": "node scripts/build.mjs && node --check dist/extension/better-deezer.js && node --check dist/better-deezer.user.js && node test/reco-unit.mjs && node test/smoke.mjs",
+    "test": "node test/playlist-sort-unit.mjs && node test/reco-unit.mjs && node test/smoke.mjs",
+    "check": "node scripts/build.mjs && node --check dist/extension/better-deezer.js && node --check dist/better-deezer.user.js && node test/playlist-sort-unit.mjs && node test/reco-unit.mjs && node test/smoke.mjs",
     "reco:eval": "node scripts/reco-eval.mjs"
   },
   "engines": {
