@@ -16,7 +16,8 @@
  * mod_date, the date a playlist page shows as "Updated". For what that leaves
  * out (a card it did not return, the duration, a grid outside the search), each
  * playlist on its own (`/playlist/<id>?limit=1`, about 3 KB: duration and both
- * dates, one track).
+ * dates, one track), BATCH at a time: the next batch leaves when the last one is
+ * back, so a long grid never floods the api.deezer.com queue the mixes share.
  * Those requests are made only while one of the three sorts is selected, carry
  * no cookie and no user id (only the search you typed, or playlist ids), go
  * through BD.net's rate limit and are cached. A card without the value keeps
@@ -65,6 +66,8 @@ BD.feature({
   PLAYLIST_TTL: 6 * 3600000,
   /** At most this many result pages (100 playlists each) per search. */
   SEARCH_PAGES: 3,
+  /** At most this many playlists asked at once; the rest waits for the next update. */
+  BATCH: 12,
 
   /** Per-card parsed data, keyed by the card's text and link: recomputed only when they change. */
   rows: new WeakMap(),
@@ -74,6 +77,8 @@ BD.feature({
   asked: new Set(),
   /** A search request is on its way: the per-playlist requests wait for what it brings. */
   searching: false,
+  /** A batch of playlists is on its way: the next one waits for it. */
+  loading: false,
   /** Bumped by teardown: an answer that arrives after it is dropped. */
   gen: 0,
 
@@ -155,11 +160,11 @@ BD.feature({
       this.MODES.map((mode) => this.option(mode))
     );
     select.value = this.mode();
+    // A <label> around both: the visible "Sort:" names the select and a click on it opens it.
     const bar = BD.h(
       "div",
       { class: "bd-sortbar", "data-bd-own": "" },
-      BD.h("span", { class: "bd-sort-label" }, BD.t("Trier :", "Sort:")),
-      select
+      BD.h("label", { class: "bd-sort-label" }, BD.h("span", {}, BD.t("Trier :", "Sort:")), select)
     );
     grid.before(bar);
     return bar;
@@ -271,10 +276,10 @@ BD.feature({
   fetchFor(mode, rows) {
     const query = this.query();
     if (mode !== "duration" && query && !this.asked.has(`q:${query}`)) return this.loadSearch(query);
-    if (this.searching) return;
+    if (this.searching || this.loading) return;
     const field = this.API_MODES[mode];
     const ids = rows.map((r) => r.id).filter((id) => id && !this.asked.has(`id:${id}`) && this.info.get(id)?.[field] === undefined);
-    if (ids.length) this.loadPlaylists(ids);
+    if (ids.length) this.loadPlaylists([...new Set(ids)].slice(0, this.BATCH));
   },
 
   /** The dates of a search's playlists: the same search, asked of the public API. */
@@ -302,11 +307,13 @@ BD.feature({
   /** Each playlist's duration and dates (`?limit=1`: the playlist with one track, about 3 KB). */
   async loadPlaylists(ids) {
     for (const id of ids) this.asked.add(`id:${id}`);
+    this.loading = true;
     const gen = this.gen;
     const answers = await Promise.allSettled(
       ids.map((id) => BD.net.json(`https://api.deezer.com/playlist/${encodeURIComponent(id)}?limit=1`, { ttl: this.PLAYLIST_TTL }))
     );
     if (gen !== this.gen) return;
+    this.loading = false;
     answers.forEach((a, i) => {
       const p = a.status === "fulfilled" ? a.value : null;
       // Not found or failed: zeros, so the card sorts after the others and is not asked again.
@@ -343,6 +350,7 @@ BD.feature({
     this.info = new Map();
     this.asked = new Set();
     this.searching = false;
+    this.loading = false;
     this._collator = null;
   }
 });

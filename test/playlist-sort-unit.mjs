@@ -227,6 +227,30 @@ const pl = (n, title = String(n)) => card(title, "10 tracks · 1 fans", `/de/pla
   check("duration: each playlist asked once", urls.length === 4);
 }
 {
+  // A long grid: BATCH playlists at a time, the next batch only once the last one is back.
+  reset("duration", "/de/playlist/77");
+  const urls = [];
+  let release;
+  const gate = new Promise((r) => (release = r));
+  BD.net.json = async (url) => (urls.push(url), await gate, { duration: Number(url.match(/playlist\/(\d+)/)[1]) });
+  const n = f.BATCH * 2 + 3;
+  const g = grid(...Array.from({ length: n }, (_, i) => pl(i + 1)));
+  f.apply(g);
+  f.apply(g);
+  f.apply(g);
+  await wait();
+  check("duration: one batch at a time, never the whole grid", urls.length === f.BATCH && f.loading, `${urls.length} calls`);
+  release();
+  for (let i = 0; i < 4; i++) {
+    await wait();
+    f.apply(g);
+  }
+  await wait();
+  check("duration: the next batches follow, each playlist once", urls.length === n && new Set(urls).size === n, `${urls.length} calls`);
+  f.apply(g);
+  check("duration: the whole grid sorted in the end", titles(g).startsWith(`${n},${n - 1},`), titles(g).slice(0, 12));
+}
+{
   reset("duration", "/de/search/x/playlist");
   const urls = [];
   BD.net.json = async (url) => (urls.push(url), { duration: 1 });
