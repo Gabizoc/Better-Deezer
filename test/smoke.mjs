@@ -808,27 +808,33 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   const ext = await P(() => ({ call: __player.calls.find((c) => c.addQueue), n: __player.list.length, ids: __player.list.map((t) => t.SNG_ID) }));
   check("next batch: 20 more tracks appended when 3 are left", ext.call?.id.length === 20 && ext.call.insertIndex === 20 && ext.n === 40 && new Set(ext.ids).size === 40, `${ext.call?.id?.length} ids, ${ext.n} in queue`);
 
-  // Now playing view: "Why this track?"
+  // Now playing view: no Mix block any more, an "Add to playlist" button instead.
   await page.keyboard.press("f");
-  await page.waitForSelector("#bd-np .bd-np-why", { timeout: 5000 }).catch(() => {});
-  const why = await P(() => document.querySelector("#bd-np .bd-np-why")?.textContent || "");
-  check("Now playing: “Why this track?” for a mix track", /Pourquoi ce titre \?/.test(why) && why.length > 30, why.slice(0, 120));
-  check("Mix mark on the Now playing “Why this track?” line", await P(() => !!document.querySelector("#bd-np .bd-np-why-label svg[data-bd-mixmark]")));
-  await shot("reco-why");
-  // "More like this": 5 neighbours right after the playing track (play next, not at the end).
+  await page.waitForSelector("#bd-np .bd-np-addpl", { timeout: 5000 }).catch(() => {});
+  check("Now playing: no “Why this track?” nor Less / More like this in the view", await P(() => !document.querySelector("#bd-np .bd-np-why, #bd-np .bd-np-reco, #bd-np .bd-np-less, #bd-np .bd-np-more")));
+  check("Now playing: an “Ajouter à une playlist” button under the artist", await P(() => document.querySelector("#bd-np .bd-np-meta .bd-np-addpl")?.textContent === "Ajouter à une playlist"));
+  await page.click("#bd-np .bd-np-addpl");
+  await page.waitForSelector("#bd-mp-menu .bd-mp-menu-item", { timeout: 5000 }).catch(() => {});
+  const npMenu = await P(() => { const m = document.getElementById("bd-mp-menu"); const r = m?.getBoundingClientRect(); const br = document.querySelector("#bd-np .bd-np-addpl").getBoundingClientRect(); return { items: m ? [...m.querySelectorAll(".bd-mp-menu-item")].map((b) => b.textContent) : [], onTop: !!m && document.elementFromPoint(r.left + r.width / 2, r.top + 20)?.closest("#bd-mp-menu") === m, leftAligned: !!m && Math.abs(r.left - br.left) < 1 }; });
+  check("Now playing: the button opens the playlist menu above the view, under the button", npMenu.items.length >= 1 && npMenu.onTop && npMenu.leftAligned, JSON.stringify(npMenu));
+  await wait(400);
+  await shot("np-addpl");
+  await page.keyboard.press("Escape");
+  check("Now playing: Esc closes the menu first, the view stays", await P(() => !document.getElementById("bd-mp-menu") && !!document.getElementById("bd-np")));
+  await page.keyboard.press("Escape");
+  // "More like this" / "Less like this" from the player's buttons.
   await P(() => (__player.calls.length = 0));
   const curIndex = await P(() => __player.index);
-  await page.click("#bd-np .bd-np-more");
+  await page.click('.bd-dock-reco-btn[data-reco="more"]');
   await page.waitForFunction(() => __player.calls.some((c) => c.addQueue && c.insertIndex === undefined) && /titres proches/.test(document.querySelector(".bd-reco-toast")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
   const more = await P((i) => ({ call: __player.calls.find((c) => c.addQueue), next: __player.list.slice(i + 1, i + 6).map((t) => t.SNG_ID), toast: document.querySelector(".bd-reco-toast")?.textContent || "" }), curIndex);
   check("More like this: 5 neighbours inserted right after the playing track", more.call?.id.length === 5 && more.call.insertIndex === undefined && more.next.join() === more.call.id.join() && /5 titres proches/.test(more.toast), JSON.stringify({ ids: more.call?.id, next: more.next, toast: more.toast }));
   const playing = await P(() => __betterDeezer.reco.player());
-  await page.click("#bd-np .bd-np-less");
+  await page.click('.bd-dock-reco-btn[data-reco="less"]');
   await wait(300);
   const less = await P(() => JSON.parse(localStorage.getItem("bd:reco:less") || "{}"));
   check("Less like this: the artist leaves the mixes for 30 days", less[playing.song.artistId] > Date.now() + 29 * 86400000, JSON.stringify(less));
   await P(() => localStorage.removeItem("bd:reco:less"));
-  await page.keyboard.press("Escape");
 
   // Track menu: "Better Deezer Mix from this artist".
   await page.click('[aria-controls="popover-content-_r_9_"]');
@@ -1361,6 +1367,15 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.locator("#bd-mp-menu .bd-mp-menu-item", { hasText: "Ma playlist" }).click();
   await page.waitForTimeout(400);
   check("track menu: Add to playlist lists your own playlists (Back first) and adds with Deezer's playlist.addSongs", lists.join("|") === "Retour|Ma playlist" && gwCalls.filter((m) => m === "playlist.addSongs").length === 1 && /Ajouté à Ma playlist/.test(await P(() => document.querySelector(".bd-reco-toast")?.textContent || "")), JSON.stringify({ lists, calls: gwCalls.slice(-3) }));
+  // The same add from the Now playing view, for the playing track.
+  await page.keyboard.press("f");
+  await page.click("#bd-np .bd-np-addpl");
+  await page.waitForSelector('#bd-mp-menu .bd-mp-menu-item:has-text("Ma playlist")', { timeout: 5000 }).catch(() => {});
+  const npLists = await P(() => [...document.querySelectorAll("#bd-mp-menu .bd-mp-menu-item")].map((b) => b.textContent));
+  await page.locator("#bd-mp-menu .bd-mp-menu-item", { hasText: "Ma playlist" }).click();
+  await page.waitForTimeout(400);
+  check("Now playing: Add to playlist lists your playlists and adds the playing track with playlist.addSongs, on the click", npLists.join("|") === "Ma playlist" && gwCalls.filter((m) => m === "playlist.addSongs").length === 2 && /Ajouté à Ma playlist/.test(await P(() => document.querySelector(".bd-reco-toast")?.textContent || "")), JSON.stringify({ npLists, calls: gwCalls.slice(-3) }));
+  await page.keyboard.press("Escape");
   gw.user = 0;
   // Mix from this track: a new mix starts.
   await P(() => (__player.calls.length = 0));
@@ -1507,7 +1522,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   // gw-light is read-only by construction.
   const refused = await P(() => __betterDeezer.reco.gw("song.addFavorites").then(() => "sent", (e) => e.message));
   check("gw-light: a write method is refused before any request", /not allowed/.test(refused) && gwCalls.filter((m) => m === "song.addFavorites").length === 1 /* the heart click only */, refused);
-  check("gw-light: only allowlisted reads, plus the writes of our clicks (heart ×2 incl. the refused one, one playlist add)", gwCalls.every((m) => ["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix", "song.getFavoriteIds", "song.addFavorites", "song.removeFavorites", "playlist.addSongs"].includes(m)) && gwCalls.filter((m) => /Favorites$/.test(m)).length === 2 && gwCalls.filter((m) => m === "playlist.addSongs").length === 1, [...new Set(gwCalls)].join(","));
+  check("gw-light: only allowlisted reads, plus the writes of our clicks (heart ×2 incl. the refused one, two playlist adds)", gwCalls.every((m) => ["deezer.getUserData", "favorite_song.getList", "song.getSearchTrackMix", "song.getFavoriteIds", "song.addFavorites", "song.removeFavorites", "playlist.addSongs"].includes(m)) && gwCalls.filter((m) => /Favorites$/.test(m)).length === 2 && gwCalls.filter((m) => m === "playlist.addSongs").length === 2, [...new Set(gwCalls)].join(","));
   const tm = await P(async () => {
     const r = await __betterDeezer.reco.mix("track", { id: "3135556", title: "One More Time", artistId: "27", artist: "Daft Punk" });
     const t = r.tracks.find((x) => x.generator === "g4");

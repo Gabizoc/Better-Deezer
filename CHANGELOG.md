@@ -4,7 +4,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- Vue En écoute : un bouton « Ajouter à une playlist » sous l'artiste, pour le titre en cours. Comme dans la page de mix, il n'écrit sur votre compte qu'à votre clic.
+
 ### Modifié
+- Vue En écoute : « Pourquoi ce titre ? », *Moins comme ça* et *Plus comme ça* n'y sont plus. Ils restent dans la barre de lecture (− / +, `Maj −` / `Maj +`, survol du titre) et dans la page de mix.
 - README (anglais et français) : captures prises sur deezer.com (page de mix en sombre et en clair, menu d'un titre, page d'artiste, réglages des recommandations) et section Mix Better Deezer réécrite ; `test/record-readme-shots.mjs` les refait.
 
 ### Corrigé

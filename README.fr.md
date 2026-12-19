@@ -101,7 +101,7 @@ Installez `better-deezer.user.js` depuis les [Releases](https://github.com/Gabiz
 <td width="50%" valign="top">
 
 ### 🧩 Modules
-- **En écoute** (`F`) : grande pochette et **paroles synchronisées**, mot à mot quand Deezer les a
+- **En écoute** (`F`) : grande pochette, **paroles synchronisées** (mot à mot quand Deezer les a) et « Ajouter à une playlist »
 - **Mix Better Deezer** : voir ci-dessous
 - **Transitions fluides** entre les pages
 - **Masquer les bannières promotionnelles**
@@ -142,13 +142,13 @@ Installez `better-deezer.user.js` depuis les [Releases](https://github.com/Gabiz
 - **Un mix s'ouvre comme une playlist Deezer** : même en-tête, mêmes boutons, mêmes colonnes, même menu. Double-clic, tri des colonnes, sélection de plusieurs titres, écouter juste après, file d'attente, partager, album, artiste. Retour la ferme, Avancer la rouvre, `Échap` ou Accueil la quittent
 - « Mix Better Deezer depuis ce titre / cet artiste / cet album / cette playlist » dans les menus de Deezer, et un bouton sur les pages d'artistes
 - Lus par lots de 20 dans la file de Deezer ; la suite arrive quand il reste 3 titres et tient compte de vos derniers passages et coups de cœur
-- « **Pourquoi ce titre ?** » dans la vue En écoute et au survol du titre dans le lecteur : « Proche de Niska et Dadju, que vous écoutez souvent le soir · trouvé par Deezer »
-- **Moins comme ça** (passe le titre ; l'artiste sort des mix pour 30 jours) et **Plus comme ça** (5 titres proches juste après), dans le lecteur (`Maj −` / `Maj +`), la vue En écoute et la page de mix
+- « **Pourquoi ce titre ?** » au survol du titre dans le lecteur et dans le menu des titres de la page de mix : « Proche de Niska et Dadju, que vous écoutez souvent le soir · trouvé par Deezer »
+- **Moins comme ça** (passe le titre ; l'artiste sort des mix pour 30 jours) et **Plus comme ça** (5 titres proches juste après), dans le lecteur (`Maj −` / `Maj +`) et la page de mix
 - **Mix du jour** (vos artistes regroupés par familles de goût, refaits chaque jour, chaque pochette à la couleur de son artiste principal), **Découvertes de la semaine** (30 titres chaque lundi, *Nouveau* jusqu'à la première écoute)
 - Un curseur **Familier ↔ Découverte**, un **tableau de bord** (titres passés dans vos mix et dans le Flow, découvertes gardées, artistes du moment) et la main sur vos données : export, import, effacement
 - Il apprend de vos réactions (régression logistique en ligne, échantillonnage de Thompson selon le moment de la journée), **sur cet appareil seulement**. Vos coups de cœur Deezer l'amorcent au premier lancement ; sans historique, il demande 3 artistes
 - Sources : l'API publique de Deezer, votre Flow et vos playlists si vous êtes connecté, et [ListenBrainz](https://listenbrainz.org) **seulement si vous l'activez** (coupé par défaut)
-- **Les seules écritures sur votre compte Deezer** sont le cœur et « Ajouter à une playlist » de la page de mix, et uniquement à votre clic
+- **Les seules écritures sur votre compte Deezer** sont le cœur et « Ajouter à une playlist » (page de mix ou vue En écoute), et uniquement à votre clic
 
 Tout se règle dans les **Réglages Better Deezer** : `Ctrl ,`, ou depuis le menu du profil. Le [guide](docs/guide.md) détaille chaque option.
 

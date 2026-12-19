@@ -306,39 +306,6 @@ BD.recoUI = {
     return BD.h("li", { class: "bd-mix-menu bd-mix-menu-sep", role: "separator", "aria-hidden": "true" });
   },
 
-  // ---------- Now playing: "Why this track?" ----------
-  async updateWhy() {
-    const np = document.getElementById("bd-np");
-    if (!np) return;
-    const meta = BD.q(".bd-np-meta", np);
-    if (!meta) return;
-    const song = await BD.dz.current();
-    let box = BD.q(".bd-np-reco", meta);
-    if (!song) return box?.remove();
-    if (!box) {
-      const act = (cls, fr, en, tip, fn) =>
-        BD.h("button", { type: "button", class: `bd-np-reco-btn ${cls}`, "data-bd-tip": tip, onclick: () => fn(box.dataset.song) }, BD.t(fr, en));
-      box = BD.h(
-        "div",
-        { class: "bd-np-reco" },
-        BD.h("p", { class: "bd-np-why", hidden: true }, BD.h("span", { class: "bd-np-why-label" }, BD.mixMark({ size: 14 }), BD.t("Pourquoi ce titre ?", "Why this track?")), BD.h("span", { class: "bd-np-why-text" })),
-        BD.h(
-          "div",
-          { class: "bd-np-reco-actions" },
-          act("bd-np-less", "Moins comme ça", "Less like this", BD.t("Passe ce titre ; cet artiste sort des mix pour 30 jours", "Skips this track; this artist leaves your mixes for 30 days"), () => this.less()),
-          act("bd-np-more", "Plus comme ça", "More like this", BD.t("5 titres proches juste après celui-ci", "5 close tracks right after this one"), () => this.more())
-        )
-      );
-      meta.append(box);
-    }
-    box.dataset.song = song.id;
-    const text = BD.recoMix.explain(song.id, await this.profile());
-    const why = BD.q(".bd-np-why", box);
-    why.hidden = !text;
-    const out = BD.q(".bd-np-why-text", box);
-    if (out.textContent !== text) out.textContent = text;
-  },
-
   async less() {
     const song = await BD.dz.current();
     if (await BD.recoMix.lessLikeThis(song)) this.toast(BD.t("Moins de {name} : plus dans vos mix pendant 30 jours.", "Less {name}: out of your mixes for 30 days.", { name: song.artist }));
@@ -714,7 +681,6 @@ BD.feature({
     this.timer = setInterval(() => {
       BD.recoPage.highlight().catch(() => {});
       BD.recoMix.watch().catch(() => {});
-      BD.recoUI.updateWhy().catch(() => {});
       BD.recoHome.refresh().catch(() => {});
       BD.recoDock.refresh().catch(() => {});
     }, 2000);
@@ -732,7 +698,7 @@ BD.feature({
     document.removeEventListener("click", this.onNav, true);
     removeEventListener("popstate", this.onPop);
     BD.recoPage.close();
-    BD.qa("#bd-mp-menu, .bd-home-sec, .bd-mix-artist, .bd-mix-menu, .bd-np-reco, .bd-reco-toast, #bd-mix-list, .bd-dock-reco").forEach((el) => el.remove());
+    BD.qa("#bd-mp-menu, .bd-home-sec, .bd-mix-artist, .bd-mix-menu, .bd-reco-toast, #bd-mix-list, .bd-dock-reco").forEach((el) => el.remove());
     BD.recoUI.card = null;
   },
 

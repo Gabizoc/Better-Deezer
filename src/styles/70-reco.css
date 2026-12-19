@@ -170,67 +170,12 @@
   color: var(--bd-accent-text);
 }
 
-/* Now playing: "Why this track?", "Less / More like this" */
-.bd-np-reco {
-  margin: 10px 0 0;
-}
-
-.bd-np-reco-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--bd-s-2);
-  margin-top: var(--bd-s-2);
-}
-
-.bd-np-reco-btn {
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--bd-line-strong);
-  border-radius: var(--bd-r-pill);
-  background: transparent;
-  color: var(--bd-text-2);
-  font: 600 12px/1 var(--bd-font-ui);
-  cursor: pointer;
-}
-
-.bd-np-reco-btn:hover {
-  background: var(--bd-surface-3);
-  color: var(--bd-text);
-}
-
-.bd-np-reco-btn:focus-visible {
-  outline: 2px solid var(--bd-accent-text);
-  outline-offset: 2px;
-}
-
-.bd-np-why[hidden] {
-  display: none;
-}
-
-.bd-np-why {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  color: var(--bd-text-2);
-  font-size: 14px;
-  line-height: 1.4;
-}
-
-.bd-np-why-label {
-  color: var(--bd-accent-text);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 /* Status above the player bar */
 .bd-reco-toast {
   position: fixed;
   left: 50%;
   bottom: calc(var(--bd-dock-h) + 32px);
-  z-index: 2147483000;
+  z-index: 2147483600; /* above the Now playing view */
   display: flex;
   align-items: center;
   gap: var(--bd-s-3);
@@ -1202,8 +1147,7 @@
 }
 
 /* The Mix mark next to our labels */
-.bd-set-mixtitle,
-.bd-np-why-label {
+.bd-set-mixtitle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1211,7 +1155,6 @@
 
 
 .bd-set-mixtitle .bd-mixmark,
-.bd-np-why-label .bd-mixmark,
 .bd-shortcuts .bd-mixmark {
   color: var(--bd-accent-text);
   vertical-align: -2px;
@@ -1842,7 +1785,7 @@ html[data-bd="on"] .bd-mp-title {
    24 px icons, 16 px text, 1 px separators) */
 .bd-mp-menu {
   position: fixed;
-  z-index: 2147483000;
+  z-index: 2147483600; /* above the Now playing view */
   display: flex;
   flex-direction: column;
   width: 320px;

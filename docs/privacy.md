@@ -24,7 +24,7 @@ Better Deezer only makes the requests below, and only when you use the matching 
 | You start a mix from a track, or a *For you* mix after recent likes | `www.deezer.com` (`gw-light.php`) | The id of a track, for Deezer's own "Mix inspired by this track". |
 | You open a **mix page** while logged in | `www.deezer.com` (`gw-light.php`) | Nothing but your session: it reads which tracks are your favorites, to show the hearts. |
 | You click a **heart** (or *Add to favorites*) on a mix page | `www.deezer.com` (`gw-light.php`) | The track's id, to add it to or remove it from your favorites: the same call as Deezer's own heart. |
-| You open **Add to playlist** on a mix page, then pick a playlist | `api.deezer.com/user/{id}/playlists` (public API), then `www.deezer.com` (`gw-light.php`) | Your user id, to list your own playlists; then the playlist's id and the tracks' ids, to add them: the same call as Deezer's own "Add to playlist". |
+| You open **Add to playlist** on a mix page or in the Now playing view, then pick a playlist | `api.deezer.com/user/{id}/playlists` (public API), then `www.deezer.com` (`gw-light.php`) | Your user id, to list your own playlists; then the playlist's id and the tracks' ids, to add them: the same call as Deezer's own "Add to playlist". |
 
 gw-light reads are read-only by construction: the code only accepts `deezer.getUserData`, `favorite_song.getList`, `song.getSearchTrackMix` and `song.getFavoriteIds` and refuses any other method before a request is made. The only writes (`song.addFavorites`, `song.removeFavorites`, `playlist.addSongs`) sit in a separate list that is never used automatically: it refuses any call that does not come from a real click of yours. They are the only changes Better Deezer ever makes to your account. The page token these calls need (`checkForm`) stays in memory for at most 4 minutes, is never stored or logged, and only goes to Deezer.
 | Same, **only if you turn on ListenBrainz** (*Settings › Recommendations › Sources*, off by default) | `musicbrainz.org`, `api.listenbrainz.org`, `labs.api.listenbrainz.org` (MetaBrainz, open data) | Artist names, ISRCs (from tracks you played), MusicBrainz ids and track titles, to find similar artists, radios and tags. Nothing about you, no account, no listening history. Answers are cached. With the option off, not a single request goes to these hosts. |
@@ -36,7 +36,7 @@ Cover colors (header tint, accent from the cover) are read from Deezer's image C
 
 Turn off the *Now playing* and *Better Deezer Mix* modules and never open the Marketplace, and Better Deezer makes no request at all.
 
-Playing a mix goes through Deezer's own player: Better Deezer hands it a list of track ids, and Deezer loads them with your session exactly as when you press play on a track. Better Deezer writes nothing to your Deezer account by itself: only a like or a playlist addition you click on a mix page.
+Playing a mix goes through Deezer's own player: Better Deezer hands it a list of track ids, and Deezer loads them with your session exactly as when you press play on a track. Better Deezer writes nothing to your Deezer account by itself: only a like or a playlist addition you click (on a mix page or in the Now playing view).
 
 ## What Better Deezer does not do
 

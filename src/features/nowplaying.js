@@ -40,7 +40,7 @@ BD.feature({
 
   setup() {
     this.onKey = (e) => {
-      if (e.key === "Escape" && this.state) {
+      if (e.key === "Escape" && this.state && !document.getElementById("bd-mp-menu")) {
         e.preventDefault();
         e.stopPropagation();
         this.close();
@@ -422,7 +422,7 @@ BD.feature({
           "section",
           { class: "bd-np-left" },
           cover,
-          BD.h("div", { class: "bd-np-meta" }, title, artist),
+          BD.h("div", { class: "bd-np-meta" }, title, artist, this.playlistButton()),
           BD.h("div", { class: "bd-np-progress" }, elapsed, bar, total),
           BD.h(
             "div",
@@ -446,7 +446,28 @@ BD.feature({
     BD.q(".bd-np-close", root).focus();
   },
 
+  /**
+   * "Add to playlist": the user's own playlists, in the Mix page's menu. The add
+   * is Deezer's own playlist.addSongs, made only on that click (reco-page.js).
+   */
+  playlistButton() {
+    const btn = BD.h(
+      "button",
+      { type: "button", class: "bd-np-addpl", "aria-haspopup": "menu" },
+      BD.recoPage.icon("playlistAdd"),
+      BD.h("span", {}, BD.t("Ajouter à une playlist", "Add to playlist"))
+    );
+    btn.addEventListener("click", async () => {
+      if (document.getElementById("bd-mp-menu")) return BD.recoPage.closeMenu();
+      const id = (await this.currentSong().catch(() => null))?.id;
+      if (!id) return BD.recoUI.toast(BD.t("Le lecteur de Deezer n'a pas répondu.", "Deezer's player did not answer."));
+      BD.recoPage.openMenu(btn, await BD.recoPage.playlistMenu([id]), null, "left");
+    });
+    return btn;
+  },
+
   close() {
+    BD.recoPage.closeMenu();
     const s = this.state;
     if (!s) return;
     cancelAnimationFrame(s.frame);
