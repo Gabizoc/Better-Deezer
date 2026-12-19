@@ -453,9 +453,8 @@ BD.feature({
   playlistButton() {
     const btn = BD.h(
       "button",
-      { type: "button", class: "bd-np-addpl", "aria-haspopup": "menu" },
-      BD.recoPage.icon("playlistAdd"),
-      BD.h("span", {}, BD.t("Ajouter à une playlist", "Add to playlist"))
+      { type: "button", class: "bd-np-addpl", "aria-haspopup": "menu", "aria-label": BD.t("Ajouter à une playlist", "Add to playlist"), "data-bd-tip": BD.t("Ajouter à une playlist", "Add to playlist") },
+      BD.recoPage.icon("plus")
     );
     btn.addEventListener("click", async () => {
       if (document.getElementById("bd-mp-menu")) return BD.recoPage.closeMenu();

@@ -812,7 +812,8 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.keyboard.press("f");
   await page.waitForSelector("#bd-np .bd-np-addpl", { timeout: 5000 }).catch(() => {});
   check("Now playing: no “Why this track?” nor Less / More like this in the view", await P(() => !document.querySelector("#bd-np .bd-np-why, #bd-np .bd-np-reco, #bd-np .bd-np-less, #bd-np .bd-np-more")));
-  check("Now playing: an “Ajouter à une playlist” button under the artist", await P(() => document.querySelector("#bd-np .bd-np-meta .bd-np-addpl")?.textContent === "Ajouter à une playlist"));
+  check("Now playing: a round “+” under the artist, “Ajouter à une playlist”", await P(() => { const b = document.querySelector("#bd-np .bd-np-meta .bd-np-addpl"); return !!b && b.textContent === "" && b.getAttribute("aria-label") === "Ajouter à une playlist" && !!b.querySelector("svg"); }));
+  await wait(500); // the view's opening animation
   await page.click("#bd-np .bd-np-addpl");
   await page.waitForSelector("#bd-mp-menu .bd-mp-menu-item", { timeout: 5000 }).catch(() => {});
   const npMenu = await P(() => { const m = document.getElementById("bd-mp-menu"); const r = m?.getBoundingClientRect(); const br = document.querySelector("#bd-np .bd-np-addpl").getBoundingClientRect(); return { items: m ? [...m.querySelectorAll(".bd-mp-menu-item")].map((b) => b.textContent) : [], onTop: !!m && document.elementFromPoint(r.left + r.width / 2, r.top + 20)?.closest("#bd-mp-menu") === m, leftAligned: !!m && Math.abs(r.left - br.left) < 1 }; });

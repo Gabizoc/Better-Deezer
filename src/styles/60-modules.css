@@ -465,24 +465,22 @@ html[data-bd-theme="light"] .bd-np-bg {
   text-align: center;
 }
 
-/* "Add to playlist" under the artist */
+/* "Add to playlist" under the artist: a round "+" */
 .bd-np-addpl {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  margin-top: 14px;
-  padding: 0 14px 0 10px;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 12px;
+  padding: 0;
   border: 1px solid var(--bd-line-strong);
-  border-radius: var(--bd-r-pill);
+  border-radius: 50%;
   background: transparent;
   color: var(--bd-text-2);
-  font: 600 13px/1 var(--bd-font-ui);
   cursor: pointer;
 }
 
-.bd-np-addpl:hover,
-.bd-np-addpl[aria-expanded="true"] {
+.bd-np-addpl:hover {
   background: var(--bd-surface-3);
   color: var(--bd-text);
 }
@@ -493,8 +491,8 @@ html[data-bd-theme="light"] .bd-np-bg {
 }
 
 .bd-np-addpl .bd-mp-icon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 #bd-np[data-lyrics="none"] .bd-np-status {

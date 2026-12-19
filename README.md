@@ -105,7 +105,7 @@ Everything is set in the **Better Deezer settings**: `Ctrl ,` (`⌘ ,` on Mac), 
 - **Synced lyrics**: **word by word** when Deezer has them (through your Deezer session), line by line from [LRCLIB](https://lrclib.net) otherwise. Choose the source in *Playback & volume*
 - The current line fills with the rhythm of the song, instrumental breaks show three breathing dots, and **clicking a line jumps there**
 - With no lyrics (none found, instrumental, offline), the cover and controls **move to the center** and say why
-- **Add to playlist** under the artist: pick one of your playlists, the playing track is added (logged in)
+- A round **+** under the artist adds the playing track to one of your playlists (logged in)
 
 ### 🪟 Layout
 - **Centered search** on the window, whatever the sidebar width, with a round **Home** button. `Ctrl K` puts the cursor in it; results open right below at the same width
