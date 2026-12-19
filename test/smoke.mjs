@@ -82,6 +82,9 @@ await context.route("https://api.deezer.com/**", (route) => {
     const colors = ["#c0392b", "#2e86c1", "#28b463", "#d4ac0d", "#8e44ad", "#e67e22", "#16a085"];
     return route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="${colors[id % colors.length]}"/></svg>` });
   }
+  // Playlist sort: the duration of the fixture's playlist cards (8801-8804), one track each.
+  const sortPl = url.match(/\/playlist\/(880\d)\?limit=1$/);
+  if (sortPl) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify({ id: Number(sortPl[1]), duration: { 8801: 3600, 8802: 600, 8803: 9000, 8804: 1200 }[sortPl[1]], creation_date: "2024-01-01 00:00:00", mod_date: "2026-01-01 00:00:00" }) });
   // The logged-in test user's playlists (one of theirs, one they only follow).
   if (/\/user\/4242\/playlists/.test(url)) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify({ data: [{ id: 9001, title: "Ma playlist", creator: { id: 4242 } }, { id: 9002, title: "Suivie", creator: { id: 7 } }] }) });
   const body = url in recoFixtures ? recoFixtures[url] : { error: { type: "DataException", message: "no data", code: 800 } };
@@ -642,6 +645,74 @@ await page.waitForFunction(() => window.__betterDeezer);
 await page.waitForTimeout(300);
 check("Discovery priority moves new releases first", (await homeOrder())[0] === "Nouveautés pour vous", (await homeOrder()).join(" / "));
 await $eval(() => localStorage.removeItem("bd:home:order"));
+
+// Playlist sort (module, off by default): a menu above a grid of playlist cards, CSS order only.
+{
+  await $eval(() => {
+    const card = (id, title, meta) =>
+      `<div role="group" data-testid="playlist_thumbnail"><h2 title="${title}"><a data-testid="thumbnail-title" href="/fr/playlist/${id}">${title}</a></h2><p>${meta}</p></div>`;
+    const section = document.createElement("section");
+    section.id = "sort-fixture";
+    section.innerHTML = `<div data-tempocontainer="true" style="display:grid;grid-template-columns:repeat(4,160px);gap:12px">${[
+      card(8801, "Rock Essentials", "100 titres - 1 414 659 fans"),
+      card(8802, "90s Rock", "50 titres - 414 475 fans"),
+      card(8803, "2026 Rock", "150 titres - 719 fans"),
+      card(8804, "Années 80", "80 titres - 76 496 fans")
+    ].join("")}</div>`;
+    document.querySelector("#page_content").append(section);
+  });
+  await page.waitForTimeout(200);
+  const visual = () =>
+    $eval(() =>
+      [...document.querySelectorAll('#sort-fixture [data-testid="playlist_thumbnail"]')]
+        .map((el) => [el.getBoundingClientRect(), el.querySelector("h2").getAttribute("title")])
+        .sort(([a], [b]) => a.top - b.top || a.left - b.left)
+        .map(([, t]) => t)
+        .join(" / ")
+    );
+  check("playlist sort: off by default, no menu", await $eval(() => !document.querySelector(".bd-sortbar")));
+  await $eval(() => window.__betterDeezer.settings());
+  await page.waitForTimeout(300);
+  await page.locator("#bd-settings [data-tab=modules]").click();
+  await page.locator("#bd-settings .bd-module", { hasText: "Tri des playlists" }).locator("input").click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  const bar = await $eval(() => {
+    const bar = document.querySelector(".bd-sortbar");
+    const select = bar?.querySelector("label select");
+    return { above: bar?.nextElementSibling?.matches("[data-tempocontainer]"), name: select?.getAttribute("aria-label"), options: select?.options.length, label: bar?.querySelector("label")?.textContent.trim() };
+  });
+  check("playlist sort: on live, a labelled menu right above the grid", bar.above && bar.name === "Trier les playlists" && bar.options === 8 && bar.label.startsWith("Trier :"), JSON.stringify(bar));
+  const callsBefore = deezerApiCalls.length;
+  await page.selectOption(".bd-sortbar select", "name");
+  await page.waitForTimeout(200);
+  check("playlist sort: name, A to Z (numbers in order)", (await visual()) === "90s Rock / 2026 Rock / Années 80 / Rock Essentials", await visual());
+  await page.selectOption(".bd-sortbar select", "fans");
+  await page.waitForTimeout(200);
+  check("playlist sort: fans, most first (no-break thousands)", (await visual()) === "Rock Essentials / 90s Rock / Années 80 / 2026 Rock", await visual());
+  await page.selectOption(".bd-sortbar select", "tracks");
+  await page.waitForTimeout(200);
+  check("playlist sort: tracks, most first", (await visual()) === "2026 Rock / Rock Essentials / Années 80 / 90s Rock", await visual());
+  check("playlist sort: no request for what the cards show", deezerApiCalls.length === callsBefore);
+  await page.selectOption(".bd-sortbar select", "duration");
+  await page.waitForFunction(() => document.querySelector('#sort-fixture [href$="/8803"]').closest("[data-testid]").style.order === "1", null, { timeout: 5000 }).catch(() => {});
+  const sortCalls = deezerApiCalls.slice(callsBefore);
+  check("playlist sort: duration from the public API, one small request per card", (await visual()) === "2026 Rock / Rock Essentials / Années 80 / 90s Rock" && sortCalls.length === 4 && sortCalls.every((u) => /^https:\/\/api\.deezer\.com\/playlist\/880\d\?limit=1$/.test(u)), `${await visual()} | ${sortCalls.join(" ")}`);
+  await shot("playlist-sort");
+  await page.selectOption(".bd-sortbar select", "");
+  await page.waitForTimeout(200);
+  check("playlist sort: Deezer order takes every order back", (await visual()) === "Rock Essentials / 90s Rock / 2026 Rock / Années 80" && (await $eval(() => [...document.querySelectorAll("#sort-fixture [data-testid]")].every((el) => !el.style.order))));
+  await page.selectOption(".bd-sortbar select", "name");
+  await page.waitForTimeout(200);
+  await $eval(() => window.__betterDeezer.settings());
+  await page.waitForTimeout(300);
+  await page.locator("#bd-settings [data-tab=modules]").click();
+  await page.locator("#bd-settings .bd-module", { hasText: "Tri des playlists" }).locator("input").click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  check("playlist sort: switched off, no menu and no order left", await $eval(() => !document.querySelector(".bd-sortbar") && [...document.querySelectorAll("#sort-fixture [data-testid], #sort-fixture [data-tempocontainer]")].every((el) => !el.style.order && !el.hasAttribute("data-bd-sorted"))));
+  await $eval(() => (document.querySelector("#sort-fixture").remove(), localStorage.removeItem("bd:sort:playlists")));
+}
 
 // ---------- Recommendations: player adapter and listening log ----------
 {
