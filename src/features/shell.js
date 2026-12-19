@@ -51,6 +51,20 @@ BD.feature({
     rail.querySelectorAll("div, header, h2, p").forEach((el) => {
       if (getComputedStyle(el).position === "sticky") BD.mark(el, "rail-sticky", "data-bd-role");
     });
+    this.markScroll(rail);
+  },
+
+  /**
+   * The rail's own scrolling block (the library list, `overflow-y: auto` in Deezer's CSS):
+   * expanded, only that one may shrink (20-shell.css). Were the block above it allowed to
+   * shrink too, a long library would squeeze it to a few pixels and draw over it.
+   */
+  markScroll(rail) {
+    for (const child of rail.children) {
+      const scrolls = /^(auto|scroll)$/.test(getComputedStyle(child).overflowY);
+      if (scrolls) BD.mark(child, "rail-scroll", "data-bd-role");
+      else if (child.getAttribute("data-bd-role") === "rail-scroll") child.removeAttribute("data-bd-role");
+    }
   },
 
   /** Deezer swaps icons for the active page but sets no aria-current: derive it from the URL. */

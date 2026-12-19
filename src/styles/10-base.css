@@ -89,17 +89,11 @@ html[data-bd="on"] [role="button"] {
     transform var(--bd-t-fast) var(--bd-ease);
 }
 
-/* Page changes cross-fade when the browser supports it */
-@supports (view-transition-name: none) {
-  html[data-bd="on"] [data-bd="page"] {
-    view-transition-name: bd-page;
-  }
-  ::view-transition-old(bd-page),
-  ::view-transition-new(bd-page) {
-    animation-duration: var(--bd-t-base);
-    animation-timing-function: var(--bd-ease);
-  }
-}
+/* No view-transition-name on the page: Deezer's route changes never start a view
+   transition (page changes use the bd-page-in animation, 60-modules.css), so the name
+   only made the page a stacking context of its own, under the rail (z-index 1): a
+   menu Deezer draws inside the page, like the library's sort menu, was cut off where
+   it reached under the rail. */
 
 @media (prefers-reduced-motion: reduce) {
   html[data-bd="on"] *,

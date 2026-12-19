@@ -616,12 +616,7 @@
   font-size: 10.5px;
 }
 
-/* Cross-fade when the typeface changes (features/fonts.js): the whole window fades as
-   one picture, so the page must not be lifted out on its own above the settings panel. */
-html[data-bd-font-switch][data-bd="on"] [data-bd="page"] {
-  view-transition-name: none;
-}
-
+/* Cross-fade when the typeface changes (features/fonts.js): the whole window fades as one picture. */
 html[data-bd-font-switch]::view-transition-old(root) {
   animation: bd-font-out 240ms cubic-bezier(0.4, 0, 1, 1) both;
 }
