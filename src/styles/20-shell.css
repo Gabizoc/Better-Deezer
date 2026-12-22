@@ -188,6 +188,10 @@ html[data-bd="on"][data-bd-centered-search="true"] [data-bd="search-slot"] :is([
 }
 
 html[data-bd="on"] .bd-home {
+  /* Windows app: the top bar moves the window (drag region) and swallows the
+     mouse, so no hover and no click on what we add there. Opt out. */
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
   position: absolute;
   top: 50%;
   left: calc(var(--bd-search-center, 50%) - var(--bd-search-width, 480px) / 2 - 56px);

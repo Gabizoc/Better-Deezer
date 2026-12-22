@@ -2,6 +2,11 @@
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les numéros suivent [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+- Application Windows : le bouton Accueil à côté de la recherche ne réagissait ni au survol ni au clic. La barre du haut sert à déplacer la fenêtre et captait la souris ; le bouton en est maintenant exclu.
+
 ## [1.3.1] — 2026-12-19
 
 ### Ajouté
@@ -123,6 +128,7 @@ Première version publique.
 - Menus, notifications, modales et toasts restylés ; réglages Better Deezer (`Ctrl ,`) ; carte de bienvenue au premier lancement.
 - Extension Chrome / Edge, userscript et installation Windows en une ligne.
 
+[Non publié]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.1...HEAD
 [1.3.1]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.1.3...v1.2.0

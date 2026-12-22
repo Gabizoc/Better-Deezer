@@ -526,6 +526,15 @@ for (const width of [1440, 1100]) {
   check(`Home button sits left of the search at ${width}px`, t.gap >= 4 && t.gap <= 12 && Math.abs(t.homeTop - t.searchTop) < 2);
 }
 await page.setViewportSize({ width: 1440, height: 900 });
+// Windows app: Deezer's top bar is a window drag region, which swallows hover and clicks.
+const region = await $eval(() => {
+  const bar = document.querySelector('[data-bd="topbar"]');
+  bar.style.setProperty("-webkit-app-region", "drag");
+  const v = getComputedStyle(document.querySelector(".bd-home")).getPropertyValue("-webkit-app-region") || getComputedStyle(document.querySelector(".bd-home")).getPropertyValue("app-region");
+  bar.style.removeProperty("-webkit-app-region");
+  return v;
+});
+check("Home button opts out of the Windows app's drag region (no-drag)", region === "no-drag", region);
 await shot("topbar");
 
 // ---------- Themes ----------
