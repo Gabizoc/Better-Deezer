@@ -49,6 +49,9 @@ if (-not $here) {
 
   if (-not $failure) {
     try {
+      # Started from PowerShell 7, Windows PowerShell inherits its module path and loses
+      # its own Expand-Archive: put ours first.
+      $env:PSModulePath = (Join-Path $PSHOME 'Modules') + ';' + $env:PSModulePath
       Expand-Archive -Path $zip -DestinationPath $here -Force
       Get-ChildItem $here | Unblock-File
     } catch { $failure = $_.Exception.Message }

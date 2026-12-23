@@ -101,13 +101,13 @@ const inPage = async (fn, arg) => {
   }
 };
 const version = () => inPage(() => window.__betterDeezer?.version);
-/** Settings › About › Check now, then the card's Update button. */
+/** Have a newer version known to the page, then click the card's Update button. */
 const clickUpdate = async () => {
   await inPage(async () => {
     localStorage.setItem("bd:welcome", "true");
     localStorage.setItem("bd:updates:last", JSON.stringify({ at: Date.now(), version: "99.0.0" }));
-    document.getElementById("bd-welcome")?.remove();
     localStorage.removeItem("bd:updates:later");
+    setTimeout(() => location.reload()); // the card comes 5 s after a load
   });
   const clicked = await until(() =>
     inPage(() => {
@@ -191,8 +191,10 @@ const alone = join(work, "alone");
 mkdirSync(alone);
 cpSync(join(root, "desktop/install.ps1"), join(alone, "install.ps1"));
 process.env.BD_DEEZER_PATH = exe;
-ps(join(alone, "install.ps1"));
-check("install.ps1 alone installs the published release", existsSync(join(installed, "cli.ps1")) && existsSync(join(installed, "better-deezer.user.js")));
+const bootstrap = ps(join(alone, "install.ps1"));
+const done = existsSync(join(installed, "cli.ps1")) && existsSync(join(installed, "better-deezer.user.js"));
+check("install.ps1 alone installs the published release", done);
+if (!done) console.log(bootstrap.stdout, bootstrap.stderr);
 check("and patches Deezer", mainNow().includes("better-deezer-hook"));
 await kill();
 ps(join(release, "uninstall.ps1"), "-Quiet");

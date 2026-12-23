@@ -27,6 +27,10 @@ param([string]$Command = 'help')
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
+# Started from PowerShell 7 (or an app opened from it), Windows PowerShell inherits its module
+# path and loses its own Get-FileHash and Expand-Archive: put ours first.
+$env:PSModulePath = (Join-Path $PSHOME 'Modules') + ';' + $env:PSModulePath
+
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $Here 'ui.ps1')
 # The install folder holds config.json, the payload and the scripts to run. Started
