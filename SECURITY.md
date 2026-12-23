@@ -8,8 +8,8 @@ Only the [latest release](https://github.com/Gabizoc/Better-Deezer/releases/late
 
 | Version | Supported |
 |---|---|
-| 1.2.x | ✅ |
-| < 1.2 | ❌ |
+| 1.3.x | ✅ |
+| < 1.3 | ❌ |
 
 ## Report a vulnerability
 
