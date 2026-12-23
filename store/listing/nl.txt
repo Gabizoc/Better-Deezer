@@ -10,6 +10,12 @@
 • Grote hoes en gesynchroniseerde songteksten, woord voor woord als Deezer ze heeft
 • Geen songtekst? De hoes en knoppen schuiven naar het midden
 
+✨ BETTER DEEZER MIX
+• Mixen die op je apparaat worden samengesteld op basis van wat je luistert, overslaat en leuk vindt
+• Op de startpagina: Voor jou, mixen van de dag en mixen per sfeer
+• Een mix op basis van een track, artiest, album of playlist
+• „Minder zoals dit”, „Meer zoals dit”, „Waarom deze track?”
+
 🪟 INDELING
 • Gecentreerd zoeken (Ctrl K), zwevende zijbalk en speler
 • Album- en artiestkoppen gekleurd door de hoes

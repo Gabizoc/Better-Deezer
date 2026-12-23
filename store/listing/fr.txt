@@ -10,6 +10,12 @@
 • Grande pochette et paroles synchronisées, mot à mot quand Deezer les a
 • Pas de paroles ? La pochette et les boutons se centrent
 
+✨ MIX BETTER DEEZER
+• Des mix composés sur votre appareil, d'après ce que vous écoutez, passez et aimez
+• Sur l'accueil : Pour toi, mix du jour et mix selon l'ambiance
+• Un mix à partir d'un titre, d'un artiste, d'un album ou d'une playlist
+• « Moins comme ça », « Plus comme ça » et « Pourquoi ce titre ? » pour les ajuster
+
 🪟 MISE EN PAGE
 • Recherche centrée (Ctrl K), barre latérale et lecteur flottants
 • En-têtes d'album et d'artiste teintés par la pochette

@@ -10,6 +10,12 @@
 • Capa grande e letras sincronizadas, palavra por palavra quando o Deezer as tem
 • Sem letra? A capa e os controles ficam centralizados
 
+✨ BETTER DEEZER MIX
+• Mixes criados no seu dispositivo com base no que você ouve, pula e curte
+• No início: Para você, mixes do dia e mixes por clima
+• Um mix a partir de uma faixa, um artista, um álbum ou uma playlist
+• “Menos assim”, “Mais assim”, “Por que esta faixa?”
+
 🪟 LAYOUT
 • Busca centralizada (Ctrl K), barra lateral e player flutuantes
 • Cabeçalhos de álbum e artista coloridos pela capa

@@ -10,6 +10,12 @@
 • Großes Cover und synchronisierte Songtexte, Wort für Wort, wenn Deezer sie hat
 • Keine Songtexte? Cover und Steuerung rücken in die Mitte
 
+✨ BETTER DEEZER MIX
+• Mixe, die auf deinem Gerät entstehen: aus dem, was du hörst, überspringst und magst
+• Auf der Startseite: Für dich, Mixe des Tages und Mixe nach Stimmung
+• Ein Mix ausgehend von einem Titel, Künstler, Album oder einer Playlist
+• „Weniger davon“, „Mehr davon“, „Warum dieser Titel?“
+
 🪟 LAYOUT
 • Zentrierte Suche (Strg K), schwebende Seitenleiste und schwebender Player
 • Album- und Künstler-Kopfbereiche in der Farbe des Covers

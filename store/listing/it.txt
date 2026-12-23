@@ -10,6 +10,12 @@
 • Copertina grande e testi sincronizzati, parola per parola quando Deezer li ha
 • Niente testo? Copertina e controlli si centrano
 
+✨ BETTER DEEZER MIX
+• Mix creati sul tuo dispositivo in base a ciò che ascolti, salti e ami
+• Nella home: Per te, mix del giorno e mix in base all'atmosfera
+• Un mix a partire da un brano, un artista, un album o una playlist
+• «Meno così», «Più così», «Perché questo brano?»
+
 🪟 LAYOUT
 • Ricerca centrata (Ctrl K), barra laterale e player fluttuanti
 • Intestazioni di album e artista colorate dalla copertina

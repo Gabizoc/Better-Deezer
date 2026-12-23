@@ -10,6 +10,12 @@
 • Big cover and synced lyrics, word by word when Deezer has them
 • No lyrics? The cover and controls move to the center
 
+✨ BETTER DEEZER MIX
+• Mixes built on your device from what you play, skip and like
+• On the home page: For you, daily mixes and mixes by mood
+• Start a mix from a track, an artist, an album or a playlist
+• "Less like this", "More like this" and "Why this track?" to fine-tune them
+
 🪟 LAYOUT
 • Centered search (Ctrl K), floating sidebar and player
 • Album and artist headers tinted by the cover

@@ -10,6 +10,12 @@
 • Portada grande y letras sincronizadas, palabra por palabra cuando Deezer las tiene
 • ¿Sin letra? La portada y los controles se centran
 
+✨ BETTER DEEZER MIX
+• Mixes creados en tu dispositivo según lo que escuchas, saltas y te gusta
+• En el inicio: Para ti, mixes del día y mixes según el ambiente
+• Un mix a partir de un tema, un artista, un álbum o una playlist
+• «Menos como esto», «Más como esto», «¿Por qué este tema?»
+
 🪟 DISEÑO
 • Búsqueda centrada (Ctrl K), barra lateral y reproductor flotantes
 • Cabeceras de álbum y artista teñidas por la portada
