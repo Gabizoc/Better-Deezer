@@ -59,6 +59,7 @@ That's it. Open Deezer as usual, from its own shortcut: the skin is there.
 - **No second app**: Better Deezer patches the Deezer app itself, like Spicetify does for Spotify.
 - **No admin rights**: everything installs for your Windows account.
 - **Deezer updates are handled**: the patch is put back at sign-in.
+- **Better Deezer updates in one click**: a card in Deezer says when a new version is out, with an *Update* button.
 
 <details>
 <summary>Without the PowerShell command</summary>
@@ -208,6 +209,8 @@ The Deezer app is an Electron app that shows deezer.com.
 1. `patch.ps1` adds a few lines to `build/main.js` inside Deezer's `resources\app.asar`, and keeps the original as `app.asar.bd-backup`.
 2. Each time deezer.com loads, those lines read `%LOCALAPPDATA%\BetterDeezer\better-deezer.user.js` and run it in the page. If the file is gone, Deezer runs unmodified.
 3. A Deezer update replaces `app.asar`: the install registers `patch.ps1 -Quiet` at sign-in to put the patch back, and `better-deezer apply` does it on demand.
+
+The page can ask those lines for one thing: running `better-deezer update`, when you click *Update* on the new version card. It passes no parameter, and nothing is installed unless the SHA-256 sums match.
 
 The patch opens no port and makes no request. Everything lives in `%LOCALAPPDATA%\BetterDeezer`: the scripts (plain text), the skin, `config.json`, the `patch.log` log, and `bin\better-deezer.cmd`, added to the user's PATH.
 

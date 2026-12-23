@@ -46,7 +46,7 @@ La carte n'apparaît qu'une fois. Ensuite, un petit badge « Better Deezer x.y.z
 | **Accueil** | Masquer les carrousels de l'accueil que vous n'utilisez pas |
 | **Recommandations** | Le **Mix Better Deezer** (curseur Familier ↔ Découverte, titres explicites, sections de l'accueil, journal d'écoute), ses **sources** (Deezer, ListenBrainz en option), un **tableau de bord** et **vos données** (export, import, effacement). Puis l'ordre de l'accueil : *Deezer* (inchangé), *Familier* (vos mix et favoris d'abord) ou *Découverte* (nouveautés et tendances d'abord), plus *Selon l'heure*. Et une liste **Ne plus me recommander** : les cartes et titres qui correspondent à un artiste, un genre ou un mot sont masqués partout, et les mix ne les choisissent jamais |
 | **Raccourcis** | Tous les raccourcis clavier et gestes |
-| **À propos** | Version, le bilan (éléments de Deezer reconnus), l'aide, la réinitialisation, couper Better Deezer |
+| **À propos** | Version, **mises à jour** (vérifier maintenant, être prévenu ou non), le bilan (éléments de Deezer reconnus), l'aide, la réinitialisation, couper Better Deezer |
 
 Les changements s'appliquent tout de suite. Les rares qui demandent un rechargement affichent une barre *Recharger* en bas du panneau.
 

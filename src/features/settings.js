@@ -703,7 +703,8 @@ BD.feature({
           )
         ),
         BD.h("p", { class: "bd-set-hint" }, BD.t("Pour le réactiver : Ctrl , puis OK.", "To turn it back on: Ctrl , then OK."))
-      )
+      ),
+      BD.features.find((f) => f.id === "updates").settingsSection(this)
     ];
   }
 });

@@ -59,6 +59,7 @@ C'est tout. Ouvrez Deezer comme d'habitude, depuis son propre raccourci : le ski
 - **Pas de deuxième application** : Better Deezer modifie l'application Deezer elle-même, comme Spicetify le fait pour Spotify.
 - **Pas de droits administrateur** : tout s'installe pour votre compte Windows.
 - **Les mises à jour de Deezer sont gérées** : le correctif est remis à l'ouverture de session.
+- **Better Deezer se met à jour en un clic** : une carte dans Deezer prévient quand une version est sortie, avec un bouton *Mettre à jour*.
 
 <details>
 <summary>Sans la commande PowerShell</summary>
@@ -184,6 +185,8 @@ L'application Deezer est une application Electron qui affiche deezer.com.
 1. `patch.ps1` ajoute quelques lignes à `build/main.js` dans `resources\app.asar` de Deezer, et garde l'original sous le nom `app.asar.bd-backup`.
 2. À chaque chargement de deezer.com, ces lignes lisent `%LOCALAPPDATA%\BetterDeezer\better-deezer.user.js` et l'exécutent dans la page. Si le fichier n'existe plus, Deezer tourne sans modification.
 3. Une mise à jour de Deezer remplace `app.asar` : l'installation enregistre `patch.ps1 -Quiet` à l'ouverture de session pour remettre le correctif, et `better-deezer apply` le fait à la demande.
+
+La page ne peut demander qu'une chose à ces lignes : lancer `better-deezer update`, quand vous cliquez *Mettre à jour* sur la carte de nouvelle version. Elle ne transmet aucun paramètre, et rien n'est installé si les sommes SHA-256 ne correspondent pas.
 
 Le correctif n'ouvre aucun port et ne fait aucune requête. Tout se trouve dans `%LOCALAPPDATA%\BetterDeezer` : les scripts (en texte clair), le skin, `config.json`, le journal `patch.log`, et `bin\better-deezer.cmd`, ajouté au PATH de l'utilisateur.
 

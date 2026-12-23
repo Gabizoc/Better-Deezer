@@ -29,6 +29,7 @@ In scope:
 
 - the skin code (`src/`), the Chrome extension (`extension/`) and the userscript;
 - the Windows scripts (`desktop/`), especially the `app.asar` patch, the installer and `better-deezer update` (download and SHA-256 check);
+- the *Update* button in the Windows app: the page must never be able to run anything but the official update;
 - theme validation: a theme must never run code or load an external resource;
 - the release pipeline (`.github/workflows/`) and published files.
 

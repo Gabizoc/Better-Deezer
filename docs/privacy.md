@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Better Deezer, browser extension, userscript and Windows app. Last updated: 2026-12-04. French version: [Confidentialité](confidentialite.md).*
+*Better Deezer, browser extension, userscript and Windows app. Last updated: 2026-12-23. French version: [Confidentialité](confidentialite.md).*
 
 Better Deezer is an unofficial, open-source skin for the Deezer web player. It has no server, no account, no analytics and no telemetry. The developer receives no data at all.
 
@@ -31,11 +31,13 @@ gw-light reads are read-only by construction: the code only accepts `deezer.getU
 | Same, **only if you turn on ListenBrainz** (*Settings › Recommendations › Sources*, off by default) | `musicbrainz.org`, `api.listenbrainz.org`, `labs.api.listenbrainz.org` (MetaBrainz, open data) | Artist names, ISRCs (from tracks you played), MusicBrainz ids and track titles, to find similar artists, radios and tags. Nothing about you, no account, no listening history. Answers are cached. With the option off, not a single request goes to these hosts. |
 | You open the **Themes** tab | `raw.githubusercontent.com` | A plain download of `themes/index.json` (the theme Marketplace list), once per session. |
 | You install a theme **from a link** | the link you entered | A plain download of that file. |
+| Better Deezer is running, **once a day at most**, or you click *Check now* in *Settings › About* (Windows app, userscript, extension loaded by hand; **never** the Chrome Web Store extension) | `api.github.com` | A plain request for the latest release, to tell you when a new version is out. No cookies (`credentials: "omit"`), nothing about you or your version. Turn it off in *Settings › About › Tell me about new versions*. |
+| You click **Update** on the new version card (Windows app only) | `api.github.com`, `github.com` | The same as `better-deezer update`, below. |
 | You run `better-deezer update` or `status` (Windows app only) | `api.github.com`, `github.com` | A request for the latest release and, for `update`, its files. Nothing about you. |
 
 Cover colors (header tint, accent from the cover) are read from Deezer's image CDN, which the page already loads.
 
-Turn off the *Now playing* and *Better Deezer Mix* modules and never open the Marketplace, and Better Deezer makes no request at all.
+Turn off the *Now playing* and *Better Deezer Mix* modules and *Tell me about new versions*, and never open the Marketplace, and Better Deezer makes no request at all.
 
 Playing a mix goes through Deezer's own player: Better Deezer hands it a list of track ids, and Deezer loads them with your session exactly as when you press play on a track. Better Deezer writes nothing to your Deezer account by itself: only a like or a playlist addition you click on a mix page.
 

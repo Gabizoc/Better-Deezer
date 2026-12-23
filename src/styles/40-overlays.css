@@ -639,6 +639,46 @@ html[data-bd="on"][data-bd-volume="inline"] [data-bd="volume-native"] {
   font-size: 13px;
 }
 
+/* New version card (features/updates.js): the first-run card's look */
+.bd-update-text,
+.bd-update-notes {
+  margin: 0 0 12px;
+  color: var(--bd-text-2);
+  font: 500 13px/1.45 var(--bd-font-ui);
+}
+
+.bd-update-notes {
+  margin-bottom: 16px;
+}
+
+.bd-update-notes a {
+  color: var(--bd-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bd-update-command {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bd-surface-2);
+}
+
+.bd-update-command[hidden] {
+  display: none;
+}
+
+.bd-update-command code {
+  color: var(--bd-text);
+  font: 600 13px/1.4 ui-monospace, Consolas, monospace;
+  user-select: all;
+}
+
+.bd-welcome .bd-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* Deezer's own tooltips: same look as ours, and hidden while ours is shown (one at a time) */
 html[data-bd="on"] [data-bd="native-tip"] {
   max-width: 260px !important;

@@ -31,6 +31,7 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.48.2
           npx playwright install --with-deps chromium
+          node test/updates.mjs
           node test/smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -38,6 +39,23 @@ jobs:
           name: smoke-screenshots
           path: test/.out/
           if-no-files-found: ignore
+
+  windows-app:
+    # The Windows app for real: desktop/ installed into an Electron app that stands in
+    # for Deezer, and a click on Update.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run build
+      - run: npm install --no-save --no-package-lock electron@33 @electron/asar@3 playwright@1.48.2
+      - name: Install, update from the app, uninstall
+        env:
+          GH_TOKEN: ${{ github.token }} # update falls back to gh when the API rate-limits the runner
+        run: node test/windows-app.mjs
 
   powershell:
     # Windows PowerShell 5.1 is what users have: parse with it, then lint.

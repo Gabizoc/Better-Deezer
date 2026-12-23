@@ -17,6 +17,9 @@
     better-deezer version     print the version
 
   Options: -f / --force (update), -y / --yes (no questions).
+  "app-update" is the Update button inside Deezer: "update --in-app" in its own
+  hidden process. --in-app asks nothing, does not restart Deezer (the page
+  reloads itself) and refuses a release without SHA-256 sums.
   Not an advanced script on purpose: options stay in $args, so "--force" works too.
 #>
 param([string]$Command = 'help')
@@ -38,6 +41,7 @@ $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $Options = @($args | ForEach-Object { "$_".ToLowerInvariant() })
 $Force = [bool]($Options | Where-Object { $_ -in @('-f', '--force', '-force') })
 $Yes = [bool]($Options | Where-Object { $_ -in @('-y', '--yes', '-yes') })
+$InApp = $Options -contains '--in-app'
 
 # ---------- helpers ----------
 
@@ -135,12 +139,13 @@ function Save-BdRelease {
   if (Test-Path $sums) {
     $expected = @{}
     foreach ($line in Get-Content $sums) { if ($line -match '^([0-9a-f]{64})\s+\*?(.+)$') { $expected[$Matches[2].Trim()] = $Matches[1] } }
+    $unlisted = @($Required | Where-Object { -not $expected.ContainsKey($_) })
     foreach ($n in $Required) {
       if ($expected.ContainsKey($n) -and (Get-FileHash -Algorithm SHA256 (Join-Path $Dir $n)).Hash.ToLowerInvariant() -ne $expected[$n]) {
         throw ((T 'Fichier corrompu : {0} (somme SHA-256 différente). Rien n''a été installé.' 'Corrupted file: {0} (SHA-256 mismatch). Nothing was installed.') -f $n)
       }
     }
-    return $true
+    return $unlisted.Count -eq 0
   }
   return $false
 }
@@ -230,14 +235,15 @@ function Invoke-BdUpdate {
   Write-BdStep (T 'Téléchargement' 'Downloading')
   $verified = Save-BdRelease $latest $dir
   if ($verified) { Write-BdOk (T 'Fichiers téléchargés' 'Files downloaded') (T 'sommes SHA-256 vérifiées' 'SHA-256 checked') }
-  else { Write-BdWarn (T 'Fichiers téléchargés' 'Files downloaded') (T 'pas de SHA256SUMS.txt dans la version' 'no SHA256SUMS.txt in the release') }
+  else { Write-BdWarn (T 'Fichiers téléchargés' 'Files downloaded') (T 'sommes SHA-256 absentes ou incomplètes' 'SHA-256 sums missing or incomplete') }
+  if ($InApp -and -not $verified) { throw (T 'Sommes SHA-256 absentes ou incomplètes. Rien n''a été installé.' 'SHA-256 sums missing or incomplete. Nothing was installed.') }
 
   $wasRunning = Test-BdDeezerRunning
   $null = & (Join-Path $dir 'setup.ps1') -Update -NoLaunch
   Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 
   $exe = Get-BdDeezerPath
-  if ($wasRunning -and $exe -and (Test-BdDeezerRunning)) {
+  if (-not $InApp -and $wasRunning -and $exe -and (Test-BdDeezerRunning)) {
     if ($Yes -or (Read-BdConfirm (T 'Redémarrer Deezer pour charger la nouvelle version ?' 'Restart Deezer to load the new version?'))) {
       Restart-BdDeezer $exe
       Write-BdOk (T 'Deezer redémarré' 'Deezer restarted')
@@ -247,6 +253,16 @@ function Invoke-BdUpdate {
   }
   Write-BdDone ((T 'Better Deezer {0} est installé.' 'Better Deezer {0} is installed.') -f "v$($latest.Version)")
   return 0
+}
+
+# The Update button in Deezer. Windows ends the processes Deezer started when Deezer
+# closes, and an update that changes the hook has to close it: the update itself runs
+# in a process of its own, which survives that. Deezer reads our exit code.
+function Invoke-BdAppUpdate {
+  $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" update --in-app' -f (Join-Path $Here 'cli.ps1')
+  $p = Start-Process -FilePath $ps -ArgumentList $arguments -WindowStyle Hidden -PassThru -Wait
+  return $p.ExitCode
 }
 
 function Invoke-BdApply {
@@ -303,6 +319,7 @@ try {
     { $_ -in @('help', 'h', '?', '') } { Show-BdHelp }
     'status' { $code = Invoke-BdStatus }
     { $_ -in @('update', 'upgrade') } { $code = Invoke-BdUpdate }
+    'app-update' { $code = Invoke-BdAppUpdate }
     'apply' { $code = Invoke-BdApply }
     { $_ -in @('restore', 'remove') } { $code = Invoke-BdRestore }
     'restart' {
@@ -327,6 +344,8 @@ try {
 } catch {
   Write-Host ''
   Write-BdFail (T 'Erreur' 'Error') "$_"
+  # Nobody sees the console of an update started from Deezer: "better-deezer logs" shows this.
+  if ($InApp) { Add-Content -Path (Join-Path $Root 'patch.log') -Encoding UTF8 -Value ('{0}  update from Deezer failed: {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $_) }
   Write-Host ''
   $code = 1
 }

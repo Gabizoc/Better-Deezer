@@ -46,6 +46,7 @@ Une fonction qui plante est coupée automatiquement pour la session : une partie
 | Deezer s'ouvre sans le skin | Deezer a sans doute été mis à jour, ce qui remplace le fichier modifié. Fermez puis rouvrez votre session Windows (le correctif est remis à l'ouverture de session si Deezer est fermé), ou lancez `better-deezer apply`. `better-deezer status` dit si Deezer est modifié. Puis lisez le journal (plus bas). |
 | *better-deezer* n'est pas reconnu | L'installation l'ajoute au PATH de l'utilisateur : ouvrez un **nouveau** terminal. Il se trouve dans `%LOCALAPPDATA%\BetterDeezer\bin`. |
 | *Impossible de joindre les versions sur GitHub* (update) | Pas de connexion, ou GitHub limite les requêtes anonymes : réessayez dans quelques minutes. Avec GitHub CLI connecté (`gh auth login`), `better-deezer update` passe par lui. |
+| *La mise à jour n'a pas abouti* (bouton **Mettre à jour**) | Lancez `better-deezer update` dans PowerShell : la commande affiche l'erreur. `better-deezer logs` garde aussi celle du bouton. |
 | *La version … ne contient pas cli.ps1, ui.ps1 : trop ancienne* | Version demandée plus ancienne que la commande elle-même (1.0.0). Installez-la depuis la page des versions. |
 | *Fichier corrompu : … (somme SHA-256 différente)* | Un fichier téléchargé ne correspond pas au `SHA256SUMS.txt` de la version. Rien n'a été installé ; réessayez. |
 | *Impossible de modifier Deezer : accès refusé* | Deezer est installé pour tous les utilisateurs (Program Files). Lancez l'installation depuis un PowerShell ouvert en administrateur. |

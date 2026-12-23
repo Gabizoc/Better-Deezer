@@ -27,11 +27,13 @@ Les lectures gw-light sont en lecture seule par construction : le code n'accepte
 | Pareil, **seulement si vous activez ListenBrainz** (*Réglages › Recommandations › Sources*, coupé par défaut) | `musicbrainz.org`, `api.listenbrainz.org`, `labs.api.listenbrainz.org` (MetaBrainz, données libres) | Des noms d'artistes, des ISRC (de titres que vous avez écoutés), des identifiants MusicBrainz et des titres, pour trouver des artistes proches, des radios et des tags. Rien sur vous, pas de compte, pas d'historique. Réponses gardées en cache. Option coupée : aucune requête vers ces serveurs. |
 | Vous ouvrez l'onglet **Thèmes** | `raw.githubusercontent.com` | Un simple téléchargement de `themes/index.json` (la liste de la Marketplace), une fois par session. |
 | Vous installez un thème **depuis un lien** | le lien que vous avez saisi | Un simple téléchargement de ce fichier. |
+| Better Deezer tourne, **une fois par jour au plus**, ou vous cliquez *Vérifier* dans *Réglages › À propos* (application Windows, userscript, extension chargée à la main ; **jamais** l'extension du Chrome Web Store) | `api.github.com` | La simple demande de la dernière version, pour vous prévenir quand il en sort une. Pas de cookie (`credentials: "omit"`), rien sur vous ni sur votre version. Se coupe dans *Réglages › À propos › Prévenir des nouvelles versions*. |
+| Vous cliquez **Mettre à jour** sur la carte de nouvelle version (application Windows) | `api.github.com`, `github.com` | La même chose que `better-deezer update`, ci-dessous. |
 | Vous lancez `better-deezer update` ou `status` (application Windows) | `api.github.com`, `github.com` | La demande de la dernière version et, pour `update`, le téléchargement de ses fichiers. Rien sur vous. |
 
 Les couleurs des pochettes (teinte des en-têtes, accent selon la pochette) sont lues depuis le CDN d'images de Deezer, que la page charge déjà.
 
-Coupez les modules *En écoute* et *Mix Better Deezer*, n'ouvrez jamais la Marketplace, et Better Deezer ne fait aucune requête.
+Coupez les modules *En écoute* et *Mix Better Deezer* ainsi que *Prévenir des nouvelles versions*, n'ouvrez jamais la Marketplace, et Better Deezer ne fait aucune requête.
 
 Dans l'extension, un tout petit script (`page-bridge.js`) tourne dans la page de Deezer, parce que l'extension elle-même ne voit pas le lecteur de Deezer. Il sait faire trois choses : dire quel titre joue (identifiant, titre, artiste, album, durée, position), lancer une liste d'identifiants de titres, et en ajouter à la file. Il ne lit aucun jeton ni cookie. Deezer charge ces titres avec votre session, comme quand vous appuyez sur lecture. Better Deezer n'écrit rien de lui-même sur votre compte Deezer : seulement un coup de cœur ou un ajout à une playlist que vous cliquez dans la page d'un mix.
 
@@ -41,4 +43,4 @@ Un thème, ce sont des données, pas du code : des couleurs, des tailles, des no
 
 ## L'application Windows
 
-L'installation ajoute quelques lignes au fichier `app.asar` de Deezer. Elles exécutent `%LOCALAPPDATA%\BetterDeezer\better-deezer.user.js` dans les pages deezer.com de l'application. Elles n'ouvrent aucun port et ne font aucune requête ; le skin se comporte ensuite exactement comme dans le navigateur. Détails dans le [README](../README.fr.md#la-commande-better-deezer).
+L'installation ajoute quelques lignes au fichier `app.asar` de Deezer. Elles exécutent `%LOCALAPPDATA%\BetterDeezer\better-deezer.user.js` dans les pages deezer.com de l'application. Quand vous cliquez *Mettre à jour*, elles lancent aussi la commande `better-deezer update`, et rien d'autre : la page ne peut leur transmettre aucun paramètre. Elles n'ouvrent aucun port et ne font aucune requête elles-mêmes ; le skin se comporte ensuite exactement comme dans le navigateur. Détails dans le [README](../README.fr.md#la-commande-better-deezer).

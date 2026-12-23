@@ -9,7 +9,8 @@
   appends a small hook to build/main.js inside that archive:
 
     on every deezer.com page load (dom-ready), read
-    %LOCALAPPDATA%\BetterDeezer\better-deezer.user.js and run it in the page.
+    %LOCALAPPDATA%\BetterDeezer\better-deezer.user.js and run it in the page;
+    when the page's Update button is clicked, run "cli.ps1 app-update".
 
   So the normal Deezer shortcut opens Deezer with the skin; there is no other
   app or launcher. If the skin file is missing, Deezer runs unchanged.
@@ -35,7 +36,8 @@
   Deezer is already patched, and never closes a running Deezer.
 
 .PARAMETER Check
-  Change nothing: output $true when Deezer is patched, $false otherwise.
+  Change nothing: output $true when Deezer has the current hook, $false otherwise
+  (not patched, or patched by an older version).
 #>
 [CmdletBinding()]
 param(
@@ -69,12 +71,50 @@ if (Test-Path $ui) { . $ui }
 if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 256KB) { Move-Item -Force $LogFile ($LogFile + '.old') }
 
 # The hook appended to build/main.js. Plain ES5, wrapped in try: if anything
-# fails, Deezer starts as if it were not there. Kept on one marked line so
-# -Remove can cut it out exactly.
+# fails, Deezer starts as if it were not there. Kept between two markers so
+# -Remove, and the upgrade from an older hook, can cut it out exactly.
+#
+# Besides loading the skin, it answers one request from the page: "update"
+# (window.__betterDeezerHost.update(), behind the Update button). The page passes
+# no argument and gets nothing but success or failure back: the hook only ever
+# starts the installed cli.ps1 with a fixed command, which installs the latest
+# release after checking its SHA-256 sums.
 $Hook = @'
-;(function(){/*better-deezer-hook*/try{var e=require("electron"),fs=require("fs"),path=require("path");var file=path.join(process.env.LOCALAPPDATA||"","BetterDeezer","better-deezer.user.js");var re=/^https:\/\/([a-z0-9-]+\.)*deezer\.com\//;e.app.on("web-contents-created",function(ev,wc){wc.on("dom-ready",function(){var url="";try{url=wc.getURL()}catch(x){}if(!re.test(url))return;fs.readFile(file,"utf8",function(err,src){if(err)return;wc.executeJavaScript(src).catch(function(){})})})})}catch(x){}})();/*/better-deezer-hook*/
+;(function(){/*better-deezer-hook*/try{
+var e=require("electron"),fs=require("fs"),path=require("path"),cp=require("child_process");
+var dir=path.join(process.env.LOCALAPPDATA||"","BetterDeezer");
+var file=path.join(dir,"better-deezer.user.js"),cli=path.join(dir,"cli.ps1");
+var ps=path.join(process.env.SystemRoot||"C:\\Windows","System32","WindowsPowerShell","v1.0","powershell.exe");
+var re=/^https:\/\/([a-z0-9-]+\.)*deezer\.com\//;
+var busy=false;
+var js=function(wc,src){return wc.executeJavaScript(src).catch(function(){})};
+var listen=function(wc){js(wc,"new Promise(function(r){window.__betterDeezerHost={update:function(){r('update')}}})").then(function(m){
+if(m!=="update"||wc.isDestroyed())return;
+if(busy){listen(wc);return}
+busy=true;
+var ended=false;
+var end=function(code){if(ended)return;ended=true;busy=false;if(wc.isDestroyed())return;listen(wc);js(wc,"window.dispatchEvent(new CustomEvent('better-deezer-update',{detail:"+(code===0?0:1)+"}))")};
+var c=cp.spawn(ps,["-NoProfile","-ExecutionPolicy","Bypass","-File",cli,"app-update"],{windowsHide:true,stdio:"ignore"});
+c.on("error",function(){end(1)});c.on("exit",end)
+}).catch(function(){busy=false})};
+e.app.on("web-contents-created",function(ev,wc){wc.on("dom-ready",function(){
+var url="";try{url=wc.getURL()}catch(x){}
+if(!re.test(url))return;
+listen(wc);
+fs.readFile(file,"utf8",function(err,src){if(err)return;js(wc,src)})
+})})
+}catch(x){}})();/*/better-deezer-hook*/
 '@
-$Hook = "`n" + $Hook.Trim()
+$Hook = "`n" + $Hook.Trim().Replace("`r`n", "`n")
+
+# main.js without our hook, whatever its version.
+function Remove-Hook {
+  param([string]$Source)
+  $start = $Source.IndexOf("`n;(function(){/*$Marker*/")
+  $end = $Source.IndexOf("/*/$Marker*/")
+  if ($start -lt 0 -or $end -lt 0) { throw 'Better Deezer hook found but not its bounds; reinstall Deezer to clean it.' }
+  return $Source.Remove($start, $end + ("/*/$Marker*/").Length - $start)
+}
 
 function Find-Deezer {
   $config = Join-Path $Root 'config.json'
@@ -214,21 +254,20 @@ try {
   $source = Get-MainSource $asar
   $patched = $source.Contains($Marker)
 
-  if ($Check) { return $patched }
+  $current = $source.Contains($Hook) # an older hook has to be replaced
+
+  if ($Check) { return $current }
 
   if ($Remove) {
     if (-not $patched) { Write-BdLog 'Deezer is not patched, nothing to remove'; return }
-    $start = $source.IndexOf("`n;(function(){/*$Marker*/")
-    $end = $source.IndexOf("/*/$Marker*/")
-    if ($start -lt 0 -or $end -lt 0) { throw 'Better Deezer hook found but not its bounds; reinstall Deezer to clean it.' }
-    $clean = $source.Remove($start, $end + ("/*/$Marker*/").Length - $start)
+    $clean = Remove-Hook $source
     $null = Stop-Deezer
     Write-Asar $asar $asarPath $clean
     Write-BdLog "hook removed from $asarPath"
     return
   }
 
-  if ($patched) { Write-BdLog "already patched: $asarPath"; return }
+  if ($current) { Write-BdLog "already patched: $asarPath"; return }
 
   if ($Quiet -and @(Get-Process -Name 'Deezer' -ErrorAction SilentlyContinue).Count -gt 0) {
     # Never close Deezer behind the user's back; the next logon will do it.
@@ -237,8 +276,10 @@ try {
   }
 
   $backup = "$asarPath.bd-backup"
+  if ($patched) { $source = Remove-Hook $source }
   $wasRunning = Stop-Deezer
-  Copy-Item -Force $asarPath $backup
+  # The backup is Deezer's own file: never one that already carries a hook.
+  if (-not $patched) { Copy-Item -Force $asarPath $backup }
   Write-Asar $asar $asarPath ($source + $Hook)
   Write-BdLog "hook added to $asarPath (backup: $backup)"
   if ($wasRunning) { Start-Process -FilePath $DeezerPath -WorkingDirectory (Split-Path -Parent $DeezerPath) }

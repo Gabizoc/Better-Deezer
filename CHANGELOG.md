@@ -4,6 +4,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- **Nouvelles versions** : une carte dans Deezer prévient quand une version est sortie. Dans l'application Windows, *Mettre à jour* l'installe après vérification des sommes SHA-256, puis recharge Deezer ; si l'installation échoue, la carte donne la commande `better-deezer update` à copier. Le userscript et l'extension chargée à la main ouvrent le bon fichier. L'extension du Chrome Web Store, que le navigateur met à jour, n'affiche rien et ne fait aucune requête.
+- *Réglages › À propos › Mises à jour* : vérifier tout de suite, ou ne plus être prévenu. La vérification demande la dernière version à GitHub, une fois par jour au plus.
+
+### Modifié
+- Application Windows : `patch.ps1` remplace le correctif posé par une version plus ancienne. La première mise à jour vers cette version ferme et rouvre Deezer.
+
 ## [1.3.2] - 2026-12-23
 
 ### Corrigé
