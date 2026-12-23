@@ -26,7 +26,6 @@ if (process.platform !== "win32" || existsSync(installed)) {
   process.exit(2);
 }
 const require = createRequire(import.meta.url);
-const asar = require("@electron/asar");
 const { chromium } = require("playwright");
 
 let failed = 0;
@@ -47,6 +46,15 @@ const ps = (file, ...args) => {
   if (r.status !== 0) console.log(r.stdout, r.stderr);
   return r;
 };
+
+// In processes of their own: @electron/asar keeps the archive open, which Windows turns into a lock.
+const asar = (...args) => {
+  const r = spawnSync(process.execPath, ["-e", args[0], ...args.slice(1)], { cwd: root, encoding: "utf8" });
+  if (r.status !== 0) throw new Error(r.stderr);
+  return r.stdout;
+};
+const pack = (from, to) => asar('require("@electron/asar").createPackage(process.argv[1], process.argv[2])', from, to);
+const mainOf = (file) => asar('process.stdout.write(require("@electron/asar").extractFile(process.argv[1], "build\\\\main.js"))', file);
 
 // ---------- The stand-in for Deezer ----------
 const work = mkdtempSync(join(tmpdir(), "bd-app-"));
@@ -73,8 +81,8 @@ app.on("window-all-closed", () => app.quit());
 `;
 writeFileSync(join(source, "build/main.js"), main);
 const archive = join(app, "resources/app.asar");
-await asar.createPackage(source, archive);
-const mainNow = () => (asar.uncacheAll(), asar.extractFile(archive, "build\\main.js").toString("utf8"));
+pack(source, archive);
+const mainNow = () => mainOf(archive);
 
 const exe = join(app, "Deezer.exe");
 const start = () => spawn(exe, [], { detached: true, stdio: "ignore" }).unref();
@@ -124,21 +132,23 @@ writeFileSync(join(release, "better-deezer.user.js"), payload);
 const oldHook = `\n;(function(){/*better-deezer-hook*/try{var old=1}catch(x){}})();/*/better-deezer-hook*/`;
 writeFileSync(join(source, "build/main.js"), main + oldHook);
 cpSync(archive, `${archive}.bd-backup`);
-await asar.createPackage(source, archive);
+pack(source, archive);
 
 const setup = ps(join(release, "setup.ps1"), "-DeezerPath", exe, "-NoLaunch");
 check("setup.ps1 succeeds", setup.status === 0);
+if (setup.status !== 0) process.exit(1);
 check("the older hook is replaced, not doubled", !mainNow().includes("var old=1") && mainNow().split("/*/better-deezer-hook*/").length === 2 && mainNow().startsWith(main));
-asar.uncacheAll();
-check("the backup is still Deezer's own file", !asar.extractFile(`${archive}.bd-backup`, "build\\main.js").toString("utf8").includes("better-deezer-hook"));
+check("the backup is still Deezer's own file", !mainOf(`${archive}.bd-backup`).includes("better-deezer-hook"));
 const patched = readFileSync(archive);
-ps(join(installed, "patch.ps1"), "-DeezerPath", exe);
-check("patching again changes nothing", readFileSync(archive).equals(patched));
+const again = ps(join(installed, "patch.ps1"), "-DeezerPath", exe);
+check("patching again changes nothing", again.status === 0 && readFileSync(archive).equals(patched));
 
 // ---------- 2. Update from the app ----------
 const cli = readFileSync(join(installed, "cli.ps1"), "utf8");
 start();
-check("the installed skin runs in the app", (await until(version)) === "0.0.1");
+const first = await until(version);
+check("the installed skin runs in the app", first === "0.0.1", first);
+if (!first) process.exit(1);
 await clickUpdate();
 const updated = await until(async () => {
   const v = await version();
