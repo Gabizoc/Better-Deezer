@@ -100,13 +100,13 @@ const inPage = async (fn, arg) => {
   }
 };
 const version = () => inPage(() => window.__betterDeezer?.version);
-/** Settings › About › Check now, then the card's Update button. */
+/** Have a newer version known to the page, then click the card's Update button. */
 const clickUpdate = async () => {
   await inPage(async () => {
     localStorage.setItem("bd:welcome", "true");
     localStorage.setItem("bd:updates:last", JSON.stringify({ at: Date.now(), version: "99.0.0" }));
-    document.getElementById("bd-welcome")?.remove();
     localStorage.removeItem("bd:updates:later");
+    setTimeout(() => location.reload()); // the card comes 5 s after a load
   });
   const clicked = await until(() =>
     inPage(() => {
