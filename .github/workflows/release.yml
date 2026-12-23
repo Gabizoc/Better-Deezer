@@ -36,7 +36,7 @@ jobs:
           mkdir -p release
           (cd dist/extension && zip -r -X ../../release/better-deezer-extension.zip .)
           cp dist/better-deezer.user.js desktop/install.ps1 release/
-          # "better-deezer update" up to 1.3.2 downloads these one by one and refuses a release
+          # "better-deezer update" up to 1.3.1 downloads these one by one and refuses a release
           # without them. Later versions only need the Windows zip: remove this line for the
           # release that follows the first one with the zip update.
           cp desktop/setup.ps1 desktop/patch.ps1 desktop/uninstall.ps1 desktop/cli.ps1 desktop/ui.ps1 release/

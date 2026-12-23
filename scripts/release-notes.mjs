@@ -39,7 +39,7 @@ const present = process.argv[2] ? readdirSync(process.argv[2]) : Object.keys(FIL
 const missing = Object.keys(FILES).filter((name) => !present.includes(name));
 if (missing.length) fail(`Missing release files: ${missing.join(", ")}`);
 const table = Object.entries(FILES).map(([name, use]) => `| \`${name}\` | ${use} |`);
-if (present.includes("setup.ps1")) table.push("| the other `.ps1` files | Nothing to download: `better-deezer update` needs them in 1.3.2 and earlier |");
+if (present.includes("setup.ps1")) table.push("| the other `.ps1` files | Nothing to download: `better-deezer update` needs them in 1.3.1 and earlier |");
 
 console.log(`${summary.trim()}
 

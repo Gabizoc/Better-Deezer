@@ -4,6 +4,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [1.3.2] - 2026-12-23
+
 ### Ajouté
 - **Nouvelles versions** : une carte dans Deezer prévient quand une version est sortie. Dans l'application Windows, *Mettre à jour* l'installe après vérification des sommes SHA-256, puis recharge Deezer ; si l'installation échoue, la carte donne la commande `better-deezer update` à copier. Le userscript et l'extension chargée à la main ouvrent le bon fichier. L'extension du Chrome Web Store, que le navigateur met à jour, n'affiche rien et ne fait aucune requête.
 - *Réglages › À propos › Mises à jour* : vérifier tout de suite, ou ne plus être prévenu. La vérification demande la dernière version à GitHub, une fois par jour au plus.
@@ -16,10 +18,6 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ### Corrigé
 - `better-deezer update` échouait (*Get-FileHash* introuvable) quand la commande était lancée depuis PowerShell 7.
 - Application Windows : l'installation s'arrêtait sur un compte Windows où aucun programme ne démarre encore à l'ouverture de session.
-
-## [1.3.2] - 2026-12-23
-
-### Corrigé
 - Application Windows : le bouton Accueil à côté de la recherche ne réagissait ni au survol ni au clic. La barre du haut sert à déplacer la fenêtre et captait la souris ; le bouton en est maintenant exclu.
 
 ## [1.3.1] — 2026-12-19
