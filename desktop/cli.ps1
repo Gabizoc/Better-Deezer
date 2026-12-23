@@ -279,6 +279,7 @@ function Invoke-BdApply {
     if ($wasRunning) { Write-BdInfo (T 'Deezer a été redémarré' 'Deezer was restarted') }
   }
   $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  if (-not (Test-Path $RunKey)) { $null = New-Item -Force -Path $RunKey }
   $null = New-ItemProperty -Force -Path $RunKey -Name 'BetterDeezer' -PropertyType String -Value ('"{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" -Quiet' -f $ps, (Join-Path $Root 'patch.ps1'))
   Write-BdOk (T 'Réapplication auto' 'Auto re-apply') (T 'à l''ouverture de session' 'at sign-in')
   Write-BdDone (T 'Ouvrez Deezer comme d''habitude.' 'Open Deezer as usual.')

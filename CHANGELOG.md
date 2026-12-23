@@ -13,6 +13,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 - Pages des versions sur GitHub : les nouveautés d'abord, puis comment mettre à jour et installer.
 - Application Windows : `patch.ps1` remplace le correctif posé par une version plus ancienne. La première mise à jour vers cette version ferme et rouvre Deezer.
 
+### Corrigé
+- Application Windows : l'installation s'arrêtait sur un compte Windows où aucun programme ne démarre encore à l'ouverture de session.
+
 ## [1.3.2] - 2026-12-23
 
 ### Corrigé

@@ -201,7 +201,9 @@ try {
   }
 
   # 7. Re-apply after Deezer updates (an update replaces app.asar): quietly at each sign-in.
-  $null = New-ItemProperty -Force -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'BetterDeezer' -PropertyType String -Value ('"{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" -Quiet' -f $PowerShellExe, $patch)
+  $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  if (-not (Test-Path $runKey)) { $null = New-Item -Force -Path $runKey } # absent from some new accounts
+  $null = New-ItemProperty -Force -Path $runKey -Name 'BetterDeezer' -PropertyType String -Value ('"{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}" -Quiet' -f $PowerShellExe, $patch)
   if (-not $Update) { Write-BdOk (T 'Réapplication auto' 'Auto re-apply') (T 'après chaque mise à jour de Deezer' 'after every Deezer update') }
 
   # 8. Settings > Apps entry (per user, no admin)
