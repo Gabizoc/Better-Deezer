@@ -9,7 +9,7 @@
 Themes, a theme Marketplace, synced lyrics, mixes made on your device, a floating player and dozens of small touches,<br>
 for the Windows app and the web player. Spicetify, for Deezer.
 
-![Version](https://img.shields.io/badge/version-1.3.1-a238ff?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.3.2-a238ff?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-Deezer_app-0078d4?style=flat-square)
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/miceabadgmpgdkfgjihkihbgeonlekbb?label=Chrome%20Web%20Store&color=4285f4&style=flat-square)](https://chromewebstore.google.com/detail/miceabadgmpgdkfgjihkihbgeonlekbb)
 ![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)
