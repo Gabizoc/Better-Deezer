@@ -253,7 +253,7 @@ node test/cdp-inject.mjs   # inject the build into the real deezer.com through D
 
 In DevTools (`F12`) on deezer.com, `__betterDeezer.health()` shows the Deezer elements found and `__betterDeezer.features()` the state of each feature. With the extension, pick the **Better Deezer** context first.
 
-**Releasing**: change `version` in `package.json`, then push a matching `vX.Y.Z` tag. The `release` workflow builds the zips, the userscript and `SHA256SUMS.txt`, and `better-deezer update` offers it right away.
+**Releasing**: change `version` in `package.json`, write the notes in [`docs/releases/X.Y.Z.md`](docs/releases/README.md), then push a matching `vX.Y.Z` tag. The `release` workflow builds the files and the release page, and `better-deezer update` offers it right away.
 
 To contribute: [CONTRIBUTING.md](CONTRIBUTING.md). [CHANGELOG.md](CHANGELOG.md) lists the versions. Security issue: [SECURITY.md](SECURITY.md).
 

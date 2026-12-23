@@ -10,7 +10,7 @@
 
   What it does (like Spicetify for Spotify: Deezer itself is patched, there is no other app):
     - copies the scripts and better-deezer.user.js to %LOCALAPPDATA%\BetterDeezer
-      (from this folder, a clone's dist\, or the latest GitHub release),
+      (from this folder; from a clone, dist\ or the latest GitHub release for the skin),
     - adds the better-deezer command (bin\better-deezer.cmd, on the user PATH),
     - runs patch.ps1, which adds a small hook to Deezer's resources\app.asar
       (Deezer is closed and restarted if it was running),
@@ -46,12 +46,15 @@ $Here = $null
 if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'patch.ps1'))) { $Here = $PSScriptRoot }
 
 function Get-BdFile {
-  # One release file into $Target: next to this script, a clone's dist\, or GitHub.
+  # One file into $Target: next to this script. Only the skin can also come from a
+  # clone's dist\ or from GitHub, where the scripts are all in better-deezer-windows.zip.
   param([string]$Name, [string]$Target)
   if ($Here -and (Test-Path (Join-Path $Here $Name))) {
     Copy-Item -Force (Join-Path $Here $Name) $Target
   } elseif ($Here -and $Name -eq 'better-deezer.user.js' -and (Test-Path (Join-Path $Here "..\dist\$Name"))) {
     Copy-Item -Force (Join-Path $Here "..\dist\$Name") $Target
+  } elseif ($Name -ne 'better-deezer.user.js') {
+    throw "$Name is missing next to setup.ps1. Unzip the whole better-deezer-windows.zip: https://github.com/$Repo/releases/latest"
   } else {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
@@ -60,12 +63,9 @@ function Get-BdFile {
   Unblock-File -Path $Target -ErrorAction SilentlyContinue
 }
 
-# The look comes from ui.ps1: next to this script, or fetched like the other files.
-$uiFile = if ($Here) { Join-Path $Here 'ui.ps1' } else { $null }
-if (-not $uiFile -or -not (Test-Path $uiFile)) {
-  $uiFile = Join-Path $env:TEMP 'BetterDeezer-ui.ps1'
-  Get-BdFile 'ui.ps1' $uiFile
-}
+# The look comes from ui.ps1, next to this script.
+$uiFile = Join-Path $env:TEMP 'BetterDeezer-ui.ps1'
+Get-BdFile 'ui.ps1' $uiFile
 . $uiFile
 
 function Find-Deezer {

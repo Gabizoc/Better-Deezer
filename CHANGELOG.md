@@ -9,6 +9,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 - *Réglages › À propos › Mises à jour* : vérifier tout de suite, ou ne plus être prévenu. La vérification demande la dernière version à GitHub, une fois par jour au plus.
 
 ### Modifié
+- Application Windows : l'installation et `better-deezer update` téléchargent un seul fichier, `better-deezer-windows.zip`, vérifié par sa somme SHA-256, au lieu de six.
+- Pages des versions sur GitHub : les nouveautés d'abord, puis comment mettre à jour et installer.
 - Application Windows : `patch.ps1` remplace le correctif posé par une version plus ancienne. La première mise à jour vers cette version ferme et rouvre Deezer.
 
 ## [1.3.2] - 2026-12-23

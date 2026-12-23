@@ -7,6 +7,7 @@
 //   3. an update that closes Deezer (new hook) still finishes
 //   4. a failed update is reported to the page, and logged
 //   5. uninstalling gives Deezer's file back
+//   6. install.ps1 alone, as "irm | iex" gets it, installs the latest GitHub release
 //
 //   npm run build && npm i --no-save electron@33 @electron/asar@3 playwright@1.48.2 && node test/windows-app.mjs
 //
@@ -173,6 +174,17 @@ await kill();
 cpSync(join(release, "patch.ps1"), join(installed, "patch.ps1"));
 ps(join(installed, "patch.ps1"), "-Remove", "-DeezerPath", exe);
 check("removing the hook gives Deezer's main.js back", mainNow() === main);
+ps(join(release, "uninstall.ps1"), "-Quiet");
+
+// ---------- 6. install.ps1 alone ----------
+const alone = join(work, "alone");
+mkdirSync(alone);
+cpSync(join(root, "desktop/install.ps1"), join(alone, "install.ps1"));
+process.env.BD_DEEZER_PATH = exe;
+ps(join(alone, "install.ps1"));
+check("install.ps1 alone installs the published release", existsSync(join(installed, "cli.ps1")) && existsSync(join(installed, "better-deezer.user.js")));
+check("and patches Deezer", mainNow().includes("better-deezer-hook"));
+await kill();
 ps(join(release, "uninstall.ps1"), "-Quiet");
 
 console.log(failed ? `\n${failed} failed` : "\nAll Windows app checks passed");

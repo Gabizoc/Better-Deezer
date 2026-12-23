@@ -7,8 +7,8 @@
     irm https://github.com/Gabizoc/Better-Deezer/releases/latest/download/install.ps1 | iex
 
   This file is plain ASCII on purpose: "irm | iex" may decode it with the wrong
-  charset. It downloads the release files to %TEMP%\BetterDeezer-setup (or uses
-  the ones next to it in an extracted release zip) and runs setup.ps1 as a real
+  charset. It downloads better-deezer-windows.zip to %TEMP%\BetterDeezer-setup (or
+  uses the files next to it in that zip, once extracted) and runs setup.ps1 as a real
   file, which does the actual install and draws the real interface.
   See setup.ps1 for what is installed.
 
@@ -17,7 +17,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $repo = 'Gabizoc/Better-Deezer'
-$files = @('setup.ps1', 'patch.ps1', 'uninstall.ps1', 'cli.ps1', 'ui.ps1', 'better-deezer.user.js')
+$package = 'better-deezer-windows.zip'
 $here = $null
 if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'setup.ps1'))) { $here = $PSScriptRoot }
 
@@ -25,17 +25,17 @@ if (-not $here) {
   if ($PSVersionTable.PSVersion.Major -lt 5) { throw 'Better Deezer needs Windows PowerShell 5.1 or later.' }
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   $here = Join-Path $env:TEMP 'BetterDeezer-setup'
+  if (Test-Path $here) { Remove-Item -Recurse -Force $here }
   $null = New-Item -ItemType Directory -Force -Path $here
+  $zip = Join-Path $here $package
   Write-Host ''
   Write-Host '  > ' -ForegroundColor Magenta -NoNewline
   Write-Host 'Better Deezer' -ForegroundColor White -NoNewline
-  Write-Host ('  downloading {0} files from GitHub...' -f $files.Count) -ForegroundColor DarkGray
+  Write-Host '  downloading from GitHub...' -ForegroundColor DarkGray
   $ProgressPreference = 'SilentlyContinue'
   $failure = $null
   try {
-    foreach ($f in $files) {
-      Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/latest/download/$f" -OutFile (Join-Path $here $f)
-    }
+    Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/latest/download/$package" -OutFile $zip
   } catch { $failure = $_.Exception.Message }
 
   # If the direct download fails (proxy, blocked github.com, an error that Windows
@@ -43,10 +43,15 @@ if (-not $here) {
   # often still fetch the release.
   if ($failure -and (Get-Command gh -ErrorAction SilentlyContinue)) {
     Write-Host '    trying GitHub CLI (gh)...' -ForegroundColor DarkGray
-    $patterns = @(); foreach ($f in $files) { $patterns += @('--pattern', $f) }
-    & gh release download --repo $repo --dir $here --clobber @patterns 2>$null
-    $missing = @($files | Where-Object { -not (Test-Path (Join-Path $here $_)) })
-    if ($LASTEXITCODE -eq 0 -and $missing.Count -eq 0) { $failure = $null }
+    & gh release download --repo $repo --dir $here --clobber --pattern $package 2>$null
+    if ($LASTEXITCODE -eq 0 -and (Test-Path $zip)) { $failure = $null }
+  }
+
+  if (-not $failure) {
+    try {
+      Expand-Archive -Path $zip -DestinationPath $here -Force
+      Get-ChildItem $here | Unblock-File
+    } catch { $failure = $_.Exception.Message }
   }
 
   if ($failure) {

@@ -57,7 +57,7 @@ BD.updates = {
       if (!version) throw new Error("unexpected answer");
       // A release is published before its files are all uploaded: wait for the last one.
       const files = (release.assets || []).map((a) => a.name);
-      if (!files.includes("SHA256SUMS.txt") || !files.includes("better-deezer.user.js")) throw new Error("release still uploading");
+      if (!["SHA256SUMS.txt", "better-deezer.user.js", "better-deezer-windows.zip"].every((f) => files.includes(f))) throw new Error("release still uploading");
       BD.settings.set("updates:last", { at: Date.now(), version });
     } finally {
       clearTimeout(timer);

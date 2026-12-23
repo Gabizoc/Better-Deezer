@@ -121,7 +121,7 @@ await context.route(/(musicbrainz\.org|listenbrainz\.org)/, (route) => {
 });
 // api.github.com (new version check, test/updates.mjs): nothing newer here.
 await context.route("https://api.github.com/**", (route) =>
-  route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ tag_name: "v0.0.1", assets: [{ name: "SHA256SUMS.txt" }, { name: "better-deezer.user.js" }] }) })
+  route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ tag_name: "v0.0.1", assets: [{ name: "SHA256SUMS.txt" }, { name: "better-deezer.user.js" }, { name: "better-deezer-windows.zip" }] }) })
 );
 const page = await context.newPage();
 const errors = [];

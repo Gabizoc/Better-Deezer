@@ -36,6 +36,7 @@ $installed = Join-Path $env:LOCALAPPDATA 'BetterDeezer'
 if (-not (Test-Path (Join-Path $Here 'config.json')) -and (Test-Path (Join-Path $installed 'config.json'))) { $Root = $installed }
 
 $Repo = 'Gabizoc/Better-Deezer'
+$Package = 'better-deezer-windows.zip' # the one release file an update needs, and what it must hold:
 $Required = @('setup.ps1', 'patch.ps1', 'uninstall.ps1', 'cli.ps1', 'ui.ps1', 'better-deezer.user.js')
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $Options = @($args | ForEach-Object { "$_".ToLowerInvariant() })
@@ -116,38 +117,38 @@ function Get-BdLatest {
   throw (T 'Impossible de joindre les versions sur GitHub. Vérifiez votre connexion et réessayez dans quelques minutes (GitHub limite les requêtes anonymes), ou connectez GitHub CLI (gh auth login).' 'Cannot reach the releases on GitHub. Check your connection and try again in a few minutes (GitHub rate-limits anonymous calls), or sign in to GitHub CLI (gh auth login).')
 }
 
+# Download the release's Windows zip into $Dir and unpack it there. $true when it matches
+# SHA256SUMS.txt (sha256sum format: "<hash>  <name>"), $false when the release lists no sum.
 function Save-BdRelease {
   param($Release, [string]$Dir)
-  $missing = @($Required | Where-Object { -not $Release.Assets.ContainsKey($_) })
-  if ($missing.Count) {
-    throw ((T 'La version {0} ne contient pas {1} : trop ancienne pour la commande update. Réinstallez depuis la page des versions.' 'Release {0} has no {1}: too old for the update command. Reinstall from the releases page.') -f $Release.Tag, ($missing -join ', '))
-  }
-  $names = @($Required)
+  $tooOld = (T 'La version {0} ne contient pas {1} : trop ancienne pour la commande update. Réinstallez depuis la page des versions.' 'Release {0} has no {1}: too old for the update command. Reinstall from the releases page.')
+  if (-not $Release.Assets.ContainsKey($Package)) { throw ($tooOld -f $Release.Tag, $Package) }
+  $names = @($Package)
   if ($Release.Assets.ContainsKey('SHA256SUMS.txt')) { $names += 'SHA256SUMS.txt' }
+  $ProgressPreference = 'SilentlyContinue'
   if ($Release.Source -eq 'gh') {
     $patterns = @($names | ForEach-Object { @('-p', $_) })
     & gh release download $Release.Tag --repo $Repo -D $Dir --clobber @patterns 2>$null
     if ($LASTEXITCODE -ne 0) { throw (T 'Le téléchargement avec gh a échoué.' 'Download with gh failed.') }
   } else {
-    $ProgressPreference = 'SilentlyContinue'
     foreach ($n in $names) { Invoke-WebRequest -UseBasicParsing -Uri $Release.Assets[$n] -OutFile (Join-Path $Dir $n) }
   }
-  foreach ($n in $names) { Unblock-File -Path (Join-Path $Dir $n) -ErrorAction SilentlyContinue }
 
-  # Integrity: every file against SHA256SUMS.txt (sha256sum format: "<hash>  <name>").
+  $zip = Join-Path $Dir $Package
   $sums = Join-Path $Dir 'SHA256SUMS.txt'
+  $expected = $null
   if (Test-Path $sums) {
-    $expected = @{}
-    foreach ($line in Get-Content $sums) { if ($line -match '^([0-9a-f]{64})\s+\*?(.+)$') { $expected[$Matches[2].Trim()] = $Matches[1] } }
-    $unlisted = @($Required | Where-Object { -not $expected.ContainsKey($_) })
-    foreach ($n in $Required) {
-      if ($expected.ContainsKey($n) -and (Get-FileHash -Algorithm SHA256 (Join-Path $Dir $n)).Hash.ToLowerInvariant() -ne $expected[$n]) {
-        throw ((T 'Fichier corrompu : {0} (somme SHA-256 différente). Rien n''a été installé.' 'Corrupted file: {0} (SHA-256 mismatch). Nothing was installed.') -f $n)
-      }
-    }
-    return $unlisted.Count -eq 0
+    foreach ($line in Get-Content $sums) { if ($line -match '^([0-9a-f]{64})\s+\*?(.+)$' -and $Matches[2].Trim() -eq $Package) { $expected = $Matches[1] } }
   }
-  return $false
+  if ($expected -and (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant() -ne $expected) {
+    throw ((T 'Fichier corrompu : {0} (somme SHA-256 différente). Rien n''a été installé.' 'Corrupted file: {0} (SHA-256 mismatch). Nothing was installed.') -f $Package)
+  }
+
+  Expand-Archive -Path $zip -DestinationPath $Dir -Force
+  $missing = @($Required | Where-Object { -not (Test-Path (Join-Path $Dir $_)) })
+  if ($missing.Count) { throw ($tooOld -f $Release.Tag, ($missing -join ', ')) }
+  foreach ($n in $Required) { Unblock-File -Path (Join-Path $Dir $n) -ErrorAction SilentlyContinue }
+  return [bool]$expected
 }
 
 # ---------- commands ----------
@@ -234,9 +235,9 @@ function Invoke-BdUpdate {
   $null = New-Item -ItemType Directory -Force -Path $dir
   Write-BdStep (T 'Téléchargement' 'Downloading')
   $verified = Save-BdRelease $latest $dir
-  if ($verified) { Write-BdOk (T 'Fichiers téléchargés' 'Files downloaded') (T 'sommes SHA-256 vérifiées' 'SHA-256 checked') }
-  else { Write-BdWarn (T 'Fichiers téléchargés' 'Files downloaded') (T 'sommes SHA-256 absentes ou incomplètes' 'SHA-256 sums missing or incomplete') }
-  if ($InApp -and -not $verified) { throw (T 'Sommes SHA-256 absentes ou incomplètes. Rien n''a été installé.' 'SHA-256 sums missing or incomplete. Nothing was installed.') }
+  if ($verified) { Write-BdOk (T 'Fichiers téléchargés' 'Files downloaded') (T 'somme SHA-256 vérifiée' 'SHA-256 checked') }
+  else { Write-BdWarn (T 'Fichiers téléchargés' 'Files downloaded') (T 'somme SHA-256 absente' 'SHA-256 sum missing') }
+  if ($InApp -and -not $verified) { throw (T 'Somme SHA-256 absente. Rien n''a été installé.' 'SHA-256 sum missing. Nothing was installed.') }
 
   $wasRunning = Test-BdDeezerRunning
   $null = & (Join-Path $dir 'setup.ps1') -Update -NoLaunch

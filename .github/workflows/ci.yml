@@ -23,6 +23,8 @@ jobs:
         run: |
           node --check dist/extension/better-deezer.js
           node --check dist/better-deezer.user.js
+      - name: Release notes of this version
+        run: node scripts/release-notes.mjs
       - name: Unit tests
         run: |
           node test/playlist-sort-unit.mjs

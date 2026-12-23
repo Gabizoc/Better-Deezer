@@ -21,7 +21,7 @@ const check = (name, ok, detail = "") => {
 };
 
 const browser = await chromium.launch();
-const files = [{ name: "SHA256SUMS.txt" }, { name: "better-deezer.user.js" }];
+const files = ["SHA256SUMS.txt", "better-deezer.user.js", "better-deezer-windows.zip"].map((name) => ({ name }));
 const HOST = "window.__betterDeezerHost = { update() { (window.__asked = (window.__asked || 0) + 1); } };";
 
 /** A page with Better Deezer started, and a fake GitHub. `before`: script run before it. */
@@ -139,6 +139,7 @@ for (const [name, options] of [
   ["same version", { release: { tag_name: `v${version}`, assets: files } }],
   ["older version", { release: { tag_name: "v1.0.0", assets: files } }],
   ["release still uploading", { release: { tag_name: "v99.0.0", assets: [] } }],
+  ["Windows zip not uploaded yet", { release: { tag_name: "v99.0.0", assets: files.slice(0, 2) } }],
   ["odd tag", { release: { tag_name: 'v99"><img src=x>', assets: files } }],
   ["GitHub down", { status: 500 }]
 ]) {

@@ -35,31 +35,20 @@ jobs:
         run: |
           mkdir -p release
           (cd dist/extension && zip -r -X ../../release/better-deezer-extension.zip .)
-          cp dist/better-deezer.user.js release/
-          cp desktop/install.ps1 desktop/setup.ps1 desktop/patch.ps1 desktop/uninstall.ps1 desktop/cli.ps1 desktop/ui.ps1 release/
+          cp dist/better-deezer.user.js desktop/install.ps1 release/
+          # "better-deezer update" up to 1.3.2 downloads these one by one and refuses a release
+          # without them. Later versions only need the Windows zip: remove this line for the
+          # release that follows the first one with the zip update.
+          cp desktop/setup.ps1 desktop/patch.ps1 desktop/uninstall.ps1 desktop/cli.ps1 desktop/ui.ps1 release/
           mkdir -p windows && cp desktop/*.ps1 dist/better-deezer.user.js windows/
           (cd windows && zip -r -X ../release/better-deezer-windows.zip .)
           (cd release && sha256sum * > SHA256SUMS.txt)
           ls -la release
+          node scripts/release-notes.mjs release > notes.md
 
       - name: Publish the GitHub release
         uses: softprops/action-gh-release@v2
         with:
           name: Better Deezer ${{ github.ref_name }}
-          generate_release_notes: true
           files: release/*
-          body: |
-            ### Windows (Deezer app)
-            In PowerShell: `irm https://github.com/Gabizoc/Better-Deezer/releases/latest/download/install.ps1 | iex`
-            Or unzip `better-deezer-windows.zip` and run `install.ps1`.
-            Already installed: `better-deezer update`.
-
-            ### Browser
-            Chrome Web Store: https://chromewebstore.google.com/detail/miceabadgmpgdkfgjihkihbgeonlekbb
-            Or unzip `better-deezer-extension.zip`, then load the folder as an unpacked extension
-            (chrome://extensions, Developer mode, "Load unpacked").
-
-            ### Userscript
-            Open `better-deezer.user.js` with Violentmonkey or Tampermonkey.
-
-            Check the files against `SHA256SUMS.txt`. Help: [Troubleshooting](https://github.com/Gabizoc/Better-Deezer/blob/HEAD/docs/troubleshooting.md).
+          body_path: notes.md
