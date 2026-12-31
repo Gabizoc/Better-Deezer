@@ -4,6 +4,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+## [1.4.0] - 2027-01-01
+
 ### Ajouté
 - **Drop planifié** (module) : le drop d'un titre tombe pile à l'heure choisie, par exemple minuit. Un bouton dans la barre de lecture ouvre le panneau : choisir le titre en cours, marquer le drop à l'oreille (ou partir de l'estimation faite d'après les paroles), le placer au curseur ou le taper, régler l'heure, qui reste modifiable. D'ici là, les titres de la file s'enchaînent en fondu et sont écourtés si besoin. Chaque drop réglé est enregistré et se reprend dans la liste *Drops enregistrés*. *Planifier le drop* est aussi dans les menus « ⋯ » des titres, albums, playlists, artistes et du lecteur ; pour un album, une playlist ou un artiste, le panneau demande quel titre. Une carte présente la fonction une seule fois.
 - **Décompte en plein écran** : dans la vue En écoute (avec la pochette floutée conservée en fond), un décompte animé s'affiche en bas à droite dès qu'un drop est planifié ; seuls les chiffres qui changent glissent. La croix de fermeture et le curseur se masquent après 2,5 s sans mouvement sur ordinateur. La vue s'ouvre seule pour la dernière minute, compte les 15 dernières secondes en grand (montée en puissance à partir de 10 s, accent or sur 3-2-1), puis fête l'heure avec feux d'artifice, flash doré et confettis aux couleurs festives (« Bonne année » au Nouvel An) toujours sur la pochette en fond. Il marche avec tous les titres, et aussi sans drop : la musique n'est alors pas touchée.
@@ -148,7 +150,8 @@ Première version publique.
 - Menus, notifications, modales et toasts restylés ; réglages Better Deezer (`Ctrl ,`) ; carte de bienvenue au premier lancement.
 - Extension Chrome / Edge, userscript et installation Windows en une ligne.
 
-[Non publié]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.2...HEAD
+[Non publié]: https://github.com/Gabizoc/Better-Deezer/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Gabizoc/Better-Deezer/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Gabizoc/Better-Deezer/compare/v1.2.0...v1.3.0
