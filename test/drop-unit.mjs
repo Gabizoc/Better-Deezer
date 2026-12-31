@@ -48,9 +48,10 @@ check("no guess without a clue", f.guess([L(10, "a", 15), L(20, "b", 25)], 200) 
 // ---------- countdown on screen ----------
 const C = B.dropCount;
 const ny = new Date(2027, 0, 1).getTime();
-check("New Year's midnight wishes a happy new year", C.finale(ny, true).kicker === "Happy New Year" && C.finale(ny, false).main === "2027");
-check("any other time has a neutral finale", C.finale(evening, true).main === "Drop!" && C.finale(evening, false).main === "It's time!");
-check("stages", [61, 60, 10, 0.2, 0, -13, -14].map((s) => C.stage(ny, ny - s * 1000)).map((x) => x.name + x.left).join() === "far61,open60,last10,last1,finale0,finale0,idle0");
+check("New Year's midnight wishes a happy new year", C.finale(ny, true).kicker === "Happy New Year" && C.finale(ny, false).main === "2027" && C.finale(ny, false).newYear === 2027);
+check("any other time has a neutral finale", C.finale(evening, true).main === "Drop!" && C.finale(evening, false).main === "It's time!" && C.finale(evening, false).newYear === 0);
+check("corner clock keeps fixed digit widths", C.clock(59) === "00:59" && C.clock(3605) === "1:00:05" && C.clock(0) === "00:00");
+check("stages", [61, 60, 16, 15, 10, 0.2, 0, -13, -14].map((s) => C.stage(ny, ny - s * 1000)).map((x) => x.name + x.left).join() === "far61,open60,open16,last15,last10,last1,finale0,finale0,idle0");
 
 // ---------- whole runs ----------
 async function play({ drop, inMs, queue, target = "9", position = 0, saveVolume = 0.6, then }) {

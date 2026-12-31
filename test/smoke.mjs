@@ -728,20 +728,24 @@ check("scheduled drop: cancel", await $eval(() => localStorage.getItem("bd:drop:
 await $eval(() => { for (const k of ["bd:drop:time", "bd:drop:armed", "bd:drop:marks"]) localStorage.removeItem(k); });
 
 // Countdown alone (no track, no drop): the view opens by itself, counts, celebrates, then steps back.
-await $eval(() => { __betterDeezer.theme("dark"); localStorage.setItem("bd:drop:armed", JSON.stringify({ drop: null, at: Date.now() + 14000 })); });
+await $eval(() => { __betterDeezer.theme("dark"); localStorage.setItem("bd:drop:armed", JSON.stringify({ drop: null, at: Date.now() + 19000 })); });
 await page.reload();
 await page.waitForSelector('#bd-np[data-count="open"]');
 check("countdown: Now playing opens by itself for the last minute", true);
 await page.waitForTimeout(900);
 await shot("count-open");
-check("countdown: the view is left as it is before the last ten seconds", await $eval(() => document.querySelector(".bd-count").innerText.trim() === "" && getComputedStyle(document.querySelector(".bd-np-grid")).opacity === "1"));
+check("countdown: corner countdown is shown in the bottom right while the view stays visible", await $eval(() => {
+  const corner = document.querySelector(".bd-count-corner");
+  const bg = document.querySelector(".bd-np-bg");
+  return !!corner && getComputedStyle(corner).opacity === "1" && document.querySelectorAll(".bd-count-digit").length >= 4 && getComputedStyle(document.querySelector(".bd-np-grid")).opacity === "1" && Number(getComputedStyle(bg).opacity) > 0;
+}));
 await page.waitForSelector('#bd-np[data-count="last"]');
 await page.waitForTimeout(900);
 await shot("count-last");
 await page.waitForSelector('#bd-np[data-count="finale"]', { timeout: 12000 });
 await page.waitForTimeout(1300);
 await shot("count-finale");
-check("countdown: finale with confetti, schedule over", await $eval(() => document.querySelector(".bd-count-main").textContent.length > 3 && document.querySelector(".bd-count-confetti").width > 300 && localStorage.getItem("bd:drop:armed") === "null"));
+check("countdown: finale with confetti and blurred cover background, schedule over", await $eval(() => document.querySelector(".bd-count-main").textContent.length > 3 && document.querySelector(".bd-count-confetti").width > 300 && Number(getComputedStyle(document.querySelector(".bd-np-bg")).opacity) >= 0.45 && localStorage.getItem("bd:drop:armed") === "null"));
 await page.waitForSelector("#bd-np:not([data-count])", { timeout: 16000 });
 await $eval(() => __betterDeezer.theme("system"));
 check("countdown: the view comes back afterwards", (await css(".bd-np-grid", "pointerEvents")) !== "none");

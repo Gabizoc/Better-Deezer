@@ -67,8 +67,25 @@ BD.feature({
     if (this.state) {
       const track = this.track();
       if (track && track.key !== this.state.track?.key) this.load(track);
+      else if (track && track.cover && track.cover !== this.state.track?.cover) this.setCover(track);
       this.syncTransport();
     }
+  },
+
+  setCover(track) {
+    const s = this.state;
+    if (!s || !track.cover) return;
+    s.track.cover = track.cover;
+    s.track.rawCover = track.rawCover;
+    const apply = (img) => {
+      if (!img) return;
+      img.onerror = () => {
+        if (track.rawCover && img.src !== track.rawCover) img.src = track.rawCover;
+      };
+      img.src = track.cover;
+    };
+    apply(s.cover);
+    apply(s.bg.firstChild);
   },
 
   // ---------- current track, from the player bar ----------
@@ -83,10 +100,13 @@ BD.feature({
     const names = sub ? [...sub.querySelectorAll("a")].map((a) => a.textContent.trim()).filter(Boolean) : [];
     const artist = names.length > 1 ? names.join(", ") : (sub?.textContent || "").replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ").trim();
     const img = BD.q('[data-testid="item_cover"] img', dock);
-    const cover = img?.currentSrc || img?.src || "";
+    const rawCover = img?.currentSrc || img?.src || "";
+    // Ignore Deezer's empty/placeholder image so we pick up the real cover as soon as it loads.
+    const isReal = rawCover && !/^data:/.test(rawCover) && !/d41d8cd98f00b204e9800998ecf8427e/.test(rawCover);
+    const cover = isReal ? rawCover.replace(/\/\d+x\d+-/, "/1000x1000-") : "";
     const input = BD.anchors.progressInput();
     const duration = Number(input?.max) || 0;
-    return { title, artist, cover: cover.replace(/\/\d+x\d+-/, "/1000x1000-"), duration, key: `${title}|${artist}` };
+    return { title, artist, cover, rawCover: isReal ? rawCover : "", duration, key: `${title}|${artist}` };
   },
 
   isPlaying() {
@@ -447,7 +467,19 @@ BD.feature({
     );
     document.body.append(root);
     document.documentElement.setAttribute("data-bd-np", "open");
-    this.state = { root, bg, cover, title, artist, elapsed, total, bar, lyricsBox, lyricsList, status, playBtn, likeBtn, lines: [], current: -1, lastValue: -1, lastAt: 0, track: null };
+    const state = { root, bg, cover, title, artist, elapsed, total, bar, lyricsBox, lyricsList, status, playBtn, likeBtn, lines: [], current: -1, lastValue: -1, lastAt: 0, track: null, idleTimer: null };
+    const wake = () => {
+      root.removeAttribute("data-idle");
+      clearTimeout(state.idleTimer);
+      state.idleTimer = setTimeout(() => {
+        if (this.state === state && !root.querySelector(".bd-np-close:hover")) root.setAttribute("data-idle", "true");
+      }, 2500);
+    };
+    root.addEventListener("pointermove", wake, { passive: true });
+    root.addEventListener("pointerdown", wake, { passive: true });
+    state.wake = wake;
+    this.state = state;
+    wake();
     if (track) this.load(track);
     else title.textContent = BD.t("Rien en lecture", "Nothing playing");
     this.syncTransport();
@@ -459,6 +491,7 @@ BD.feature({
     const s = this.state;
     if (!s) return;
     cancelAnimationFrame(s.frame);
+    clearTimeout(s.idleTimer);
     s.root.setAttribute("data-closing", "true");
     document.documentElement.removeAttribute("data-bd-np");
     setTimeout(() => s.root.remove(), 220);
@@ -495,10 +528,7 @@ BD.feature({
     // French spacing: keep "?", "!", ":" and ";" on the same line as the word before.
     s.title.textContent = track.title.replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
     s.artist.textContent = track.artist;
-    if (track.cover) {
-      s.cover.src = track.cover;
-      s.bg.firstChild.src = track.cover;
-    }
+    if (track.cover) this.setCover(track);
     s.total.textContent = this.fmt(track.duration);
     s.lines = [];
     s.current = -1;

@@ -87,6 +87,20 @@ html[data-bd-theme="light"] .bd-np-bg {
   background: color-mix(in srgb, var(--bd-surface-2) 70%, transparent);
   color: var(--bd-text);
   cursor: pointer;
+  transition: opacity 240ms cubic-bezier(0.23, 1, 0.32, 1), background-color var(--bd-t-fast) var(--bd-ease);
+}
+
+/* Hide cursor and close button after a short pause without pointer movement. */
+@media (hover: hover) and (pointer: fine) {
+  #bd-np[data-idle="true"],
+  #bd-np[data-idle="true"] * {
+    cursor: none !important;
+  }
+
+  #bd-np[data-idle="true"] .bd-np-close:not(:hover, :focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .bd-np-close:hover {
@@ -1086,6 +1100,7 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   font-weight: 700;
   font-size: clamp(22px, 4vw, 56px);
   line-height: 1.1;
+  text-shadow: 0 2px 24px color-mix(in srgb, var(--bd-bg) 60%, transparent);
 }
 
 .bd-count-main {
@@ -1095,13 +1110,158 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
   line-height: 1;
+  text-shadow: 0 4px 36px color-mix(in srgb, var(--bd-bg) 60%, transparent);
+}
+
+/* Bottom-right corner countdown (far / open): keeps the album cover, lyrics and theme accent. */
+.bd-count-corner {
+  position: absolute;
+  right: clamp(20px, 3vw, 44px);
+  bottom: clamp(20px, 3.5vh, 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 12px 18px 10px;
+  border: 1px solid color-mix(in srgb, var(--bd-line-strong) 80%, transparent);
+  border-radius: var(--bd-r-card);
+  background: color-mix(in srgb, var(--bd-surface-1) 66%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: var(--bd-shadow-dock);
+  color: var(--bd-text);
+  text-align: right;
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1), transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+#bd-np:is([data-count="far"], [data-count="open"]) .bd-count-corner {
+  opacity: 1;
+  transform: none;
+}
+
+.bd-count-label {
+  color: var(--bd-text-2);
+  font: 700 12px/1.2 var(--bd-font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#bd-np[data-newyear="true"] .bd-count-label {
+  color: var(--bd-accent-text);
+}
+
+.bd-count-clock {
+  display: inline-flex;
+  align-items: center;
+  font: 800 clamp(28px, 3.4vw, 44px) / 1.15 var(--bd-font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.bd-count-digit {
+  position: relative;
+  display: inline-grid;
+  overflow: hidden;
+  min-width: 0.62em;
+  height: 1.15em;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.bd-count-digit span {
+  grid-area: 1 / 1;
+}
+
+.bd-count-prev {
+  opacity: 0;
+}
+
+.bd-count-curr {
+  opacity: 1;
+}
+
+.bd-count-digit[data-roll="true"] .bd-count-prev {
+  animation: bd-digit-out 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.bd-count-digit[data-roll="true"] .bd-count-curr {
+  animation: bd-digit-in 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.bd-count-sep {
+  display: inline-block;
+  padding: 0 0.04em;
+  color: var(--bd-text-2);
+  transform: translateY(-0.04em);
+}
+
+@keyframes bd-digit-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-85%);
+  }
+}
+
+@keyframes bd-digit-in {
+  from {
+    opacity: 0;
+    transform: translateY(85%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bd-digit-fade {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Keep the blurred album cover clearly visible behind the countdown and finale. */
+#bd-np:is([data-count="last"], [data-count="finale"]) .bd-np-bg {
+  opacity: 0.72;
+}
+
+html[data-bd-theme="light"] #bd-np:is([data-count="last"], [data-count="finale"]) .bd-np-bg {
+  opacity: 0.48;
+}
+
+.bd-np-bg {
+  transition: opacity 600ms var(--bd-ease);
+}
+
+/* Cover background breathes gently on every beat; intensifies from 10 s and peaks on 3-2-1. */
+#bd-np[data-count="last"][data-pulse="true"] .bd-np-bg {
+  animation: bd-np-bg-beat-soft 900ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+#bd-np[data-count="last"][data-intense="true"][data-pulse="true"] .bd-np-bg {
+  animation: bd-np-bg-beat 900ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+#bd-np[data-count="last"][data-urgent="true"][data-pulse="true"] .bd-np-bg {
+  animation: bd-np-bg-beat-hard 900ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+#bd-np[data-count="finale"][data-pulse="true"] .bd-np-bg {
+  animation: bd-np-bg-drop 1400ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 .bd-np-grid {
   transition: opacity 600ms var(--bd-ease), filter 600ms var(--bd-ease), transform 600ms var(--bd-ease);
 }
 
-/* Last ten seconds: the cover and the lyrics step back behind the digits. */
+/* Last 15 seconds: the cover and the lyrics step back behind the digits. */
 #bd-np[data-count="last"] .bd-np-grid {
   opacity: 0.14;
   filter: blur(14px);
@@ -1114,13 +1274,47 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   pointer-events: none;
 }
 
+/* 15 to 11: calm, clean entry into the final countdown. */
 #bd-np[data-count="last"] .bd-count-main {
-  font-size: clamp(160px, 62vmin, 760px);
+  color: #fffaf0;
+  font-size: clamp(140px, 52vmin, 640px);
+  text-shadow: 0 8px 40px rgba(0, 0, 0, 0.62);
+}
+
+/* 10 to 4: larger digits, warmer halo, double shockwave intensifies. */
+#bd-np[data-count="last"][data-intense="true"] .bd-count-main {
+  font-size: clamp(160px, 64vmin, 780px);
+  text-shadow:
+    0 0 42px rgba(255, 209, 102, 0.4),
+    0 8px 48px rgba(0, 0, 0, 0.68);
+}
+
+/* Final 3 seconds (3, 2, 1): festive gold and warm amber glow raise the stakes. */
+#bd-np[data-count="last"][data-urgent="true"] .bd-count-main {
+  color: #ffd166;
+  font-size: clamp(176px, 70vmin, 840px);
+  text-shadow:
+    0 0 72px rgba(255, 159, 28, 0.78),
+    0 8px 44px rgba(0, 0, 0, 0.74);
+}
+
+#bd-np[data-count="finale"] .bd-count-kicker {
+  color: #fffaf0;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: clamp(22px, 3.2vw, 46px);
+  text-shadow:
+    0 0 32px rgba(255, 93, 115, 0.48),
+    0 4px 28px rgba(0, 0, 0, 0.78);
 }
 
 #bd-np[data-count="finale"] .bd-count-main {
-  margin-top: 0.05em;
-  color: var(--bd-accent-text);
+  margin-top: 0.06em;
+  color: #ffd166;
+  text-shadow:
+    0 0 76px rgba(255, 159, 28, 0.78),
+    0 0 28px rgba(255, 209, 102, 0.55),
+    0 8px 48px rgba(0, 0, 0, 0.74);
 }
 
 #bd-np .bd-count-main[data-long="true"] {
@@ -1128,15 +1322,33 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   white-space: nowrap;
 }
 
-/* One beat a second: the digit lands, holds, then flies off as a ring opens. */
+/* Soft champagne gold flash veil on midnight impact. */
+.bd-count-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffd166;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#bd-np[data-count="finale"] .bd-count-flash[data-beat="true"] {
+  animation: bd-count-flash 900ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+/* One beat a second: the digit slams in, holds steady, then pulls back into the next. */
 #bd-np[data-count="last"] .bd-count-main[data-beat="true"] {
   animation: bd-count-beat 1000ms linear both;
 }
 
-#bd-np[data-count="finale"] .bd-count-main[data-beat="true"] {
-  animation: bd-count-land 700ms var(--bd-ease) both;
+#bd-np[data-count="finale"] .bd-count-kicker[data-beat="true"] {
+  animation: bd-count-kicker 760ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
+#bd-np[data-count="finale"] .bd-count-main[data-beat="true"] {
+  animation: bd-count-land 900ms cubic-bezier(0.2, 1.28, 0.35, 1) 110ms both, bd-count-glow 2600ms ease-in-out 1050ms infinite;
+}
+
+/* Double concentric festive shockwave rings (calm 15..11, stronger 10..4, intense 3..1). */
 .bd-count-ring {
   position: absolute;
   top: 50%;
@@ -1145,60 +1357,222 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   height: 60vmin;
   margin: -30vmin 0 0 -30vmin;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 6px var(--bd-accent);
+  box-shadow: inset 0 0 0 3px rgba(255, 209, 102, 0.55);
   opacity: 0;
 }
 
-.bd-count-ring[data-beat="true"] {
-  animation: bd-count-ring 1000ms cubic-bezier(0.1, 0.7, 0.3, 1) both;
+.bd-count-ring-2 {
+  box-shadow:
+    inset 0 0 0 2px #ff5d73,
+    0 0 26px rgba(255, 93, 115, 0.42);
+}
+
+#bd-np[data-count="last"][data-intense="true"] .bd-count-ring {
+  box-shadow:
+    inset 0 0 0 6px #ffd166,
+    0 0 40px rgba(255, 159, 28, 0.52);
+}
+
+#bd-np[data-count="last"] .bd-count-ring[data-beat="true"] {
+  animation: bd-count-ring 980ms cubic-bezier(0.16, 0.84, 0.32, 1) both;
+}
+
+#bd-np[data-count="last"][data-intense="true"] .bd-count-ring-2[data-beat="true"] {
+  animation: bd-count-ring-2 1000ms cubic-bezier(0.16, 0.84, 0.32, 1) 110ms both;
+}
+
+#bd-np[data-count="last"][data-urgent="true"] .bd-count-ring {
+  box-shadow:
+    inset 0 0 0 11px #ffd166,
+    0 0 68px rgba(255, 159, 28, 0.84);
+}
+
+#bd-np[data-count="finale"] .bd-count-ring[data-beat="true"] {
+  animation: bd-count-ring-finale 1500ms cubic-bezier(0.16, 0.84, 0.32, 1) both;
+}
+
+#bd-np[data-count="finale"] .bd-count-ring-2[data-beat="true"] {
+  animation: bd-count-ring-finale 1800ms cubic-bezier(0.16, 0.84, 0.32, 1) 160ms both;
+}
+
+@keyframes bd-np-bg-beat-soft {
+  0% {
+    transform: scale(1.035);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bd-np-bg-beat {
+  0% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bd-np-bg-beat-hard {
+  0% {
+    transform: scale(1.11);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bd-np-bg-drop {
+  0% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bd-count-flash {
+  0% {
+    opacity: 0.32;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 @keyframes bd-count-beat {
   0% {
     opacity: 0;
-    transform: scale(1.9) rotate(-8deg);
-    animation-timing-function: cubic-bezier(0.2, 1.3, 0.4, 1);
+    transform: scale(1.52) rotate(-3deg);
+    animation-timing-function: cubic-bezier(0.2, 1.28, 0.35, 1);
   }
-  28% {
+  24% {
     opacity: 1;
-    transform: none;
+    transform: scale(1) rotate(0deg);
   }
   78% {
     opacity: 1;
-    transform: none;
-    animation-timing-function: ease-in;
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
   }
   100% {
     opacity: 0;
-    transform: scale(0.55);
+    transform: scale(0.76) translateY(-4%);
+  }
+}
+
+@keyframes bd-count-kicker {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
 @keyframes bd-count-land {
   from {
     opacity: 0;
-    transform: scale(1.6);
+    transform: scale(1.55) translateY(6%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bd-count-glow {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
   }
 }
 
 @keyframes bd-count-ring {
   from {
-    opacity: 0.9;
-    transform: scale(0.55);
+    opacity: 0.92;
+    transform: scale(0.52);
   }
   to {
     opacity: 0;
-    transform: scale(2.2);
+    transform: scale(2.1);
+  }
+}
+
+@keyframes bd-count-ring-2 {
+  from {
+    opacity: 0.65;
+    transform: scale(0.42);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.55);
+  }
+}
+
+@keyframes bd-count-ring-finale {
+  from {
+    opacity: 0.95;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
+@media (max-width: 860px) {
+  .bd-count-corner {
+    right: 16px;
+    bottom: 16px;
+    padding: 8px 12px 7px;
+  }
+
+  .bd-count-clock {
+    font-size: clamp(22px, 6vw, 32px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #bd-np[data-count] .bd-count-main[data-beat="true"],
-  .bd-count-ring[data-beat="true"] {
+  #bd-np[data-count] .bd-count-kicker[data-beat="true"] {
+    animation: bd-digit-fade 220ms ease both;
+  }
+
+  .bd-count-ring[data-beat="true"],
+  .bd-count-ring-2[data-beat="true"],
+  .bd-count-flash[data-beat="true"],
+  #bd-np[data-pulse="true"] .bd-np-bg {
     animation: none;
   }
 
-  #bd-np .bd-np-grid {
+  .bd-count-flash,
+  .bd-count-ring,
+  .bd-count-ring-2 {
+    display: none;
+  }
+
+  .bd-count-digit[data-roll="true"] .bd-count-prev {
+    animation: none;
+    opacity: 0;
+  }
+
+  .bd-count-digit[data-roll="true"] .bd-count-curr {
+    animation: bd-digit-fade 160ms ease both;
+  }
+
+  .bd-count-corner {
+    transition: opacity 160ms ease;
+    transform: none;
+  }
+
+  #bd-np .bd-np-grid,
+  #bd-np .bd-np-bg {
     transition: none;
     transform: none;
   }
