@@ -1,12 +1,13 @@
 /*
  * The scheduled drop's countdown in the Now playing view (features/nowplaying.js):
- * a small line at the top, big digits for the last minute, a beat per second for the
- * last ten, then a finale with confetti ("Happy New Year" when the time is New Year's
+ * the view opens by itself for the last minute and stays as it is, the last ten seconds
+ * are counted down on the whole screen, then comes a finale with confetti ("Happy New Year" when the time is New Year's
  * midnight). It only reads the clock, so it is the same for every track, with or
  * without lyrics or a drop. Driven by feature "drop" (drop.js).
  */
 BD.dropCount = {
-  BIG: 60, // s before the time: the digits take the screen, and the view opens by itself
+  OPEN: 60, // s before the time: the view opens by itself, unchanged
+  COUNT: 10, // s before the time: the digits take the screen
   FINALE: 14, // s
   event: null, // { at, drop: bool }
   opened: 0, // the `at` the view was opened for: closing it is respected
@@ -15,18 +16,18 @@ BD.dropCount = {
   finale(at, drop) {
     const d = new Date(at);
     if (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() === 0 && d.getMinutes() === 0) {
-      return { newYear: d.getFullYear(), kicker: BD.t("Bonne année", "Happy New Year"), main: String(d.getFullYear()) };
+      return { kicker: BD.t("Bonne année", "Happy New Year"), main: String(d.getFullYear()) };
     }
-    return { newYear: 0, kicker: d.toLocaleTimeString(BD.locale(), { hour: "2-digit", minute: "2-digit" }), main: drop ? BD.t("Drop !", "Drop!") : BD.t("C'est l'heure !", "It's time!") };
+    return { kicker: d.toLocaleTimeString(BD.locale(), { hour: "2-digit", minute: "2-digit" }), main: drop ? BD.t("Drop !", "Drop!") : BD.t("C'est l'heure !", "It's time!") };
   },
 
-  /** idle | far | big | last | finale, and the seconds to show. */
+  /** idle | far | open | last | finale, and the seconds to show. */
   stage(at, now) {
     const left = (at - now) / 1000;
     if (left <= -this.FINALE) return { name: "idle", left: 0 };
     if (left <= 0) return { name: "finale", left: 0 };
     const s = Math.ceil(left);
-    return { name: s <= 10 ? "last" : s <= this.BIG ? "big" : "far", left: s };
+    return { name: s <= this.COUNT ? "last" : s <= this.OPEN ? "open" : "far", left: s };
   },
 
   view: () => BD.features.find((f) => f.id === "nowplaying"),
@@ -61,7 +62,8 @@ BD.dropCount = {
     this.main = BD.h("p", { class: "bd-count-main" });
     // Read out once a stage, not every second.
     this.live = BD.h("p", { class: "bd-count-live", role: "status" });
-    this.layer = BD.h("div", { class: "bd-count" }, this.canvas, this.kicker, this.main, this.live);
+    this.ring = BD.h("i", { class: "bd-count-ring", "aria-hidden": "true" });
+    this.layer = BD.h("div", { class: "bd-count" }, this.canvas, this.ring, this.kicker, this.main, this.live);
     this.shown = "";
     this.name = "";
     root.append(this.layer);
@@ -82,32 +84,26 @@ BD.dropCount = {
     const { name, left } = this.stage(at, Date.now());
     if (name === "idle") return this.set(null);
     const end = this.finale(at, drop);
-    const main = name === "finale" ? end.main : BD.dropCount.clock(left);
+    // Nothing of ours before the last ten seconds.
+    const main = name === "finale" ? end.main : name === "last" ? String(left) : "";
     if (name !== this.name) {
       this.name = name;
       BD.mark(this.layer.parentNode, name, "data-count");
-      this.kicker.textContent = name === "finale" ? end.kicker : end.newYear ? BD.t("{year} dans", "{year} in", { year: end.newYear }) : drop ? BD.t("Drop dans", "Drop in") : BD.t("Plus que", "Only");
-      this.live.textContent = `${this.kicker.textContent} ${main}`;
+      this.kicker.textContent = name === "finale" ? end.kicker : "";
+      this.live.textContent = `${this.kicker.textContent} ${main}`.trim();
     }
     if (main !== this.shown) {
       this.shown = main;
       this.main.textContent = main;
-      BD.mark(this.main, String(name !== "far" && main.length > 4), "data-long");
+      BD.mark(this.main, String(main.length > 4), "data-long");
       if (name === "last" || name === "finale") {
-        this.main.removeAttribute("data-beat");
-        void this.main.offsetWidth; // restart the CSS animation
-        this.main.setAttribute("data-beat", "true");
+        for (const el of [this.main, this.ring]) el.removeAttribute("data-beat");
+        void this.main.offsetWidth; // restart the CSS animations
+        for (const el of [this.main, this.ring]) el.setAttribute("data-beat", "true");
       }
     }
     if (name === "finale" && !matchMedia("(prefers-reduced-motion: reduce)").matches) this.confetti((Date.now() - at) / 1000);
     this.frame = requestAnimationFrame(() => this.draw());
-  },
-
-  clock(s) {
-    const two = (n) => String(n).padStart(2, "0");
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    return h ? `${h}:${two(m)}:${two(s % 60)}` : m ? `${m}:${two(s % 60)}` : String(s);
   },
 
   /** Bursts from both bottom corners for the first 8 s, then what is in the air falls. */

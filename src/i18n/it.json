@@ -534,9 +534,6 @@
   "Happy New Year": "Buon anno",
   "Drop!": "Drop!",
   "It's time!": "È l'ora!",
-  "{year} in": "{year} tra",
-  "Drop in": "Drop tra",
-  "Only": "Mancano",
   "Enter {year} right on the drop": "Entra nel {year} proprio sul drop",
   "The drop, right on time": "Il drop, in perfetto orario",
   "Pick a track and a time: the queue leads up to it so that its drop lands on the second, with a full screen countdown.": "Scegli un brano e un'ora: la coda ci arriva in modo che il drop cada al secondo esatto, con un conto alla rovescia a schermo intero.",
@@ -547,12 +544,13 @@
   "Schedule the drop": "Programma il drop",
   "Listen": "Ascolta",
   "Saved for this track.": "Salvato per questo brano.",
-  "Saved drops": "Drop salvati",
   "Loading…": "Caricamento…",
   "Saved drops ({n})": "Drop salvati ({n})",
   "Hours": "Ore",
   "Minutes": "Minuti",
   "Seconds": "Secondi",
   "Midnight": "Mezzanotte",
-  "In {n} min": "Tra {n} min"
+  "In {n} min": "Tra {n} min",
+  "Choose the track ({n})": "Scegli il brano ({n})",
+  "Delete the drop of {name}": "Elimina il drop di {name}"
 }

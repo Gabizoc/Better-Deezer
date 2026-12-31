@@ -769,6 +769,8 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   box-sizing: border-box;
   width: 340px;
   max-width: calc(100vw - 32px);
+  max-height: calc(100vh - var(--bd-dock-h) - 56px);
+  overflow-y: auto;
   padding: 16px;
   border: 1px solid var(--bd-line-strong);
   border-radius: var(--bd-r-card);
@@ -817,19 +819,132 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   font-size: 12px;
 }
 
-.bd-drop-select {
-  width: 100%;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--bd-line-strong);
-  border-radius: var(--bd-r-chip);
-  background: var(--bd-surface-2);
-  color: var(--bd-text);
-  font: 600 13px/1 var(--bd-font-ui);
+.bd-drop-row .bd-drop-track {
+  flex: 1;
 }
 
-.bd-drop-kept {
+.bd-drop-cover {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--bd-surface-3);
+  color: var(--bd-text-2);
+  object-fit: cover;
+}
+
+.bd-drop-open::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px 2px 8px;
+  border: solid currentColor;
+  border-width: 0 1.75px 1.75px 0;
+  transform: rotate(45deg);
+}
+
+.bd-drop-open[aria-expanded="true"] {
+  background: var(--bd-accent-soft);
+  color: var(--bd-accent-text);
+}
+
+.bd-drop-open[aria-expanded="true"]::after {
+  margin-bottom: -2px;
+  transform: rotate(225deg);
+}
+
+.bd-drop-list {
   margin-bottom: 12px;
+  padding: 4px;
+  border: 1px solid var(--bd-line-strong);
+  border-radius: var(--bd-r-card);
+  background: var(--bd-surface-2);
+}
+
+.bd-drop-list ul {
+  max-height: 208px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.bd-drop-list li {
+  display: flex;
+  align-items: center;
+}
+
+.bd-drop-list li[hidden] {
+  display: none;
+}
+
+.bd-drop-item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--bd-r-chip);
+  background: transparent;
+  color: var(--bd-text);
+  font: 500 13px/1.35 var(--bd-font-ui);
+  text-align: start;
+  cursor: pointer;
+}
+
+.bd-drop-item .bd-drop-track {
+  flex: 1;
+}
+
+.bd-drop-item:hover {
+  background: var(--bd-surface-3);
+}
+
+.bd-drop-item[aria-current="true"] strong,
+.bd-drop-when {
+  color: var(--bd-accent-text);
+}
+
+.bd-drop-when {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-drop-remove {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--bd-r-pill);
+  background: transparent;
+  color: var(--bd-text-2);
+  font: 500 18px/1 var(--bd-font-ui);
+  cursor: pointer;
+}
+
+.bd-drop-remove:hover {
+  background: var(--bd-surface-3);
+  color: var(--bd-danger);
+}
+
+#bd-drop .bd-drop-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--bd-r-chip);
+  background: var(--bd-surface-3);
+  color: var(--bd-text);
+  font: 500 13px/1 var(--bd-font-ui);
 }
 
 .bd-drop-chips {
@@ -922,7 +1037,6 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
 
 #bd-drop button:focus-visible,
 #bd-drop input:focus-visible,
-#bd-drop select:focus-visible,
 .bd-drop-btn:focus-visible {
   outline: 2px solid var(--bd-accent);
   outline-offset: 2px;
@@ -983,35 +1097,18 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   line-height: 1;
 }
 
-/* More than a minute left: one line at the top, the view stays as it is. */
-#bd-np[data-count="far"] .bd-count {
-  inset: 24px 0 auto;
-  flex-direction: row;
-  gap: 8px;
-}
-
-#bd-np[data-count="far"] .bd-count-kicker,
-#bd-np[data-count="far"] .bd-count-main {
-  font: 700 18px/1.2 var(--bd-font-ui);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-}
-
-#bd-np[data-count="far"] .bd-count-kicker {
-  color: var(--bd-text-2);
-}
-
 .bd-np-grid {
-  transition: opacity 600ms var(--bd-ease);
+  transition: opacity 600ms var(--bd-ease), filter 600ms var(--bd-ease), transform 600ms var(--bd-ease);
 }
 
-/* Last minute: the cover and the lyrics go on, blurred behind the digits. */
-#bd-np[data-count="big"] .bd-np-grid {
-  opacity: 0.3;
-  filter: blur(8px);
+/* Last ten seconds: the cover and the lyrics step back behind the digits. */
+#bd-np[data-count="last"] .bd-np-grid {
+  opacity: 0.14;
+  filter: blur(14px);
+  transform: scale(0.96);
+  pointer-events: none;
 }
 
-#bd-np[data-count="last"] .bd-np-grid,
 #bd-np[data-count="finale"] .bd-np-grid {
   opacity: 0;
   pointer-events: none;
@@ -1031,19 +1128,78 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   white-space: nowrap;
 }
 
-.bd-count-main[data-beat="true"] {
-  animation: bd-count-beat 700ms var(--bd-ease) both;
+/* One beat a second: the digit lands, holds, then flies off as a ring opens. */
+#bd-np[data-count="last"] .bd-count-main[data-beat="true"] {
+  animation: bd-count-beat 1000ms linear both;
+}
+
+#bd-np[data-count="finale"] .bd-count-main[data-beat="true"] {
+  animation: bd-count-land 700ms var(--bd-ease) both;
+}
+
+.bd-count-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 60vmin;
+  height: 60vmin;
+  margin: -30vmin 0 0 -30vmin;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 6px var(--bd-accent);
+  opacity: 0;
+}
+
+.bd-count-ring[data-beat="true"] {
+  animation: bd-count-ring 1000ms cubic-bezier(0.1, 0.7, 0.3, 1) both;
 }
 
 @keyframes bd-count-beat {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(-8deg);
+    animation-timing-function: cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+  28% {
+    opacity: 1;
+    transform: none;
+  }
+  78% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+
+@keyframes bd-count-land {
   from {
-    opacity: 0.2;
-    transform: scale(1.35);
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes bd-count-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bd-count-main[data-beat="true"] {
+  #bd-np[data-count] .bd-count-main[data-beat="true"],
+  .bd-count-ring[data-beat="true"] {
     animation: none;
+  }
+
+  #bd-np .bd-np-grid {
+    transition: none;
+    transform: none;
   }
 }

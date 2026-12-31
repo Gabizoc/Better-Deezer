@@ -340,12 +340,12 @@ BD.feature({
     this.choices = list;
     const kept = this.marks()[s.id];
     const drop = kept?.drop ?? null;
-    const target = { id: s.id, title: s.title, artist: s.artist, duration: s.duration, drop, guess: false };
+    const target = { id: s.id, title: s.title, artist: s.artist, duration: s.duration, cover: s.cover || kept?.cover || "", drop, guess: false };
     this.target = target;
     this.live = (await BD.dz.current())?.id === s.id;
     this.note = "";
     this.changed();
-    if (kept && !kept.title) this.keep(target); // kept by an older version: add its title
+    if (kept && (!kept.title || (!kept.cover && target.cover))) this.keep(target); // kept by an older version: complete it
     if (drop != null) return;
     const np = BD.features.find((f) => f.id === "nowplaying");
     if (!np) return;
@@ -377,20 +377,88 @@ BD.feature({
     return Object.fromEntries(Object.entries(raw).map(([id, m]) => [id, typeof m === "number" ? { drop: m } : m]).filter(([, m]) => Number.isFinite(m?.drop)));
   },
 
-  keep({ id, drop, title, artist, duration }) {
-    BD.settings.set("drop:marks", { ...this.marks(), [id]: { drop, title, artist, duration, at: Date.now() } });
+  keep({ id, drop, title, artist, duration, cover }) {
+    BD.settings.set("drop:marks", { ...this.marks(), [id]: { drop, title, artist, duration, cover, at: Date.now() } });
   },
 
   /** The kept drops, latest first, to schedule one again without looking for its track. */
-  keptList() {
-    const list = Object.entries(this.marks()).filter(([, m]) => m.title).map(([id, m]) => ({ id, ...m })).sort((a, b) => (b.at || 0) - (a.at || 0));
-    if (!list.length) return null;
-    return BD.h(
-      "select",
-      { class: "bd-drop-select bd-drop-kept", "aria-label": BD.t("Drops enregistrés", "Saved drops"), onchange: (e) => this.pick(list.find((m) => m.id === e.target.value)) },
-      BD.h("option", { value: "" }, BD.t("Drops enregistrés ({n})", "Saved drops ({n})", { n: list.length })),
-      list.map((m) => BD.h("option", { value: m.id }, `${m.title} · ${m.artist} · ${this.clock(m.drop, true)}`))
-    );
+  kept() {
+    return Object.entries(this.marks()).filter(([, m]) => m.title).map(([id, m]) => ({ id, ...m })).sort((a, b) => (b.at || 0) - (a.at || 0));
+  },
+
+  forget(id) {
+    const marks = this.marks();
+    delete marks[id];
+    BD.settings.set("drop:marks", marks);
+  },
+
+  cover: (md5) =>
+    /^[0-9a-f]{32}$/.test(md5 || "")
+      ? BD.h("img", { class: "bd-drop-cover", src: `https://cdn-images.dzcdn.net/images/cover/${md5}/80x80-000000-80-0-0.jpg`, alt: "", loading: "lazy" })
+      : BD.h("span", { class: "bd-drop-cover", "aria-hidden": "true" }, "♪"),
+
+  /**
+   * A button that unfolds a list of tracks in the panel: cover, title, artist, a filter
+   * from 8 tracks on; the arrows move in it. `remove` adds a button to take a track out.
+   */
+  picker(name, text, items, pick, remove) {
+    const button = BD.h("button", { type: "button", class: "bd-chip-btn bd-drop-open", "data-list": name, "aria-expanded": "false" }, text(items.length));
+    const close = () => {
+      this.list?.remove();
+      this.list = null;
+      BD.qa(".bd-drop-open", this.panel).forEach((el) => el.setAttribute("aria-expanded", "false"));
+    };
+    const row = (m) => {
+      const li = BD.h(
+        "li",
+        { "data-id": m.id },
+        BD.h(
+          "button",
+          { type: "button", class: "bd-drop-item", "aria-current": m.id === this.target?.id ? "true" : null, onclick: () => (close(), pick(m)) },
+          this.cover(m.cover),
+          BD.h("span", { class: "bd-drop-track" }, BD.h("strong", {}, m.title), BD.h("span", {}, m.artist)),
+          m.drop != null ? BD.h("span", { class: "bd-drop-when" }, this.clock(m.drop, true)) : null
+        ),
+        remove
+          ? BD.h("button", { type: "button", class: "bd-drop-remove", "aria-label": BD.t("Supprimer le drop de {name}", "Delete the drop of {name}", { name: m.title }), onclick: () => {
+              remove(m);
+              items = items.filter((x) => x !== m);
+              li.remove();
+              button.textContent = text(items.length);
+              if (!items.length) (close(), button.remove());
+            } }, "×")
+          : null
+      );
+      return li;
+    };
+    button.addEventListener("click", () => {
+      const open = this.list?.dataset.list === name;
+      close();
+      if (open) return;
+      button.setAttribute("aria-expanded", "true");
+      const ul = BD.h("ul", {}, items.map(row));
+      const plain = (x) => String(x).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+      const search = items.length >= 8 ? BD.h("input", { type: "search", class: "bd-drop-search", placeholder: BD.t("Rechercher", "Search"), "aria-label": BD.t("Rechercher", "Search") }) : null;
+      search?.addEventListener("input", () => [...ul.children].forEach((li) => (li.hidden = !plain(li.textContent).includes(plain(search.value.trim())))));
+      this.list = BD.h("div", { class: "bd-drop-list", "data-list": name }, search, ul);
+      this.list.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          close();
+          button.focus();
+        }
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        e.preventDefault();
+        const rows = BD.qa("li:not([hidden]) .bd-drop-item", ul);
+        const at = rows.indexOf(document.activeElement);
+        rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
+      });
+      button.parentElement.after(this.list);
+      (search || BD.q('.bd-drop-item[aria-current="true"]', ul) || BD.q(".bd-drop-item", ul))?.focus({ preventScroll: true });
+      const current = BD.q('[aria-current="true"]', ul);
+      if (current) ul.scrollTop = current.parentElement.offsetTop - ul.offsetTop - 60;
+    });
+    return button;
   },
 
   /** "The drop is now": the position at the click, not when Deezer next reports it. */
@@ -429,7 +497,7 @@ BD.feature({
     const live = Boolean(s?.song) && s.song.id === this.target?.id;
     BD.q(".bd-drop-slider", this.panel)?.style.setProperty("--bd-drop-pos", live && s.duration ? `${(100 * s.position) / s.duration}%` : "-100%");
     // Not under the user's hand: later.
-    if (live === this.live || this.panel?.querySelector("input:focus, select:focus, :active")) return;
+    if (live === this.live || this.list || this.panel?.querySelector("input:focus, select:focus, :active")) return;
     this.live = live;
     this.paint();
   },
@@ -466,7 +534,7 @@ BD.feature({
     const path = { album: `album/${id}`, playlist: `playlist/${id}/tracks?limit=100`, artist: `artist/${id}/top?limit=50`, track: `track/${id}` }[type];
     const r = await BD.net.json(`https://api.deezer.com/${path}`, { ttl: BD.net.TTL.radio });
     const list = type === "track" ? [r] : r?.tracks?.data || r?.data || [];
-    return list.filter((t) => t?.id && t.readable !== false).map((t) => ({ id: String(t.id), title: t.title, artist: t.artist?.name || "", duration: Number(t.duration) || 0, rank: Number(t.rank) || 0 }));
+    return list.filter((t) => t?.id && t.readable !== false).map((t) => ({ id: String(t.id), title: t.title, artist: t.artist?.name || "", duration: Number(t.duration) || 0, rank: Number(t.rank) || 0, cover: t.md5_image || t.album?.md5_image || r.md5_image || "" }));
   },
 
   /** The track(s) a "⋯" menu is about. */
@@ -565,17 +633,26 @@ BD.feature({
     const t = this.target;
     const chip = (text, fn, props = {}) => BD.h("button", { type: "button", class: "bd-chip-btn", onclick: fn, ...props }, text);
     const nudge = (d, text) => chip(text, () => this.setDrop((t.drop ?? 0) + d), { "aria-label": BD.t("Drop : {n} s", "Drop: {n} s", { n: d > 0 ? `+${d}` : d }) });
+    const choices = this.choices || [];
+    const kept = this.kept();
+    this.list = null;
     this.panel.replaceChildren(
       BD.h("h3", {}, BD.t("Drop planifié", "Scheduled drop")),
-      this.keptList() || "",
       BD.h(
         "div",
         { class: "bd-drop-row" },
-        BD.h("div", { class: "bd-drop-track" }, t && this.choices?.length
-          ? BD.h("select", { class: "bd-drop-select", "aria-label": BD.t("Titre", "Track"), onchange: (e) => this.pick(this.choices.find((c) => c.id === e.target.value), this.choices) }, this.choices.map((c) => BD.h("option", { value: c.id, selected: c.id === t.id }, c.title)))
-          : BD.h("strong", {}, t ? t.title : BD.t("Aucun titre", "No track")), t ? BD.h("span", {}, t.artist) : null),
+        t ? this.cover(t.cover) : "",
+        BD.h("div", { class: "bd-drop-track" }, BD.h("strong", {}, t ? t.title : BD.t("Aucun titre", "No track")), t ? BD.h("span", {}, t.artist) : null),
         chip(BD.t("Titre en cours", "Playing track"), () => this.pick())
       ),
+      choices.length || kept.length
+        ? BD.h(
+            "div",
+            { class: "bd-drop-chips" },
+            choices.length ? this.picker("choices", (n) => BD.t("Choisir le titre ({n})", "Choose the track ({n})", { n }), choices, (m) => this.pick(m, choices)) : "",
+            kept.length ? this.picker("kept", (n) => BD.t("Drops enregistrés ({n})", "Saved drops ({n})", { n }), kept, (m) => this.pick(m), (m) => this.forget(m.id)) : ""
+          )
+        : "",
       ...(t ? this.dropField() : []),
       BD.h(
         "div",

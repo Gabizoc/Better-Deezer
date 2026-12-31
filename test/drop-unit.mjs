@@ -50,8 +50,7 @@ const C = B.dropCount;
 const ny = new Date(2027, 0, 1).getTime();
 check("New Year's midnight wishes a happy new year", C.finale(ny, true).kicker === "Happy New Year" && C.finale(ny, false).main === "2027");
 check("any other time has a neutral finale", C.finale(evening, true).main === "Drop!" && C.finale(evening, false).main === "It's time!");
-check("stages", [61, 60, 10, 0.2, 0, -13, -14].map((s) => C.stage(ny, ny - s * 1000)).map((x) => x.name + x.left).join() === "far61,big60,last10,last1,finale0,finale0,idle0");
-check("the clock goes from hours to bare seconds", [3725, 61, 9].map(C.clock).join() === "1:02:05,1:01,9");
+check("stages", [61, 60, 10, 0.2, 0, -13, -14].map((s) => C.stage(ny, ny - s * 1000)).map((x) => x.name + x.left).join() === "far61,open60,last10,last1,finale0,finale0,idle0");
 
 // ---------- whole runs ----------
 async function play({ drop, inMs, queue, target = "9", position = 0, saveVolume = 0.6, then }) {
