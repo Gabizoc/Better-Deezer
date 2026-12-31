@@ -671,6 +671,30 @@ await page.waitForTimeout(250);
 await page.locator(".bd-sleep-badge").click();
 check("clicking the badge cancels the sleep timer", await $eval(() => !document.querySelector(".bd-sleep-badge")));
 
+// Scheduled drop (module, off by default): button, panel, drop by ear, editable time.
+check("scheduled drop is off by default", await $eval(() => !document.querySelector(".bd-drop-btn")));
+await $eval(() => { localStorage.setItem("bd:feature:drop", "true"); localStorage.setItem("bd:drop:time", '"00:00"'); });
+await page.reload();
+await page.waitForFunction(() => window.__betterDeezer && document.querySelector(".bd-drop-btn"));
+await $eval(() => { __player.playing = true; __player.seek(72); setInterval(() => __player.playing && (__player.pos += 0.1), 100); });
+await page.locator(".bd-drop-btn").click();
+await page.locator('#bd-drop [data-drop="mark"]').click();
+await page.waitForFunction(() => /^1:1\d\.\d$/.test(document.querySelector(".bd-drop-at")?.textContent));
+await page.locator("#bd-drop .bd-drop-go").click();
+const armedAt = () => $eval(() => new Date(JSON.parse(localStorage.getItem("bd:drop:armed")).at).toTimeString().slice(0, 8));
+check("scheduled drop: set by ear, then scheduled at midnight", (await armedAt()) === "00:00:00");
+await page.locator("#bd-drop .bd-drop-time").fill("05:30:10");
+await page.locator("#bd-drop .bd-drop-time").dispatchEvent("change");
+check("scheduled drop: the time stays editable once scheduled", (await armedAt()) === "05:30:10");
+await shot("drop-dark");
+await $eval(() => __betterDeezer.theme("light"));
+await page.waitForTimeout(200);
+await shot("drop-light");
+await $eval(() => __betterDeezer.theme("system"));
+await page.locator("#bd-drop .bd-drop-go").click();
+check("scheduled drop: cancel", await $eval(() => localStorage.getItem("bd:drop:armed") === "null"));
+await $eval(() => { for (const k of ["bd:feature:drop", "bd:drop:time", "bd:drop:armed", "bd:drop:marks"]) localStorage.removeItem(k); });
+
 // Home order: Discovery puts "Nouveautés" first, Deezer's order otherwise.
 const homeOrder = () => $eval(() => [...document.querySelectorAll('[data-testid="section-renderer"]:not([data-bd-own])')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((el) => el.textContent));
 check("home keeps Deezer's order by default", (await homeOrder())[0] === "Vos mix");

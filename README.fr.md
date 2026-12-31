@@ -107,6 +107,7 @@ Installez `better-deezer.user.js` depuis les [Releases](https://github.com/Gabiz
 - **Transitions fluides** entre les pages
 - **Masquer les bannières promotionnelles**
 - **Minuteur de sommeil** avec fondu du volume
+- **Drop planifié** : le drop d'un titre tombe pile à l'heure choisie, minuit par exemple
 - **Couleur d'accent selon la pochette**, **Mode compact**
 
 </td>

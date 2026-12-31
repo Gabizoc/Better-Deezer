@@ -1,7 +1,7 @@
 /*
  * Better Deezer page bridge (extension only, runs in the page's own world).
  * The extension's main script runs in an isolated world and cannot see Deezer's
- * player object. This bridge answers four commands for src/core/42-player.js
+ * player object. This bridge answers these commands for src/core/42-player.js
  * (the userscript and the desktop app run in the page world and call the same
  * code directly):
  *
@@ -10,6 +10,9 @@
  *   play    play a list of Deezer track ids, from an index
  *   queue   append a list of Deezer track ids to the queue
  *   next    insert a list of Deezer track ids right after the playing track
+ *   skip    go to the next track (scheduled drop)
+ *   seek    move in the playing track (scheduled drop)
+ *   volume  fade the volume (scheduled drop)
  *
  * It reads no token, cookie or license, and accepts at most 200 numeric ids.
  * Messages are only taken from this window and this origin.
@@ -49,7 +52,10 @@
         context: { type: String(ctx.TYPE || ""), id: String(ctx.ID || "") },
         index,
         count: Array.isArray(list) ? list.length : 0,
-        upcoming: Array.isArray(list) ? list.slice(index + 1, index + 201).map((t) => String(t?.SNG_ID || "")).filter(Boolean) : []
+        upcoming: Array.isArray(list) ? list.slice(index + 1, index + 201).map((t) => String(t?.SNG_ID || "")).filter(Boolean) : [],
+        upcomingSec: Array.isArray(list) ? list.slice(index + 1, index + 201).filter((t) => t?.SNG_ID).map((t) => Number(t.DURATION) || 0) : [],
+        volume: Number(p.getVolume?.() ?? 1),
+        muted: Boolean(p.isMuted?.())
       };
     }
     if (cmd === "play" || cmd === "queue" || cmd === "next") {
@@ -60,6 +66,26 @@
       else if (cmd === "queue") Object.assign(opts, { addQueue: true, insertIndex: Number(p.getNbSongs?.()) || 0, autoplay: false });
       else Object.assign(opts, { addQueue: true, autoplay: false });
       p.play(opts);
+      return true;
+    }
+    // Scheduled drop (features/drop.js). Volume: not saved by Deezer (second argument left out).
+    if (cmd === "skip") {
+      if (typeof p.control?.nextSong !== "function") return false;
+      p.control.nextSong();
+      return true;
+    }
+    if (cmd === "seek") {
+      // Deezer takes a ratio and applies it to (duration - 1): checked live, 2026-12-31.
+      const span = (Number(p.getDuration?.()) || 0) - 1;
+      const to = Number(args?.to);
+      if (typeof p.control?.seek !== "function" || !(span > 0) || !Number.isFinite(to)) return false;
+      p.control.seek(Math.max(0, Math.min(0.99, to / span)));
+      return true;
+    }
+    if (cmd === "volume") {
+      const v = Number(args?.value);
+      if (typeof p.control?.setVolume !== "function" || !(v > 0 && v <= 1)) return false;
+      p.control.setVolume(v);
       return true;
     }
     return null;

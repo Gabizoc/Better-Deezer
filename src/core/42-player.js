@@ -6,7 +6,7 @@
  * window.dzPlayer lives in the page's own world. The userscript and the
  * desktop app run there and call it directly; the extension runs in an
  * isolated world and goes through extension/page-bridge.js (window.postMessage,
- * same three commands, same validation). Both paths return the same shapes.
+ * same commands, same validation). Both paths return the same shapes.
  *
  * How Deezer plays a list (web bundle app-web, 2026-12-04, see
  * docs/reco-implementation.md › Findings):
@@ -61,7 +61,10 @@ BD.dz = {
         context: { type: String(ctx.TYPE || ""), id: String(ctx.ID || "") },
         index,
         count: Array.isArray(list) ? list.length : 0,
-        upcoming: Array.isArray(list) ? list.slice(index + 1, index + 201).map((t) => String(t?.SNG_ID || "")).filter(Boolean) : []
+        upcoming: Array.isArray(list) ? list.slice(index + 1, index + 201).map((t) => String(t?.SNG_ID || "")).filter(Boolean) : [],
+        upcomingSec: Array.isArray(list) ? list.slice(index + 1, index + 201).filter((t) => t?.SNG_ID).map((t) => Number(t.DURATION) || 0) : [],
+        volume: Number(p.getVolume?.() ?? 1),
+        muted: Boolean(p.isMuted?.())
       };
     }
     if (cmd === "play" || cmd === "queue" || cmd === "next") {
@@ -72,6 +75,26 @@ BD.dz = {
       else if (cmd === "queue") Object.assign(opts, { addQueue: true, insertIndex: Number(p.getNbSongs?.()) || 0, autoplay: false });
       else Object.assign(opts, { addQueue: true, autoplay: false }); // "next": right after the playing track
       p.play(opts);
+      return true;
+    }
+    // Scheduled drop (features/drop.js). Volume: not saved by Deezer (second argument left out).
+    if (cmd === "skip") {
+      if (typeof p.control?.nextSong !== "function") return false;
+      p.control.nextSong();
+      return true;
+    }
+    if (cmd === "seek") {
+      // Deezer takes a ratio and applies it to (duration - 1): checked live, 2026-12-31.
+      const span = (Number(p.getDuration?.()) || 0) - 1;
+      const to = Number(args.to);
+      if (typeof p.control?.seek !== "function" || !(span > 0) || !Number.isFinite(to)) return false;
+      p.control.seek(Math.max(0, Math.min(0.99, to / span)));
+      return true;
+    }
+    if (cmd === "volume") {
+      const v = Number(args.value);
+      if (typeof p.control?.setVolume !== "function" || !(v > 0 && v <= 1)) return false;
+      p.control.setVolume(v);
       return true;
     }
     return null;
@@ -150,6 +173,36 @@ BD.dz = {
     const before = (await this.state())?.count ?? 0;
     if (!(await this.call("next", { ids }))) return false;
     return this.waitFor((s) => (s?.count || 0) > before, 6000);
+  },
+
+  /** Go to the next track of the queue. */
+  skip() {
+    return this.call("skip");
+  },
+
+  /** Move in the playing track, in seconds. */
+  seek(to) {
+    return this.call("seek", { to });
+  },
+
+  /** Volume, above 0 up to 1, for fades: Deezer applies it without saving it. */
+  volume(value) {
+    return this.call("volume", { value });
+  },
+
+  /**
+   * The position and when it was read. Deezer refreshes it about 4 times a second:
+   * wait for the next change, so the value is fresh (within about 30 ms).
+   */
+  async exactPosition(ms = 900) {
+    const first = await this.state();
+    const end = Date.now() + ms;
+    while (first?.playing && Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 25));
+      const s = await this.state();
+      if (s && (s.position !== first.position || s.song?.id !== first.song?.id)) return { ...s, at: Date.now() };
+    }
+    return null;
   },
 
   async waitFor(test, ms) {

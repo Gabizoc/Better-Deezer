@@ -132,7 +132,9 @@ BD.recoLog = {
         // Anything else (a new album, our own mix, previous): stopped, no judgement.
         const sameList = state.context?.type === c.ctx && state.context?.id === c.ctxId && state.count >= c.count;
         const advanced = sameList && state.index === c.index + 1;
-        this.finish(replay || advanced ? "skip" : "stop");
+        // A track the scheduled drop cut short says nothing about taste.
+        const cut = now < (this.cutUntil || 0);
+        this.finish(!cut && (replay || advanced) ? "skip" : "stop");
       }
       this.start(state, now);
       return;

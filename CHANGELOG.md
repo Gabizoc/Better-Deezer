@@ -4,6 +4,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 
 ## [Non publié]
 
+### Ajouté
+- **Drop planifié** (module, coupé par défaut) : le drop d'un titre tombe pile à l'heure choisie, par exemple minuit. Un bouton dans la barre de lecture ouvre le panneau : choisir le titre en cours, marquer le drop à l'oreille (ou partir de l'estimation faite d'après les paroles), régler l'heure, qui reste modifiable. D'ici là, les titres de la file s'enchaînent en fondu et sont écourtés si besoin.
+
 ## [1.3.2] - 2026-12-23
 
 ### Ajouté

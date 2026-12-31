@@ -723,3 +723,173 @@ html[data-bd-compact="true"] [data-bd="page-header"] h2 {
   background: var(--bd-accent);
   color: var(--bd-on-accent);
 }
+
+/* ---------- Scheduled drop (drop.js) ---------- */
+html[data-bd="on"] .bd-drop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--bd-r-pill);
+  background: transparent;
+  color: var(--bd-text-2);
+  font: 600 12px/1 var(--bd-font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+html[data-bd="on"] .bd-drop-btn:hover,
+html[data-bd="on"] .bd-drop-btn[aria-expanded="true"] {
+  background: var(--bd-surface-3);
+  color: var(--bd-text);
+}
+
+html[data-bd="on"] .bd-drop-btn[data-on="true"] {
+  background: var(--bd-accent-soft);
+  color: var(--bd-accent-text);
+}
+
+.bd-drop-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bd-drop-left:empty {
+  display: none;
+}
+
+#bd-drop {
+  position: fixed;
+  right: 24px;
+  bottom: calc(var(--bd-dock-h) + 32px);
+  z-index: 1400;
+  box-sizing: border-box;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  border: 1px solid var(--bd-line-strong);
+  border-radius: var(--bd-r-card);
+  background: var(--bd-surface-1);
+  box-shadow: var(--bd-shadow-pop);
+  color: var(--bd-text);
+  font: 500 13px/1.4 var(--bd-font-ui);
+}
+
+#bd-drop h3 {
+  margin: 0 0 12px;
+  font: 700 15px/1.3 var(--bd-font-ui);
+}
+
+#bd-drop p {
+  margin: 0;
+  color: var(--bd-text-2);
+  font-size: 12.5px;
+}
+
+.bd-drop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.bd-drop-row .bd-chip-btn {
+  flex: none;
+}
+
+.bd-drop-track {
+  display: grid;
+  min-width: 0;
+}
+
+.bd-drop-track > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bd-drop-track span {
+  color: var(--bd-text-2);
+  font-size: 12px;
+}
+
+.bd-drop-at {
+  font: 700 18px/1 var(--bd-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.bd-drop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.bd-drop-hint {
+  min-height: 35px;
+  padding-bottom: 10px;
+}
+
+#bd-drop .bd-drop-time {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--bd-line-strong);
+  border-radius: var(--bd-r-chip);
+  background: var(--bd-surface-2);
+  color: var(--bd-text);
+  color-scheme: dark;
+  font: 600 14px/1 var(--bd-font-ui);
+}
+
+html[data-bd-theme="light"] #bd-drop .bd-drop-time {
+  color-scheme: light;
+}
+
+.bd-drop-go {
+  width: 100%;
+  height: 38px;
+  margin: 2px 0 8px;
+  border: 0;
+  border-radius: var(--bd-r-pill);
+  background: var(--bd-accent);
+  color: var(--bd-on-accent);
+  font: 700 13px/1 var(--bd-font-ui);
+  cursor: pointer;
+}
+
+.bd-drop-go:hover {
+  background: var(--bd-accent-hover);
+}
+
+.bd-drop-go[data-variant="stop"] {
+  background: var(--bd-surface-3);
+  color: var(--bd-text);
+}
+
+.bd-drop-go:disabled {
+  background: var(--bd-surface-2);
+  color: var(--bd-text-disabled);
+  cursor: default;
+}
+
+#bd-drop button:focus-visible,
+#bd-drop input:focus-visible,
+.bd-drop-btn:focus-visible {
+  outline: 2px solid var(--bd-accent);
+  outline-offset: 2px;
+}
+
+#bd-drop .bd-drop-status {
+  min-height: 18px;
+  font-variant-numeric: tabular-nums;
+}

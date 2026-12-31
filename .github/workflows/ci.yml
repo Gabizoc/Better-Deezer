@@ -29,6 +29,7 @@ jobs:
         run: |
           node test/playlist-sort-unit.mjs
           node test/reco-unit.mjs
+          node test/drop-unit.mjs
       - name: Smoke test (Chromium, fixture with Deezer's anchors)
         run: |
           npm install --no-save --no-package-lock playwright@1.48.2

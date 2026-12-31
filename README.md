@@ -156,6 +156,7 @@ Extras you turn on or off live, in *Settings › Modules*:
 - **Smooth transitions**: fades on page and cover changes, cards that lift on hover (off when your system asks for reduced motion)
 - **Hide promotional banners**: "Go Premium" and "Sign up" banners, ad slots, sponsored playlists. Visual only, nothing is blocked on the network
 - **Sleep timer**: pause after a while or at the end of the track, fading the volume over the last minute; a badge in the player shows the time left
+- **Scheduled drop**: a track's drop lands exactly at the time you choose, midnight for example; until then the queue fades from track to track, cut short when needed
 - **Accent color from the cover**: buttons and the seek bar take the cover's main color, adjusted to stay readable
 - **Compact mode**: tighter rows and cards to fit more on screen
 
