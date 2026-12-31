@@ -73,6 +73,7 @@ await context.route("https://pipe.deezer.com/**", (route) => {
 const recoFixtures = JSON.parse(readFileSync(join(root, "test/fixtures/reco/deezer.json"), "utf8"));
 const recoLog = JSON.parse(readFileSync(join(root, "test/fixtures/reco/log.json"), "utf8"));
 const deezerApiCalls = [];
+let rowSearch = false; // the scheduled drop's track menu: Deezer's search finds the row's track
 await context.route("https://api.deezer.com/**", (route) => {
   const url = route.request().url();
   deezerApiCalls.push(url);
@@ -87,6 +88,7 @@ await context.route("https://api.deezer.com/**", (route) => {
   if (sortPl) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify({ id: Number(sortPl[1]), duration: { 8801: 3600, 8802: 600, 8803: 9000, 8804: 1200 }[sortPl[1]], creation_date: "2024-01-01 00:00:00", mod_date: "2026-01-01 00:00:00" }) });
   // The logged-in test user's playlists (one of theirs, one they only follow).
   if (/\/user\/4242\/playlists/.test(url)) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify({ data: [{ id: 9001, title: "Ma playlist", creator: { id: 4242 } }, { id: 9002, title: "Suivie", creator: { id: 7 } }] }) });
+  if (rowSearch && /\/search\?q=.*Digital/.test(url)) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify({ data: [{ id: 3135557, title: "Digital Love", duration: 301, artist: { id: 27, name: "Daft Punk" } }] }) });
   const body = url in recoFixtures ? recoFixtures[url] : { error: { type: "DataException", message: "no data", code: 800 } };
   route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://www.deezer.com" }, body: JSON.stringify(body) });
 });
@@ -151,6 +153,7 @@ await page.waitForTimeout(200);
 check("welcome primary button keeps a light background on hover", (await primary.evaluate((b) => getComputedStyle(b).backgroundColor)) !== "rgb(28, 26, 31)" && !(await $eval(() => document.getElementById("bd-welcome").hasAttribute("data-bd"))), await primary.evaluate((b) => getComputedStyle(b).backgroundColor));
 await page.locator("#bd-welcome button", { hasText: "Plus tard" }).click();
 await page.waitForTimeout(300);
+await $eval(() => localStorage.setItem("bd:drop:intro", "true")); // its card is checked with the scheduled drop
 check("welcome card is shown only once", await (async () => { await page.reload(); await page.waitForTimeout(2200); return $eval(() => !document.getElementById("bd-welcome")); })());
 check("boots once (no double injection)", (await $eval(() => document.querySelectorAll("#bd-style").length)) === 1);
 const health = await $eval(() => window.__betterDeezer.health());
@@ -631,13 +634,13 @@ await page.waitForTimeout(400);
 const wbw = await $eval(() => {
   const cur = document.querySelector('.bd-np-lines li[data-state="current"]');
   return {
-    source: document.querySelector(".bd-np-source").textContent,
+    source: document.querySelector(".bd-np-lyrics").dataset.source,
     text: cur?.textContent,
     w: [...(cur?.querySelectorAll(".bd-np-w") || [])].map((w) => Number(w.style.getPropertyValue("--w")).toFixed(2)),
     breaks: document.querySelectorAll('.bd-np-lines li[data-break="true"]').length
   };
 });
-check("Deezer word-by-word lyrics: source shown, words keep their spaces", /Deezer, mot à mot/.test(wbw.source) && wbw.text === "We're gonna celebrate", JSON.stringify(wbw));
+check("Deezer word-by-word lyrics: words keep their spaces", wbw.source === "deezer-words" && wbw.text === "We're gonna celebrate", JSON.stringify(wbw));
 check("each word fills on its own timing (sung / singing / not yet)", wbw.w[0] === "1.00" && Number(wbw.w[1]) > 0.5 && Number(wbw.w[1]) < 1 && wbw.w[2] === "0.00", wbw.w.join(" "));
 check("intro and long pauses between Deezer lines become breaks", wbw.breaks === 3, String(wbw.breaks));
 await shot("nowplaying-words");
@@ -671,21 +674,46 @@ await page.waitForTimeout(250);
 await page.locator(".bd-sleep-badge").click();
 check("clicking the badge cancels the sleep timer", await $eval(() => !document.querySelector(".bd-sleep-badge")));
 
-// Scheduled drop (module, off by default): button, panel, drop by ear, editable time.
-check("scheduled drop is off by default", await $eval(() => !document.querySelector(".bd-drop-btn")));
-await $eval(() => { localStorage.setItem("bd:feature:drop", "true"); localStorage.setItem("bd:drop:time", '"00:00"'); });
+// Scheduled drop: button, panel, drop by ear, editable time.
+await $eval(() => { localStorage.removeItem("bd:drop:intro"); localStorage.setItem("bd:drop:time", '"00:00"'); });
 await page.reload();
 await page.waitForFunction(() => window.__betterDeezer && document.querySelector(".bd-drop-btn"));
 await $eval(() => { __player.playing = true; __player.seek(72); setInterval(() => __player.playing && (__player.pos += 0.1), 100); });
-await page.locator(".bd-drop-btn").click();
+await page.waitForSelector("#bd-drop-intro", { timeout: 5000 }).catch(() => {});
+check("scheduled drop is on by default and introduces itself", await $eval(() => !!document.getElementById("bd-drop-intro")));
+await shot("drop-intro");
+await page.locator("#bd-drop-intro .bd-btn").last().click();
+check("the card opens the panel and does not come back", await $eval(() => !!document.getElementById("bd-drop") && localStorage.getItem("bd:drop:intro") === "true"));
 await page.locator('#bd-drop [data-drop="mark"]').click();
-await page.waitForFunction(() => /^1:1\d\.\d$/.test(document.querySelector(".bd-drop-at")?.textContent));
+await page.waitForFunction(() => /^1:1\d\.\d$/.test(document.querySelector(".bd-drop-at")?.value));
 await page.locator("#bd-drop .bd-drop-go").click();
 const armedAt = () => $eval(() => new Date(JSON.parse(localStorage.getItem("bd:drop:armed")).at).toTimeString().slice(0, 8));
 check("scheduled drop: set by ear, then scheduled at midnight", (await armedAt()) === "00:00:00");
-await page.locator("#bd-drop .bd-drop-time").fill("05:30:10");
-await page.locator("#bd-drop .bd-drop-time").dispatchEvent("change");
+await page.locator("#bd-drop .bd-drop-time input").first().click();
+await page.keyboard.type("053010", { delay: 60 }); // goes from field to field, never interrupted
+await page.waitForTimeout(1100);
 check("scheduled drop: the time stays editable once scheduled", (await armedAt()) === "05:30:10");
+await $eval(() => { const m = JSON.parse(localStorage.getItem("bd:drop:marks")); m["42"] = 12.5; localStorage.setItem("bd:drop:marks", JSON.stringify(m)); });
+await page.reload();
+await page.waitForSelector(".bd-drop-btn");
+await page.locator(".bd-drop-btn").click();
+await page.waitForSelector("#bd-drop .bd-drop-kept");
+check("scheduled drop: a drop set by ear is still there after a reload, and can be picked again", await $eval(async () => {
+  const kept = document.querySelector("#bd-drop .bd-drop-kept");
+  kept.value = "3135556";
+  kept.dispatchEvent(new Event("change"));
+  await new Promise((r) => setTimeout(r, 200));
+  const m = JSON.parse(localStorage.getItem("bd:drop:marks"));
+  return kept.options.length === 2 && /^1:1\d\.\d$/.test(document.querySelector(".bd-drop-at").value) && m["3135556"].title === "One More Time";
+}));
+await page.locator("#bd-drop .bd-drop-at").fill("1:20,5");
+await page.keyboard.press("Enter");
+const typed = await $eval(() => JSON.parse(localStorage.getItem("bd:drop:armed")).drop);
+await page.locator("#bd-drop .bd-drop-slider input").focus();
+for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+const slid = await $eval(() => ({ drop: JSON.parse(localStorage.getItem("bd:drop:armed")).drop, focus: document.activeElement.type }));
+check("scheduled drop: the drop can be typed, or moved with the slider, while scheduled", typed === 80.5 && Math.abs(slid.drop - 80.8) < 0.01 && slid.focus === "range", JSON.stringify({ typed, slid }));
+check("scheduled drop: the schedule survives a reload", (await armedAt()) === "05:30:10");
 await shot("drop-dark");
 await $eval(() => __betterDeezer.theme("light"));
 await page.waitForTimeout(200);
@@ -693,7 +721,27 @@ await shot("drop-light");
 await $eval(() => __betterDeezer.theme("system"));
 await page.locator("#bd-drop .bd-drop-go").click();
 check("scheduled drop: cancel", await $eval(() => localStorage.getItem("bd:drop:armed") === "null"));
-await $eval(() => { for (const k of ["bd:feature:drop", "bd:drop:time", "bd:drop:armed", "bd:drop:marks"]) localStorage.removeItem(k); });
+await $eval(() => { for (const k of ["bd:drop:time", "bd:drop:armed", "bd:drop:marks"]) localStorage.removeItem(k); });
+
+// Countdown alone (no track, no drop): the view opens by itself, counts, celebrates, then steps back.
+await $eval(() => { __betterDeezer.theme("dark"); localStorage.setItem("bd:drop:armed", JSON.stringify({ drop: null, at: Date.now() + 14000 })); });
+await page.reload();
+await page.waitForSelector('#bd-np[data-count="big"]');
+check("countdown: Now playing opens by itself for the last minute", true);
+await page.waitForTimeout(900);
+await shot("count-big");
+await page.waitForSelector('#bd-np[data-count="last"]');
+await page.waitForTimeout(900);
+await shot("count-last");
+await page.waitForSelector('#bd-np[data-count="finale"]', { timeout: 12000 });
+await page.waitForTimeout(1300);
+await shot("count-finale");
+check("countdown: finale with confetti, schedule over", await $eval(() => document.querySelector(".bd-count-main").textContent.length > 3 && document.querySelector(".bd-count-confetti").width > 300 && localStorage.getItem("bd:drop:armed") === "null"));
+await page.waitForSelector("#bd-np:not([data-count])", { timeout: 16000 });
+await $eval(() => __betterDeezer.theme("system"));
+check("countdown: the view comes back afterwards", (await css(".bd-np-grid", "pointerEvents")) !== "none");
+await page.keyboard.press("Escape");
+await page.waitForTimeout(300);
 
 // Home order: Discovery puts "Nouveautés" first, Deezer's order otherwise.
 const homeOrder = () => $eval(() => [...document.querySelectorAll('[data-testid="section-renderer"]:not([data-bd-own])')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((el) => el.textContent));
@@ -972,7 +1020,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   await page.click('[aria-controls="popover-content-_r_9_"]');
   await page.waitForSelector("#popover-content-_r_9_ .bd-mix-menu", { timeout: 3000 }).catch(() => {});
   const entries = await P(() => [...document.querySelectorAll("#popover-content-_r_9_ .bd-mix-menu:not(.bd-mix-menu-sep)")].map((e) => e.textContent));
-  check("track menu: two short Mix entries on top, then a separator", entries.join("|") === "Mix depuis ce titre|Mix depuis l'artiste" && (await P(() => document.querySelector("#popover-content-_r_9_ .bd-mix-menu-sep")?.previousElementSibling?.classList.contains("bd-mix-menu"))), entries.join(" | "));
+  check("track menu: two short Mix entries on top, then a separator", entries.join("|") === "Mix depuis ce titre|Mix depuis l'artiste" && (await P(() => document.querySelector("#popover-content-_r_9_ .bd-mix-menu-sep")?.previousElementSibling?.classList.contains("bd-drop-menu"))), entries.join(" | "));
   await shot("reco-menu");
   await P(() => (__player.calls.length = 0));
   await page.locator("#popover-content-_r_9_ .bd-mix-menu button").nth(1).click();
@@ -993,7 +1041,7 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
   const ourItem = await P(() => { const it = document.querySelector(".bd-mix-menu-btn"); const c = getComputedStyle(it); return { h: Math.round(it.getBoundingClientRect().height), padLeft: parseFloat(c.paddingLeft), size: parseFloat(c.fontSize), weight: c.fontWeight, gap: parseFloat(c.gap), radius: parseFloat(c.borderTopLeftRadius), icon: Math.round(it.querySelector("svg").getBoundingClientRect().width) }; });
   check("our entries in Deezer's track menu look like its own items (40 px, 8 px padding, 16 px text, 24 px icon)", ["h", "padLeft", "size", "weight", "gap", "radius", "icon"].every((k) => String(ourItem[k]) === String(nativeItem[k])), JSON.stringify({ ourItem, nativeItem }));
   // Every label of our menu entries fits on one line in every language, at Deezer's menu width.
-  const labels = [["Mix depuis ce titre", "Mix from this track"], ["Mix depuis l'artiste", "Mix from the artist"], ["Mix depuis l'album", "Mix from the album"], ["Mix depuis la playlist", "Mix from the playlist"]];
+  const labels = [["Mix depuis ce titre", "Mix from this track"], ["Mix depuis l'artiste", "Mix from the artist"], ["Mix depuis l'album", "Mix from the album"], ["Mix depuis la playlist", "Mix from the playlist"], ["Planifier le drop", "Schedule the drop"]];
   const tables = Object.fromEntries(["de", "es", "it", "nl", "pt"].map((l) => [l, JSON.parse(readFileSync(join(root, `src/i18n/${l}.json`), "utf8"))]));
   const all = labels.flatMap(([fr, en]) => [fr, en, ...Object.values(tables).map((t) => t[en] || en)]);
   const wrapped = await P((all) => {
@@ -1015,6 +1063,31 @@ await $eval(() => localStorage.removeItem("bd:home:order"));
     return bad;
   }, all);
   check("menu labels: one line in all 7 languages (no wrap, no overflow)", wrapped.length === 0, wrapped.join(" | "));
+  // Scheduled drop, same menus: the panel lists the album's tracks; a row gives its own track.
+  const dropMenu = async (id) => {
+    await page.click(`[aria-controls="${id}"]`);
+    await page.waitForSelector(`#${id} .bd-drop-menu button`, { timeout: 3000 }).catch(() => {});
+    const order = await P((id) => [...document.querySelectorAll(`#${id} li`)].slice(0, 4).map((li) => (li.getAttribute("role") === "separator" ? "-" : li.textContent)).join("|"), id);
+    await page.locator(`#${id} .bd-drop-menu button`).click();
+    await page.waitForSelector("#bd-drop .bd-drop-track strong, #bd-drop .bd-drop-select", { timeout: 9000 }).catch(() => {});
+    await page.waitForTimeout(700);
+    const r = await P(() => ({ list: document.querySelectorAll("#bd-drop option").length, title: document.querySelector("#bd-drop strong")?.textContent, listen: !!document.querySelector('#bd-drop [data-drop="listen"]'), note: document.querySelector("#bd-drop .bd-drop-status")?.textContent }));
+    await shot(`drop-menu-${id.slice(-2, -1)}`);
+    await page.keyboard.press("Escape");
+    return { order, ...r };
+  };
+  await page.keyboard.press("Escape");
+  const dropAlbum = await dropMenu("popover-content-_r_c_");
+  check("album menu: Schedule the drop, under the Mix entry, lists the album's tracks", dropAlbum.order.startsWith("Mix depuis l'album|Planifier le drop|-|") && dropAlbum.list > 5 && dropAlbum.listen, JSON.stringify(dropAlbum));
+  // The search made earlier for this row is cached: forget it.
+  await page.reload();
+  await P(() => new Promise((r) => { const q = indexedDB.open("better-deezer-reco"); q.onsuccess = () => { const t = q.result.transaction("cache", "readwrite"); t.objectStore("cache").clear(); t.oncomplete = () => (q.result.close(), r()); }; }));
+  rowSearch = true;
+  const dropRow = await dropMenu("popover-content-_r_9_");
+  check("track menu: Schedule the drop picks that track", /Planifier le drop\|-/.test(dropRow.order) && dropRow.title === "Digital Love" && !dropRow.list, JSON.stringify(dropRow));
+  rowSearch = false;
+  await page.click('[aria-controls="popover-content-_r_c_"]');
+  await page.waitForSelector("#popover-content-_r_c_ .bd-mix-menu button");
   await P(() => (__player.calls.length = 0));
   await page.locator("#popover-content-_r_c_ .bd-mix-menu button").click();
   await page.waitForFunction(() => __player.calls.some((c) => !c.addQueue) && /Discovery/.test(document.querySelector(".bd-reco-toast")?.textContent || ""), null, { timeout: 8000 }).catch(() => {});

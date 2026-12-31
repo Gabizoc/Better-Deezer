@@ -83,8 +83,8 @@ Une fonction qui plante est coupée automatiquement pour la session : une partie
 | *Instrumental ♪* | Le titre est marqué instrumental. |
 | *Paroles indisponibles (connexion à lrclib.net impossible).* | Hors ligne, ou un pare-feu / bloqueur de pub bloque `lrclib.net`. Autorisez-le ou coupez le module. |
 | Paroles décalées | LRCLIB a trouvé une autre version (radio edit, live). Seules les versions à moins de 8 s de la durée du titre sont acceptées, les synchronisées en priorité ; s'il n'existe que des paroles simples, elles s'affichent sans synchronisation. |
-| La ligne se remplit trop vite ou trop lentement | La source est LRCLIB (indiquée sous les paroles), qui ne donne que le début de chaque ligne : le remplissage est estimé. Les paroles mot à mot de Deezer sont exactes quand Deezer les a pour ce titre. |
-| Toujours *Paroles : LRCLIB*, jamais Deezer | Deezer n'a pas de paroles synchronisées pour ce titre, ou la requête à Deezer a échoué (déconnecté, réseau). Vérifiez *Réglages › Lecture et volume › Paroles* : *Deezer puis LRCLIB*. L'extension demande Chrome / Edge 111 ou plus récent. |
+| La ligne se remplit trop vite ou trop lentement | La source est LRCLIB, qui ne donne que le début de chaque ligne : le remplissage est estimé. Les paroles mot à mot de Deezer sont exactes quand Deezer les a pour ce titre. |
+| Jamais de paroles mot à mot | Deezer n'a pas de paroles synchronisées pour ce titre, ou la requête à Deezer a échoué (déconnecté, réseau). Vérifiez *Réglages › Lecture et volume › Paroles* : *Deezer puis LRCLIB*. L'extension demande Chrome / Edge 111 ou plus récent. |
 | `F` ne fait rien | Vous tapez dans un champ, ou le module est coupé (*Réglages › Modules*). Si rien ne joue, la vue le dit. |
 
 ## Modules

@@ -1,7 +1,8 @@
 /*
  * Scheduled drop: the chosen moment of a track (its drop) lands at an exact time.
  *
- *  - The target is the playing track, picked in the panel. Its drop is guessed from
+ *  - The target is the playing track, picked in the panel, or any track, album,
+ *    playlist or artist through its "⋯" menu (a list then asks which track). Its drop is guessed from
  *    the synced lyrics when it can be, and set by ear otherwise (remembered per track).
  *  - Until then the queue plays on, automixed: tracks are cut short with a fade so
  *    that the last one ends when the target has to start (plan()).
@@ -9,9 +10,10 @@
  *    until its position matches the clock (hold()).
  *
  * Deezer has one player, so tracks fade out then in: they cannot overlap.
- * Everything goes through BD.dz (core/42-player.js). Off by default.
+ * Without a drop, the time can still be scheduled: a countdown alone, the music is
+ * left as it is. The countdown on screen is features/drop-count.js.
+ * Everything goes through BD.dz (core/42-player.js).
  */
-BD.defaultOff.add("drop");
 BD.feature({
   id: "drop",
   module: true,
@@ -19,8 +21,8 @@ BD.feature({
   glyph: "M3 12h3l2-4 3 12 3-16 2 8h5",
   label: ["Drop planifié", "Scheduled drop"],
   description: [
-    "Le drop d'un titre tombe pile à l'heure choisie, par exemple minuit. D'ici là, les titres de la file s'enchaînent en fondu et sont écourtés si besoin. Bouton dans la barre de lecture.",
-    "A track's drop lands exactly at the time you choose, midnight for example. Until then the queue plays on with fades, cut short when needed. Button in the player bar."
+    "Le drop d'un titre tombe pile à l'heure choisie, par exemple minuit. D'ici là, les titres de la file s'enchaînent en fondu et sont écourtés si besoin, avec un décompte en plein écran. Bouton dans la barre de lecture.",
+    "A track's drop lands exactly at the time you choose, midnight for example. Until then the queue plays on with fades, cut short when needed, with a full screen countdown. Button in the player bar."
   ],
 
   FADE: 3500, // ms, fade out before a cut
@@ -97,11 +99,13 @@ BD.feature({
   // ---------- life cycle ----------
   setup() {
     const saved = BD.settings.get("drop:armed", null);
-    if (saved?.at > Date.now() && saved.id && Number.isFinite(saved.drop)) {
-      this.target = { ...saved };
+    if (saved?.at > Date.now()) {
+      this.target = saved.id ? { ...saved } : null;
       this.armed = saved;
       this.phase = "wait";
+      BD.dropCount?.set({ at: saved.at, drop: saved.drop != null });
     }
+    if (!BD.settings.get("drop:intro", false)) this.introTimer = setTimeout(() => this.intro(), 2500);
     this.timer = setInterval(() => this.step(), 200);
     this.onKey = (e) => e.key === "Escape" && this.panel && this.toggle(false);
     document.addEventListener("keydown", this.onKey);
@@ -109,13 +113,18 @@ BD.feature({
 
   teardown() {
     clearInterval(this.timer);
+    clearTimeout(this.introTimer);
+    document.getElementById("bd-drop-intro")?.remove();
     document.removeEventListener("keydown", this.onKey);
     this.disarm();
+    BD.dropCount?.set(null);
     this.toggle(false);
     BD.q(".bd-drop-btn")?.remove();
   },
 
   update() {
+    // After every feature of this pass: the Mix entries (reco.js) go first.
+    queueMicrotask(() => this.injectMenus());
     const anchor = BD.q(".bd-np-btn") || BD.q('[data-bd="dock"] [data-testid="queue_list_button"]');
     if (!anchor || BD.q(".bd-drop-btn")) return;
     const button = BD.h(
@@ -143,18 +152,23 @@ BD.feature({
   arm() {
     const time = BD.settings.get("drop:time", "00:00");
     const at = this.nextAt(time);
-    if (!at || this.target?.drop == null) return;
+    if (!at) return;
     this.release();
-    this.armed = { ...this.target, time, at };
+    this.armed = { drop: null, ...this.target, time, at };
     this.phase = "wait";
     this.note = "";
     BD.settings.set("drop:armed", this.armed);
-    this.paint();
+    BD.dropCount?.set({ at, drop: this.armed.drop != null });
+    this.sync();
   },
 
   disarm(note = "") {
     this.release();
-    if (this.armed) BD.settings.set("drop:armed", null);
+    if (this.armed) {
+      BD.settings.set("drop:armed", null);
+      // Past the time, the finale is on screen: let it end.
+      if (Date.now() < this.armed.at) BD.dropCount?.set(null);
+    }
     this.armed = null;
     this.phase = "idle";
     this.note = note;
@@ -196,8 +210,14 @@ BD.feature({
   },
 
   async step() {
+    BD.dropCount?.tick();
+    this.watch();
     if (!this.armed) return;
     this.paintStatus();
+    if (this.armed.drop == null) {
+      if (Date.now() > this.armed.at) this.disarm();
+      return;
+    }
     if (this.busy) return;
     this.busy = true;
     const run = this.run;
@@ -313,19 +333,23 @@ BD.feature({
   },
 
   // ---------- target ----------
-  async pick() {
-    const s = await BD.dz.current();
+  /** `list`: tracks to choose from (a "⋯" menu), `s` the chosen one; the playing track by default. */
+  async pick(s = null, list = []) {
+    s ||= await BD.dz.current();
     if (!s) return;
-    const marks = BD.settings.get("drop:marks", {});
-    const drop = Number.isFinite(marks[s.id]) ? marks[s.id] : null;
+    this.choices = list;
+    const kept = this.marks()[s.id];
+    const drop = kept?.drop ?? null;
     const target = { id: s.id, title: s.title, artist: s.artist, duration: s.duration, drop, guess: false };
     this.target = target;
+    this.live = (await BD.dz.current())?.id === s.id;
     this.note = "";
     this.changed();
+    if (kept && !kept.title) this.keep(target); // kept by an older version: add its title
     if (drop != null) return;
     const np = BD.features.find((f) => f.id === "nowplaying");
-    const track = np?.track();
-    if (!track) return;
+    if (!np) return;
+    const track = { id: s.id, title: s.title, artist: s.artist, duration: s.duration, key: `drop:${s.id}` };
     this.guessing = true;
     this.paint();
     const lyrics = await np.lyrics(track).catch(() => null);
@@ -342,9 +366,31 @@ BD.feature({
     if (!t) return;
     t.drop = Math.round(Math.max(0, Math.min((t.duration || 36000) - 1, sec)) * 100) / 100;
     t.guess = false;
-    const marks = Object.entries(BD.settings.get("drop:marks", {})).filter(([id]) => id !== t.id);
-    BD.settings.set("drop:marks", Object.fromEntries([...marks.slice(-299), [t.id, t.drop]]));
-    this.changed();
+    this.keep(t);
+    if (this.armed) this.arm();
+    else this.sync();
+  },
+
+  /** Drops set by ear, kept on this device: { trackId: { drop, title, artist, duration, at } }. */
+  marks() {
+    const raw = BD.settings.get("drop:marks", null) || {};
+    return Object.fromEntries(Object.entries(raw).map(([id, m]) => [id, typeof m === "number" ? { drop: m } : m]).filter(([, m]) => Number.isFinite(m?.drop)));
+  },
+
+  keep({ id, drop, title, artist, duration }) {
+    BD.settings.set("drop:marks", { ...this.marks(), [id]: { drop, title, artist, duration, at: Date.now() } });
+  },
+
+  /** The kept drops, latest first, to schedule one again without looking for its track. */
+  keptList() {
+    const list = Object.entries(this.marks()).filter(([, m]) => m.title).map(([id, m]) => ({ id, ...m })).sort((a, b) => (b.at || 0) - (a.at || 0));
+    if (!list.length) return null;
+    return BD.h(
+      "select",
+      { class: "bd-drop-select bd-drop-kept", "aria-label": BD.t("Drops enregistrés", "Saved drops"), onchange: (e) => this.pick(list.find((m) => m.id === e.target.value)) },
+      BD.h("option", { value: "" }, BD.t("Drops enregistrés ({n})", "Saved drops ({n})", { n: list.length })),
+      list.map((m) => BD.h("option", { value: m.id }, `${m.title} · ${m.artist} · ${this.clock(m.drop, true)}`))
+    );
   },
 
   /** "The drop is now": the position at the click, not when Deezer next reports it. */
@@ -356,18 +402,147 @@ BD.feature({
 
   async listen() {
     const s = await BD.dz.state();
-    if (s?.song?.id === this.target?.id) BD.dz.seek(Math.max(0, this.target.drop - 5));
+    const t = this.target;
+    if (!t) return;
+    if (s?.song?.id !== t.id) {
+      // Right after the playing track, then go to it: the queue stays.
+      this.markCut();
+      let ok = false;
+      if (s?.song && (await BD.dz.next([t.id]))) {
+        await BD.dz.skip();
+        ok = await BD.dz.waitFor((x) => x?.song?.id === t.id, 2500);
+      }
+      if (!ok) ok = await BD.dz.play([t.id]);
+      if (!ok || this.target !== t) return;
+      await BD.dz.waitFor((x) => x?.position > 0, 3000);
+    }
+    this.live = true;
+    this.paint();
+    if (t.drop != null) BD.dz.seek(Math.max(0, t.drop - 5));
+  },
+
+  /** Is the target playing? Decides which buttons the panel shows. */
+  async watch() {
+    if (!this.panel || Date.now() < (this.watchAt || 0)) return;
+    this.watchAt = Date.now() + 400;
+    const s = await BD.dz.state();
+    const live = Boolean(s?.song) && s.song.id === this.target?.id;
+    BD.q(".bd-drop-slider", this.panel)?.style.setProperty("--bd-drop-pos", live && s.duration ? `${(100 * s.position) / s.duration}%` : "-100%");
+    // Not under the user's hand: later.
+    if (live === this.live || this.panel?.querySelector("input:focus, select:focus, :active")) return;
+    this.live = live;
+    this.paint();
+  },
+
+  // ---------- "⋯" menus ----------
+  injectMenus() {
+    if (!BD.isEnabled(this.id)) return;
+    for (const menu of BD.anchors.openContextMenus()) {
+      const list = BD.anchors.contextMenuList(menu);
+      if (!list || BD.q(".bd-drop-menu", list)) continue;
+      if (![BD.anchors.contextMenuInDock, BD.anchors.contextMenuRow, BD.anchors.contextMenuPage, BD.anchors.contextMenuItem].some((is) => is(menu))) continue;
+      const text = BD.t("Planifier le drop", "Schedule the drop");
+      const onclick = async () => {
+        const tracks = this.menuTracks(menu).catch(() => []); // reads the menu's place before it closes
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        this.loading = true; // open at once: Deezer's API can take a moment
+        this.toggle(true, false);
+        this.fromMenu(await tracks);
+      };
+      const li = BD.h("li", { class: "bd-drop-menu" }, BD.h("button", { type: "button", class: "bd-drop-menu-btn", title: `Better Deezer · ${text}`, onclick }, this.icon(), BD.h("span", { class: "bd-drop-menu-label" }, text)));
+      const sep = BD.q(".bd-mix-menu-sep", list);
+      if (sep) sep.before(li);
+      else list.prepend(li, BD.h("li", { class: "bd-mix-menu bd-mix-menu-sep", role: "separator", "aria-hidden": "true" }));
+    }
+  },
+
+  same(a, b) {
+    const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]+/gu, "");
+    return Boolean(norm(a)) && norm(a) === norm(b);
+  },
+
+  /** Deezer's public API, tracks only: [{ id, title, artist, duration, rank }]. */
+  async tracksOf(type, id) {
+    const path = { album: `album/${id}`, playlist: `playlist/${id}/tracks?limit=100`, artist: `artist/${id}/top?limit=50`, track: `track/${id}` }[type];
+    const r = await BD.net.json(`https://api.deezer.com/${path}`, { ttl: BD.net.TTL.radio });
+    const list = type === "track" ? [r] : r?.tracks?.data || r?.data || [];
+    return list.filter((t) => t?.id && t.readable !== false).map((t) => ({ id: String(t.id), title: t.title, artist: t.artist?.name || "", duration: Number(t.duration) || 0, rank: Number(t.rank) || 0 }));
+  },
+
+  /** The track(s) a "⋯" menu is about. */
+  async menuTracks(menu) {
+    if (BD.anchors.contextMenuInDock(menu)) return [await BD.dz.current()].filter(Boolean);
+    const page = BD.path().match(/\/(album|playlist)\/(\d+)/);
+    const row = BD.anchors.contextMenuRow(menu);
+    if (row) {
+      const title = BD.anchors.rowTitle(row).replace(/^\d+\.\s+/, "");
+      const target = await BD.recoUI.menuTarget(menu);
+      // On an album or playlist page the exact track is in its list; search otherwise.
+      const inPage = page ? (await this.tracksOf(page[1], page[2]).catch(() => [])).filter((t) => this.same(t.title, title) && (!target || page[1] === "album" || this.same(t.artist, target.artist))) : [];
+      if (inPage.length) return inPage.slice(0, 1);
+      const found = target && (await BD.recoUI.resolveTrack(target));
+      if (!found) return [];
+      const exact = await this.tracksOf("track", found.id).catch(() => []);
+      return exact.length ? exact : [{ ...found, duration: 0 }];
+    }
+    const item = BD.anchors.contextMenuPage(menu) || BD.anchors.contextMenuItem(menu);
+    if (!item) return [];
+    const names = BD.anchors.contextMenuPage(menu) ? [] : BD.anchors.contextMenuNames(menu);
+    const tracks = await this.tracksOf(item.type, item.id);
+    // A track's own card (search results) links to its album: its title tells which one.
+    const own = item.type === "album" ? tracks.find((t) => names.some((n) => this.same(n, t.title))) : null;
+    return own ? [own] : tracks;
+  },
+
+  fromMenu(tracks) {
+    this.loading = false;
+    if (!tracks.length) {
+      if (!this.armed) this.target = null; // never leave another track under this message
+      this.note = BD.t("Titre introuvable.", "Track not found.");
+      return this.paint();
+    }
+    this.pick(tracks.reduce((a, b) => ((b.rank || 0) > (a.rank || 0) ? b : a)), tracks.length > 1 ? tracks : []);
   },
 
   /** A new target, drop or time while a drop is scheduled: schedule again with it. */
   changed() {
-    if (this.armed && this.target?.drop != null) this.arm();
-    else if (this.armed) this.disarm();
-    else this.paint();
+    if (this.armed) this.arm();
+    this.paint();
+  },
+
+  /** Shown once, on the first start with this feature (not on top of another card). */
+  intro() {
+    if (["bd-welcome", "bd-update", "bd-drop-intro"].some((id) => document.getElementById(id)) || !BD.q(".bd-drop-btn")) return;
+    BD.settings.set("drop:intro", true);
+    const year = this.newYear();
+    const close = () => {
+      card.setAttribute("data-closing", "true");
+      setTimeout(() => card.remove(), 180);
+    };
+    const card = BD.h(
+      "aside",
+      { id: "bd-drop-intro", class: "bd-welcome", role: "dialog", "aria-labelledby": "bd-drop-intro-title" },
+      BD.h("p", { class: "bd-welcome-kicker" }, BD.t("Nouveau", "New")),
+      BD.h("h2", { id: "bd-drop-intro-title" }, year ? BD.t("Passez en {year} pile sur le drop", "Enter {year} right on the drop", { year }) : BD.t("Le drop, pile à l'heure", "The drop, right on time")),
+      BD.h("p", { class: "bd-update-text" }, BD.t("Choisissez un titre et une heure : la file s'enchaîne pour que son drop tombe à la seconde près, avec un décompte en plein écran.", "Pick a track and a time: the queue leads up to it so that its drop lands on the second, with a full screen countdown.")),
+      BD.h(
+        "div",
+        { class: "bd-welcome-actions" },
+        BD.h("button", { type: "button", class: "bd-btn bd-btn-ghost", onclick: close }, BD.t("Plus tard", "Later")),
+        BD.h("button", { type: "button", class: "bd-btn", onclick: () => (close(), this.toggle(true)) }, BD.t("Essayer", "Try it"))
+      )
+    );
+    document.body.append(card);
+  },
+
+  /** The coming year on December 30 and 31, else 0. */
+  newYear(d = new Date()) {
+    return d.getMonth() === 11 && d.getDate() >= 30 ? d.getFullYear() + 1 : 0;
   },
 
   // ---------- panel ----------
-  toggle(open) {
+  toggle(open, pick = true) {
+    if (this.panel) this.flushTime?.();
     this.panel?.remove();
     this.panel = null;
     if (open) {
@@ -376,22 +551,64 @@ BD.feature({
     }
     BD.q(".bd-drop-btn")?.setAttribute("aria-expanded", String(Boolean(open)));
     this.paint();
-    if (open && !this.target) this.pick();
+    if (open && pick && !this.target) this.pick();
   },
 
   paint() {
     this.paintStatus();
     if (!this.panel) return;
+    this.panel.setAttribute("aria-busy", String(Boolean(this.loading)));
+    if (this.loading) {
+      this.panel.replaceChildren(BD.h("h3", {}, BD.t("Drop planifié", "Scheduled drop")), BD.h("p", {}, BD.t("Chargement…", "Loading…")));
+      return;
+    }
     const t = this.target;
     const chip = (text, fn, props = {}) => BD.h("button", { type: "button", class: "bd-chip-btn", onclick: fn, ...props }, text);
-    const nudge = (d, text) => chip(text, () => this.setDrop(t.drop + d), { "aria-label": BD.t("Drop : {n} s", "Drop: {n} s", { n: d > 0 ? `+${d}` : d }) });
-    const time = BD.h("input", { type: "time", step: "1", class: "bd-drop-time", "aria-label": BD.t("Heure du drop", "Time of the drop"), value: BD.settings.get("drop:time", "00:00") });
-    time.addEventListener("change", () => {
-      if (!time.value) return;
-      BD.settings.set("drop:time", time.value);
-      this.changed();
-    });
-    const hint = !t
+    const nudge = (d, text) => chip(text, () => this.setDrop((t.drop ?? 0) + d), { "aria-label": BD.t("Drop : {n} s", "Drop: {n} s", { n: d > 0 ? `+${d}` : d }) });
+    this.panel.replaceChildren(
+      BD.h("h3", {}, BD.t("Drop planifié", "Scheduled drop")),
+      this.keptList() || "",
+      BD.h(
+        "div",
+        { class: "bd-drop-row" },
+        BD.h("div", { class: "bd-drop-track" }, t && this.choices?.length
+          ? BD.h("select", { class: "bd-drop-select", "aria-label": BD.t("Titre", "Track"), onchange: (e) => this.pick(this.choices.find((c) => c.id === e.target.value), this.choices) }, this.choices.map((c) => BD.h("option", { value: c.id, selected: c.id === t.id }, c.title)))
+          : BD.h("strong", {}, t ? t.title : BD.t("Aucun titre", "No track")), t ? BD.h("span", {}, t.artist) : null),
+        chip(BD.t("Titre en cours", "Playing track"), () => this.pick())
+      ),
+      ...(t ? this.dropField() : []),
+      BD.h(
+        "div",
+        { class: "bd-drop-chips" },
+        ...(t && this.live ? [chip(BD.t("C'est maintenant", "It's now"), () => this.mark(), { "data-drop": "mark" })] : []),
+        ...(t ? [chip(t.drop != null ? BD.t("Réécouter", "Listen again") : BD.t("Écouter", "Listen"), () => this.listen(), { "data-drop": "listen" })] : []),
+      ),
+      t ? BD.h("div", { class: "bd-drop-chips bd-drop-nudges" }, nudge(-1, "−1 s"), nudge(-0.1, "−0,1"), nudge(0.1, "+0,1"), nudge(1, "+1 s")) : "",
+      BD.h("p", { class: "bd-drop-hint" }),
+      BD.h("div", { class: "bd-drop-row" }, BD.h("span", {}, BD.t("Heure du drop", "Time of the drop")), this.timeField()),
+      BD.h(
+        "div",
+        { class: "bd-drop-chips" },
+        chip(BD.t("Minuit", "Midnight"), () => this.setTime([0, 0, 0])),
+        ...[1, 5].map((n) => chip(BD.t("Dans {n} min", "In {n} min", { n }), () => {
+          const d = new Date(Date.now() + n * 60000);
+          this.setTime([d.getHours(), d.getMinutes(), d.getSeconds()]);
+        }))
+      ),
+      BD.h(
+        "button",
+        { type: "button", class: "bd-drop-go", onclick: () => (this.armed ? this.disarm() : (this.flushTime(), this.arm())) }
+      ),
+      BD.h("p", { class: "bd-drop-status", role: "status" })
+    );
+    this.sync();
+  },
+
+  hint() {
+    const t = this.target;
+    return this.armed && BD.isEnabled("nowplaying")
+      ? BD.t("Le plein écran s'ouvre tout seul pour la dernière minute.", "The full screen view opens by itself for the last minute.")
+      : !t
       ? BD.t("Lancez le titre voulu, puis choisissez-le ici.", "Play the track you want, then pick it here.")
       : this.guessing
         ? BD.t("Recherche du drop…", "Looking for the drop…")
@@ -399,32 +616,109 @@ BD.feature({
           ? BD.t("Écoutez le titre et cliquez « C'est maintenant » au moment du drop.", "Listen to the track and click “It's now” when the drop hits.")
           : t.guess
             ? BD.t("Estimé d'après les paroles : réécoutez pour vérifier.", "Guessed from the lyrics: listen again to check.")
-            : BD.t("Gardé pour ce titre.", "Kept for this track.");
-    this.panel.replaceChildren(
-      BD.h("h3", {}, BD.t("Drop planifié", "Scheduled drop")),
-      BD.h(
-        "div",
-        { class: "bd-drop-row" },
-        BD.h("div", { class: "bd-drop-track" }, BD.h("strong", {}, t ? t.title : BD.t("Aucun titre", "No track")), t ? BD.h("span", {}, t.artist) : null),
-        chip(BD.t("Titre en cours", "Playing track"), () => this.pick())
-      ),
-      BD.h("div", { class: "bd-drop-row" }, BD.h("span", {}, BD.t("Moment du drop", "Drop at")), BD.h("output", { class: "bd-drop-at" }, t?.drop != null ? this.clock(t.drop, true) : "–:––")),
-      BD.h(
-        "div",
-        { class: "bd-drop-chips" },
-        ...(t ? [chip(BD.t("C'est maintenant", "It's now"), () => this.mark(), { "data-drop": "mark" })] : []),
-        ...(t?.drop != null ? [chip(BD.t("Réécouter", "Listen again"), () => this.listen()), nudge(-1, "−1 s"), nudge(-0.1, "−0,1"), nudge(0.1, "+0,1"), nudge(1, "+1 s")] : [])
-      ),
-      BD.h("p", { class: "bd-drop-hint" }, hint),
-      BD.h("label", { class: "bd-drop-row" }, BD.h("span", {}, BD.t("Heure du drop", "Time of the drop")), time),
-      BD.h(
-        "button",
-        { type: "button", class: "bd-drop-go", "data-variant": this.armed ? "stop" : "go", disabled: !this.armed && t?.drop == null, onclick: () => (this.armed ? this.disarm() : this.arm()) },
-        this.armed ? BD.t("Annuler", "Cancel") : BD.t("Programmer", "Schedule")
-      ),
-      BD.h("p", { class: "bd-drop-status", role: "status" })
-    );
+            : BD.t("Enregistré pour ce titre.", "Saved for this track.");
+  },
+
+  /** Update the values in place: rebuilding the panel would take the field being edited away. */
+  sync() {
     this.paintStatus();
+    const p = this.panel;
+    const go = p && BD.q(".bd-drop-go", p);
+    if (!go) return;
+    const t = this.target;
+    const put = (el, value) => el && el !== document.activeElement && el.value !== value && (el.value = value);
+    const at = BD.q(".bd-drop-at", p);
+    if (at) at.value = t?.drop != null ? this.clock(t.drop, true) : "";
+    const slider = BD.q(".bd-drop-slider input", p);
+    if (slider) slider.value = String(t?.drop ?? 0);
+    const time = this.timeParts(BD.settings.get("drop:time", "00:00"));
+    BD.qa(".bd-drop-time input", p).forEach((el, i) => put(el, time[i]));
+    BD.q(".bd-drop-hint", p).textContent = this.hint();
+    const listen = BD.q('[data-drop="listen"]', p);
+    if (listen) listen.textContent = t?.drop != null ? BD.t("Réécouter", "Listen again") : BD.t("Écouter", "Listen");
+    go.dataset.variant = this.armed ? "stop" : "go";
+    go.textContent = this.armed ? BD.t("Annuler", "Cancel") : t?.drop != null ? BD.t("Programmer", "Schedule") : BD.t("Lancer le décompte seul", "Start the countdown only");
+  },
+
+  timeParts: (time) => [0, 1, 2].map((i) => String(Number(String(time).split(":")[i]) || 0).padStart(2, "0")),
+
+  /** "1:14.2", "1:14,2" or "74.2" -> seconds, null when it is not a time. */
+  parseClock(text) {
+    const m = /^\s*(?:(\d{1,3}):)?(\d{1,4}(?:[.,]\d+)?)\s*$/.exec(text || "");
+    return m ? Number(m[1] || 0) * 60 + Number(m[2].replace(",", ".")) : null;
+  },
+
+  setTime(parts) {
+    clearTimeout(this.timeTimer);
+    this.timeTimer = null;
+    BD.settings.set("drop:time", parts.map((n) => String(n).padStart(2, "0")).join(":"));
+    if (this.armed) this.arm();
+    else this.sync();
+  },
+
+  /** Hours, minutes, seconds: type them, or use the arrows or the wheel. Always 24 h. */
+  timeField() {
+    const max = [23, 59, 59];
+    const names = [BD.t("Heures", "Hours"), BD.t("Minutes", "Minutes"), BD.t("Secondes", "Seconds")];
+    const values = this.timeParts(BD.settings.get("drop:time", "00:00"));
+    const read = () => fields.map((el, i) => Math.min(max[i], Number(el.value) || 0));
+    // While typing, wait: a time half typed must not start anything.
+    const later = () => {
+      clearTimeout(this.timeTimer);
+      this.timeTimer = setTimeout(() => this.setTime(read()), 900);
+    };
+    const step = (i, d) => {
+      fields[i].value = String((read()[i] + d + max[i] + 1) % (max[i] + 1)).padStart(2, "0");
+      later();
+    };
+    const fields = values.map((value, i) => {
+      const el = BD.h("input", { type: "text", inputmode: "numeric", maxlength: "2", autocomplete: "off", "aria-label": names[i], value });
+      el.addEventListener("focus", () => el.select());
+      el.addEventListener("input", () => {
+        el.value = el.value.replace(/\D/g, "");
+        if (el.value.length === 2 && fields[i + 1]) fields[i + 1].focus();
+        later();
+      });
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          step(i, e.key === "ArrowUp" ? 1 : -1);
+        } else if (e.key === "Enter") el.blur();
+      });
+      el.addEventListener("wheel", (e) => (e.preventDefault(), step(i, e.deltaY < 0 ? 1 : -1)), { passive: false });
+      el.addEventListener("blur", () => {
+        el.value = String(read()[i]).padStart(2, "0");
+        if (this.timeTimer) later();
+      });
+      return el;
+    });
+    this.flushTime = () => this.timeTimer && this.setTime(read());
+    return BD.h("div", { class: "bd-drop-time", role: "group", "aria-label": BD.t("Heure du drop", "Time of the drop") }, fields[0], ":", fields[1], ":", fields[2]);
+  },
+
+  /** The whole track under a slider, with a mark where the music is. */
+  dropField() {
+    const t = this.target;
+    const at = BD.h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "bd-drop-at", placeholder: "0:00.0", "aria-label": BD.t("Moment du drop", "Drop at"), value: t.drop != null ? this.clock(t.drop, true) : "" });
+    at.addEventListener("focus", () => at.select());
+    at.addEventListener("change", () => {
+      const sec = this.parseClock(at.value);
+      if (sec != null) this.setDrop(sec);
+      else this.sync();
+    });
+    at.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") at.blur();
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      this.setDrop((t.drop ?? 0) + (e.key === "ArrowUp" ? 0.1 : -0.1));
+    });
+    const slider = BD.h("input", { type: "range", min: "0", max: String(Math.max(1, (t.duration || 600) - 1)), step: "0.1", value: String(t.drop ?? 0), "aria-label": BD.t("Moment du drop", "Drop at") });
+    slider.addEventListener("input", () => (at.value = this.clock(Number(slider.value), true)));
+    slider.addEventListener("change", () => this.setDrop(Number(slider.value)));
+    return [
+      BD.h("div", { class: "bd-drop-row" }, BD.h("span", {}, BD.t("Moment du drop", "Drop at")), at),
+      BD.h("div", { class: "bd-drop-slider" }, slider, BD.h("i", { "aria-hidden": "true" }))
+    ];
   },
 
   paintStatus() {
@@ -437,12 +731,14 @@ BD.feature({
       set(BD.q(".bd-drop-left", button), a ? this.clock(left) : "");
     }
     if (!this.panel) return;
-    const start = a && new Date(a.at - a.drop * 1000).toLocaleTimeString(BD.locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const start = a?.drop != null && new Date(a.at - a.drop * 1000).toLocaleTimeString(BD.locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     set(
       BD.q(".bd-drop-status", this.panel),
       !a
         ? this.note || ""
-        : this.phase === "wait"
+        : a.drop == null
+          ? BD.t("Décompte : {left}.", "Countdown: {left}.", { left: this.clock(left) })
+          : this.phase === "wait"
           ? BD.t("Drop dans {left}. Le titre démarre à {start}.", "Drop in {left}. The track starts at {start}.", { left: this.clock(left), start })
           : BD.t("Drop dans {left}. Calé sur l'horloge.", "Drop in {left}. Locked to the clock.", { left: this.clock(left) })
     );

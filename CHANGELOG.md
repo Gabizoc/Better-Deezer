@@ -5,7 +5,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et les n
 ## [Non publié]
 
 ### Ajouté
-- **Drop planifié** (module, coupé par défaut) : le drop d'un titre tombe pile à l'heure choisie, par exemple minuit. Un bouton dans la barre de lecture ouvre le panneau : choisir le titre en cours, marquer le drop à l'oreille (ou partir de l'estimation faite d'après les paroles), régler l'heure, qui reste modifiable. D'ici là, les titres de la file s'enchaînent en fondu et sont écourtés si besoin.
+- **Drop planifié** (module) : le drop d'un titre tombe pile à l'heure choisie, par exemple minuit. Un bouton dans la barre de lecture ouvre le panneau : choisir le titre en cours, marquer le drop à l'oreille (ou partir de l'estimation faite d'après les paroles), le placer au curseur ou le taper, régler l'heure, qui reste modifiable. D'ici là, les titres de la file s'enchaînent en fondu et sont écourtés si besoin. Chaque drop réglé est enregistré et se reprend dans la liste *Drops enregistrés*. *Planifier le drop* est aussi dans les menus « ⋯ » des titres, albums, playlists, artistes et du lecteur ; pour un album, une playlist ou un artiste, le panneau demande quel titre. Une carte présente la fonction une seule fois.
+- **Décompte en plein écran** : la vue En écoute affiche le temps restant, s'ouvre seule pour la dernière minute, puis fête l'heure avec des confettis (« Bonne année » au Nouvel An). Il marche avec tous les titres, et aussi sans drop : la musique n'est alors pas touchée.
+
+### Modifié
+- Vue En écoute : la source des paroles n'est plus écrite sous les paroles.
 
 ## [1.3.2] - 2026-12-23
 

@@ -10,14 +10,14 @@ const check = (name, ok, detail = "") => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `  (${detail})` : ""}`);
 };
 const load = () => {
-  const store = {};
+  const store = { "drop:intro": true };
   const BD = { defaultOff: new Set(), feature: (f) => (BD.f = f), features: [], q: () => null, mark() {}, t: (fr, en) => en, log() {}, warn: (...a) => console.log(...a), locale: () => "en-GB", settings: { get: (k, d) => store[k] ?? d, set: (k, v) => (store[k] = v) }, recoLog: {} };
   const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
   const page = { dzPlayer: null };
-  new Function("BD", "window", "localStorage", "document", read("src/core/42-player.js") + read("src/features/drop.js"))(BD, page, { getItem: () => null }, { addEventListener() {}, removeEventListener() {} });
+  new Function("BD", "window", "localStorage", "document", read("src/core/42-player.js") + read("src/features/drop.js") + read("src/features/drop-count.js"))(BD, page, { getItem: () => null }, { getElementById: () => null, addEventListener() {}, removeEventListener() {} });
   return { BD, page, f: BD.f };
 };
-const { f } = load();
+const { f, BD: B } = load();
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 
@@ -37,11 +37,21 @@ check("seconds count, same day", f.nextAt("21:30:15", evening) === new Date(2026
 check("an empty time is refused", f.nextAt("", evening) === null);
 check("tenths never show 60", f.clock(59.97, true) === "1:00.0" && f.clock(83.4, true) === "1:23.4", f.clock(59.97, true));
 
+check("a drop can be typed in several ways", f.parseClock("1:14,2") === 74.2 && f.parseClock("74.2") === 74.2 && f.parseClock("abc") === null);
+
 // ---------- guess ----------
 const L = (time, text, end) => ({ time, text, end });
 check("the drop is where the voice stops for long", f.guess([L(10, "a", 14), L(40, "b", 44), L(80, "c", 84)], 200) === 44);
 check("else the first chorus", f.guess([L(10, "x", 20), L(21, "y", 30), L(40, "Oh", 45), L(46, "yeah!", 50), L(55, "z", 62), L(70, "oh", 75), L(76, "Yeah", 80)], 200) === 40);
 check("no guess without a clue", f.guess([L(10, "a", 15), L(20, "b", 25)], 200) === null);
+
+// ---------- countdown on screen ----------
+const C = B.dropCount;
+const ny = new Date(2027, 0, 1).getTime();
+check("New Year's midnight wishes a happy new year", C.finale(ny, true).kicker === "Happy New Year" && C.finale(ny, false).main === "2027");
+check("any other time has a neutral finale", C.finale(evening, true).main === "Drop!" && C.finale(evening, false).main === "It's time!");
+check("stages", [61, 60, 10, 0.2, 0, -13, -14].map((s) => C.stage(ny, ny - s * 1000)).map((x) => x.name + x.left).join() === "far61,big60,last10,last1,finale0,finale0,idle0");
+check("the clock goes from hours to bare seconds", [3725, 61, 9].map(C.clock).join() === "1:02:05,1:01,9");
 
 // ---------- whole runs ----------
 async function play({ drop, inMs, queue, target = "9", position = 0, saveVolume = 0.6, then }) {
@@ -60,6 +70,7 @@ async function play({ drop, inMs, queue, target = "9", position = 0, saveVolume 
     control: { nextSong: () => go(P.i + 1, 240), setVolume: (v) => (P.vol = v), seek: (r) => (P.started = Date.now() + 180 - r * (dur() - 1) * 1000) }
   };
   Object.assign(f, { QUEUE_AT: 3, FADE: 800, MIN_PLAY: 1 });
+  Object.assign(BD.dropCount, { tick() {}, clear() {} });
   f.setup();
   f.target = { id: target, title: "T", artist: "A", duration: 60, drop };
   f.nextAt = () => at;

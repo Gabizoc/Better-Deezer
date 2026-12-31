@@ -261,6 +261,23 @@ BD.anchors = {
     }
     return null;
   },
+  /** Is this menu the player bar's (about the playing track)? */
+  contextMenuInDock: (menu) => Boolean(BD.anchors.contextMenuTrigger(menu)?.closest('[data-bd="dock"], #page_player')),
+  /** The page's own "⋯" (header or action row of an album, playlist or artist page): { type, id } or null. */
+  contextMenuPage: (menu) => {
+    if (!BD.anchors.contextMenuTrigger(menu)?.closest('[data-testid="masthead"], [data-testid="page-masthead"], [data-testid="toolbar"]')) return null;
+    const m = BD.path().match(/\/(album|playlist|artist)\/(\d+)/);
+    return m ? { type: m[1], id: m[2] } : null;
+  },
+  /** The names a card shows as links (a track's card links to its album under the track's title). */
+  contextMenuNames: (menu) => {
+    let el = BD.anchors.contextMenuTrigger(menu);
+    for (let depth = 0; el && depth < 7; depth++, el = el.parentElement) {
+      const names = BD.qa('a[href*="/album/"], a[href*="/track/"]', el).map((a) => a.textContent.trim()).filter(Boolean);
+      if (names.length) return names;
+    }
+    return [];
+  },
   /** Title of a track row ("1. Title" on artist pages: the number is stripped by the caller). */
   rowTitle: (row) => BD.q('[data-testid="title"]', row || document)?.textContent.trim() || "",
   /** Artist links of a track row. */

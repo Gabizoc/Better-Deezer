@@ -439,12 +439,6 @@ html[data-bd-theme="light"] .bd-np-bg {
   cursor: default;
 }
 
-.bd-np-source {
-  margin: 8px 0 0;
-  color: var(--bd-text-3);
-  font-size: 11px;
-}
-
 /* No lyrics (none, instrumental, error): the cover and the controls take the center. */
 .bd-np-status {
   display: none;
@@ -823,9 +817,19 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
   font-size: 12px;
 }
 
-.bd-drop-at {
-  font: 700 18px/1 var(--bd-font-ui);
-  font-variant-numeric: tabular-nums;
+.bd-drop-select {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--bd-line-strong);
+  border-radius: var(--bd-r-chip);
+  background: var(--bd-surface-2);
+  color: var(--bd-text);
+  font: 600 13px/1 var(--bd-font-ui);
+}
+
+.bd-drop-kept {
+  margin-bottom: 12px;
 }
 
 .bd-drop-chips {
@@ -841,18 +845,58 @@ html[data-bd="on"] .bd-drop-btn[data-on="true"] {
 }
 
 #bd-drop .bd-drop-time {
-  height: 34px;
-  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 18px/1 var(--bd-font-ui);
+}
+
+#bd-drop :is(.bd-drop-time input, .bd-drop-at) {
+  box-sizing: border-box;
+  width: 44px;
+  height: 36px;
+  padding: 0;
   border: 1px solid var(--bd-line-strong);
   border-radius: var(--bd-r-chip);
   background: var(--bd-surface-2);
   color: var(--bd-text);
-  color-scheme: dark;
-  font: 600 14px/1 var(--bd-font-ui);
+  font: 700 18px/1 var(--bd-font-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
-html[data-bd-theme="light"] #bd-drop .bd-drop-time {
-  color-scheme: light;
+#bd-drop input.bd-drop-at {
+  width: 96px;
+}
+
+.bd-drop-slider {
+  position: relative;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.bd-drop-slider input {
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--bd-accent);
+  cursor: pointer;
+}
+
+/* Where the music is */
+.bd-drop-slider i {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: var(--bd-drop-pos, -100%);
+  width: 2px;
+  background: var(--bd-text);
+  pointer-events: none;
+}
+
+.bd-drop-nudges .bd-chip-btn {
+  flex: 1;
 }
 
 .bd-drop-go {
@@ -876,14 +920,9 @@ html[data-bd-theme="light"] #bd-drop .bd-drop-time {
   color: var(--bd-text);
 }
 
-.bd-drop-go:disabled {
-  background: var(--bd-surface-2);
-  color: var(--bd-text-disabled);
-  cursor: default;
-}
-
 #bd-drop button:focus-visible,
 #bd-drop input:focus-visible,
+#bd-drop select:focus-visible,
 .bd-drop-btn:focus-visible {
   outline: 2px solid var(--bd-accent);
   outline-offset: 2px;
@@ -892,4 +931,119 @@ html[data-bd-theme="light"] #bd-drop .bd-drop-time {
 #bd-drop .bd-drop-status {
   min-height: 18px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Countdown in Now playing (drop-count.js) ---------- */
+.bd-count {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--bd-text);
+  font-family: var(--bd-font-display);
+  text-align: center;
+  pointer-events: none;
+}
+
+.bd-count p {
+  margin: 0;
+}
+
+.bd-count-confetti {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bd-count-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.bd-count-kicker {
+  position: relative;
+  font-weight: 700;
+  font-size: clamp(22px, 4vw, 56px);
+  line-height: 1.1;
+}
+
+.bd-count-main {
+  position: relative;
+  font-weight: 800;
+  font-size: clamp(120px, 34vmin, 420px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+/* More than a minute left: one line at the top, the view stays as it is. */
+#bd-np[data-count="far"] .bd-count {
+  inset: 24px 0 auto;
+  flex-direction: row;
+  gap: 8px;
+}
+
+#bd-np[data-count="far"] .bd-count-kicker,
+#bd-np[data-count="far"] .bd-count-main {
+  font: 700 18px/1.2 var(--bd-font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+#bd-np[data-count="far"] .bd-count-kicker {
+  color: var(--bd-text-2);
+}
+
+.bd-np-grid {
+  transition: opacity 600ms var(--bd-ease);
+}
+
+/* Last minute: the cover and the lyrics go on, blurred behind the digits. */
+#bd-np[data-count="big"] .bd-np-grid {
+  opacity: 0.3;
+  filter: blur(8px);
+}
+
+#bd-np[data-count="last"] .bd-np-grid,
+#bd-np[data-count="finale"] .bd-np-grid {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#bd-np[data-count="last"] .bd-count-main {
+  font-size: clamp(160px, 62vmin, 760px);
+}
+
+#bd-np[data-count="finale"] .bd-count-main {
+  margin-top: 0.05em;
+  color: var(--bd-accent-text);
+}
+
+#bd-np .bd-count-main[data-long="true"] {
+  font-size: clamp(56px, 12vw, 260px);
+  white-space: nowrap;
+}
+
+.bd-count-main[data-beat="true"] {
+  animation: bd-count-beat 700ms var(--bd-ease) both;
+}
+
+@keyframes bd-count-beat {
+  from {
+    opacity: 0.2;
+    transform: scale(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-count-main[data-beat="true"] {
+    animation: none;
+  }
 }

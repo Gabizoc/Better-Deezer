@@ -8,7 +8,7 @@
 
 
 .bd-mix-artist-btn svg,
-.bd-mix-menu-btn svg {
+:is(.bd-mix-menu-btn, .bd-drop-menu-btn) svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -28,7 +28,7 @@
 
 .bd-mix-result:focus-visible,
 .bd-mix-artist-btn:focus-visible,
-.bd-mix-menu-btn:focus-visible,
+:is(.bd-mix-menu-btn, .bd-drop-menu-btn):focus-visible,
 .bd-reco-toast-btn:focus-visible {
   outline: 2px solid var(--bd-accent-text);
   outline-offset: 2px;
@@ -144,7 +144,7 @@
 
 /* Our entries in Deezer's track menu: the same item as Deezer's own (40 px, 8 px padding,
    16 px gap, 12 px radius, 16 px text, 24 px icon; measured, test/fixtures/native-playlist.json) */
-.bd-mix-menu-btn {
+:is(.bd-mix-menu-btn, .bd-drop-menu-btn) {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -160,11 +160,11 @@
   cursor: pointer;
 }
 
-.bd-mix-menu-btn:hover {
+:is(.bd-mix-menu-btn, .bd-drop-menu-btn):hover {
   background: var(--bd-surface-2);
 }
 
-.bd-mix-menu-btn svg {
+:is(.bd-mix-menu-btn, .bd-drop-menu-btn) svg {
   width: 24px;
   height: 24px;
   color: var(--bd-accent-text);
@@ -1166,7 +1166,7 @@
   height: 22px;
 }
 
-.bd-mix-menu-label {
+:is(.bd-mix-menu-label, .bd-drop-menu-label) {
   white-space: nowrap;
 }
 
@@ -1176,7 +1176,7 @@
   background: var(--bd-line);
 }
 
-.bd-mix-menu-btn .bd-mixmark {
+:is(.bd-mix-menu-btn, .bd-drop-menu-btn) .bd-mixmark {
   color: var(--bd-accent-text);
 }
 

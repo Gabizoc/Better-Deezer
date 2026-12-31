@@ -39,7 +39,7 @@ async function open({ before = "", target = "desktop", release = { tag_name: "v9
   });
   const page = await context.newPage();
   await page.clock.install();
-  const stored = { welcome: true, badge: false, ...settings };
+  const stored = { welcome: true, "drop:intro": true, badge: false, ...settings };
   await page.addInitScript((s) => {
     for (const [k, v] of Object.entries(s)) if (localStorage.getItem(`bd:${k}`) === null) localStorage.setItem(`bd:${k}`, JSON.stringify(v));
   }, stored);

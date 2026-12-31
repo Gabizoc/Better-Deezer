@@ -112,7 +112,7 @@ BD.feature({
     }
     const version = BD.updates.available();
     const later = BD.settings.get("updates:later", null);
-    if (!version || !BD.isEnabled(this.id) || document.getElementById("bd-welcome")) return;
+    if (!version || !BD.isEnabled(this.id) || document.getElementById("bd-welcome") || document.getElementById("bd-drop-intro")) return;
     if (later?.version === version && Date.now() < later.until) return;
     this.show(version);
   },

@@ -182,7 +182,8 @@ BD.feature({
 
   /** Deezer's GetLyrics query, word-by-word and line timings only. */
   async deezerLyrics(track) {
-    const song = await this.currentSong();
+    // `track.id` (scheduled drop): that track, else the playing one.
+    const song = track.id ? track : await this.currentSong();
     if (!song?.id) throw new Error("track id unknown");
     // The dock can lag a frame behind the player on track change: same title, or give up.
     if (song.title && song.title.toLowerCase() !== track.title.toLowerCase()) throw new Error("track changed");
@@ -441,7 +442,7 @@ BD.feature({
           ),
           status
         ),
-        BD.h("section", { class: "bd-np-right" }, lyricsBox, BD.h("p", { class: "bd-np-source" }))
+        BD.h("section", { class: "bd-np-right" }, lyricsBox)
       )
     );
     document.body.append(root);
@@ -514,12 +515,7 @@ BD.feature({
     // No lyrics: cover and controls take the center (the layout keeps its state while loading).
     s.root.dataset.lyrics = ["none", "instrumental", "error"].includes(result.kind) ? "none" : "shown";
     s.status.textContent = "";
-    const sources = {
-      "deezer-words": ["Paroles : Deezer, mot à mot", "Lyrics: Deezer, word by word"],
-      "deezer-lines": ["Paroles : Deezer", "Lyrics: Deezer"],
-      lrclib: ["Paroles : LRCLIB", "Lyrics: LRCLIB"]
-    };
-    BD.q(".bd-np-source", s.root).textContent = BD.t(...(sources[result.source] || sources.lrclib));
+    s.lyricsBox.dataset.source = result.source || ""; // for troubleshooting: not shown
     const note = (fr, en) => {
       s.lyricsList.replaceChildren(BD.h("li", { class: "bd-np-note" }, BD.t(fr, en)));
       s.status.textContent = BD.t(fr, en);
